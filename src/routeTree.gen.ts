@@ -9,50 +9,225 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as SiteRouteImport } from './routes/_site'
+import { Route as SiteIndexRouteImport } from './routes/_site.index'
+import { Route as SiteContactRouteImport } from './routes/_site.contact'
+import { Route as SiteLoginRouteImport } from './routes/_site.login'
+import { Route as SiteMembershipRouteImport } from './routes/_site.membership'
+import { Route as SiteOffersRouteImport } from './routes/_site.offers'
+import { Route as SiteRegisterRouteImport } from './routes/_site.register'
+import { Route as SiteServicesRouteImport } from './routes/_site.services'
+import { Route as SiteVideosRouteImport } from './routes/_site.videos'
 
-const IndexRoute = IndexRouteImport.update({
+const SiteRoute = SiteRouteImport.update({
+  id: '/_site',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SiteIndexRoute = SiteIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteContactRoute = SiteContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteLoginRoute = SiteLoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteMembershipRoute = SiteMembershipRouteImport.update({
+  id: '/membership',
+  path: '/membership',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteOffersRoute = SiteOffersRouteImport.update({
+  id: '/offers',
+  path: '/offers',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteRegisterRoute = SiteRegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteServicesRoute = SiteServicesRouteImport.update({
+  id: '/services',
+  path: '/services',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteVideosRoute = SiteVideosRouteImport.update({
+  id: '/videos',
+  path: '/videos',
+  getParentRoute: () => SiteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof SiteIndexRoute
+  '/contact': typeof SiteContactRoute
+  '/login': typeof SiteLoginRoute
+  '/membership': typeof SiteMembershipRoute
+  '/offers': typeof SiteOffersRoute
+  '/register': typeof SiteRegisterRoute
+  '/services': typeof SiteServicesRoute
+  '/videos': typeof SiteVideosRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
+  '/contact': typeof SiteContactRoute
+  '/login': typeof SiteLoginRoute
+  '/membership': typeof SiteMembershipRoute
+  '/offers': typeof SiteOffersRoute
+  '/register': typeof SiteRegisterRoute
+  '/services': typeof SiteServicesRoute
+  '/videos': typeof SiteVideosRoute
+  '/': typeof SiteIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/_site': typeof SiteRouteWithChildren
+  '/_site/contact': typeof SiteContactRoute
+  '/_site/login': typeof SiteLoginRoute
+  '/_site/membership': typeof SiteMembershipRoute
+  '/_site/offers': typeof SiteOffersRoute
+  '/_site/register': typeof SiteRegisterRoute
+  '/_site/services': typeof SiteServicesRoute
+  '/_site/videos': typeof SiteVideosRoute
+  '/_site/': typeof SiteIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/contact'
+    | '/login'
+    | '/membership'
+    | '/offers'
+    | '/register'
+    | '/services'
+    | '/videos'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/contact'
+    | '/login'
+    | '/membership'
+    | '/offers'
+    | '/register'
+    | '/services'
+    | '/videos'
+    | '/'
+  id:
+    | '__root__'
+    | '/_site'
+    | '/_site/contact'
+    | '/_site/login'
+    | '/_site/membership'
+    | '/_site/offers'
+    | '/_site/register'
+    | '/_site/services'
+    | '/_site/videos'
+    | '/_site/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  SiteRoute: typeof SiteRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
+    '/_site': {
+      id: '/_site'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof SiteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_site/': {
+      id: '/_site/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof SiteIndexRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/contact': {
+      id: '/_site/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof SiteContactRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/login': {
+      id: '/_site/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof SiteLoginRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/membership': {
+      id: '/_site/membership'
+      path: '/membership'
+      fullPath: '/membership'
+      preLoaderRoute: typeof SiteMembershipRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/offers': {
+      id: '/_site/offers'
+      path: '/offers'
+      fullPath: '/offers'
+      preLoaderRoute: typeof SiteOffersRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/register': {
+      id: '/_site/register'
+      path: '/register'
+      fullPath: '/register'
+      preLoaderRoute: typeof SiteRegisterRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/services': {
+      id: '/_site/services'
+      path: '/services'
+      fullPath: '/services'
+      preLoaderRoute: typeof SiteServicesRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/videos': {
+      id: '/_site/videos'
+      path: '/videos'
+      fullPath: '/videos'
+      preLoaderRoute: typeof SiteVideosRouteImport
+      parentRoute: typeof SiteRoute
     }
   }
 }
 
+interface SiteRouteChildren {
+  SiteContactRoute: typeof SiteContactRoute
+  SiteLoginRoute: typeof SiteLoginRoute
+  SiteMembershipRoute: typeof SiteMembershipRoute
+  SiteOffersRoute: typeof SiteOffersRoute
+  SiteRegisterRoute: typeof SiteRegisterRoute
+  SiteServicesRoute: typeof SiteServicesRoute
+  SiteVideosRoute: typeof SiteVideosRoute
+  SiteIndexRoute: typeof SiteIndexRoute
+}
+
+const SiteRouteChildren: SiteRouteChildren = {
+  SiteContactRoute: SiteContactRoute,
+  SiteLoginRoute: SiteLoginRoute,
+  SiteMembershipRoute: SiteMembershipRoute,
+  SiteOffersRoute: SiteOffersRoute,
+  SiteRegisterRoute: SiteRegisterRoute,
+  SiteServicesRoute: SiteServicesRoute,
+  SiteVideosRoute: SiteVideosRoute,
+  SiteIndexRoute: SiteIndexRoute,
+}
+
+const SiteRouteWithChildren = SiteRoute._addFileChildren(SiteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  SiteRoute: SiteRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
