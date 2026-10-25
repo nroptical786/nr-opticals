@@ -11,6 +11,8 @@ import { useStore } from "@/lib/store";
 export const Route = createFileRoute("/_site/register")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Create account — OptiCare" },
       { name: "description", content: "Create an OptiCare account and join the ₹10/month membership." },
       { property: "og:title", content: "Create account — OptiCare" },

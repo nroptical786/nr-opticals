@@ -12,6 +12,8 @@ import { useStore } from "@/lib/store";
 export const Route = createFileRoute("/_site/contact")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Contact & location — OptiCare" },
       { name: "description", content: "Find OptiCare, opening hours, phone and email. Send us a checkup request." },
       { property: "og:title", content: "Contact & location — OptiCare" },

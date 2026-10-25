@@ -57,7 +57,7 @@ export function OffersGrid({ limit }: { limit?: number }) {
 
 export function MembershipCard() {
   const { settings, role } = useStore();
-  const perks = ["Free eye checkup every 6 months", "Member-only lens & frame offers", "Your power history saved securely", "Priority appointments"];
+  const perks = ["Free eye checkup every 6 months", "Member-only lens & frame offers", "Lens power history in your account", "Priority appointments"];
   return (
     <div className="mx-auto mt-8 max-w-md rounded-3xl border bg-card p-8 shadow-lift">
       <p className="text-sm font-semibold text-sky">OptiCare Membership</p>

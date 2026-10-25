@@ -10,6 +10,8 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SiteRouteImport } from './routes/_site'
+import { Route as AdminRouteImport } from './routes/admin'
+import { Route as PortalRouteImport } from './routes/portal'
 import { Route as SiteIndexRouteImport } from './routes/_site.index'
 import { Route as SiteContactRouteImport } from './routes/_site.contact'
 import { Route as SiteLoginRouteImport } from './routes/_site.login'
@@ -18,9 +20,34 @@ import { Route as SiteOffersRouteImport } from './routes/_site.offers'
 import { Route as SiteRegisterRouteImport } from './routes/_site.register'
 import { Route as SiteServicesRouteImport } from './routes/_site.services'
 import { Route as SiteVideosRouteImport } from './routes/_site.videos'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminOffersRouteImport } from './routes/admin.offers'
+import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
+import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
+import { Route as AdminSubscriptionsRouteImport } from './routes/admin.subscriptions'
+import { Route as AdminVideosRouteImport } from './routes/admin.videos'
+import { Route as PortalIndexRouteImport } from './routes/portal.index'
+import { Route as PortalAppointmentsRouteImport } from './routes/portal.appointments'
+import { Route as PortalBenefitsRouteImport } from './routes/portal.benefits'
+import { Route as PortalMembershipRouteImport } from './routes/portal.membership'
+import { Route as PortalPaymentsRouteImport } from './routes/portal.payments'
+import { Route as PortalProfileRouteImport } from './routes/portal.profile'
+import { Route as PortalRecordsRouteImport } from './routes/portal.records'
+import { Route as AdminCustomersIndexRouteImport } from './routes/admin.customers.index'
+import { Route as AdminCustomersCustomerIdRouteImport } from './routes/admin.customers.$customerId'
 
 const SiteRoute = SiteRouteImport.update({
   id: '/_site',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PortalRoute = PortalRouteImport.update({
+  id: '/portal',
+  path: '/portal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SiteIndexRoute = SiteIndexRouteImport.update({
@@ -63,9 +90,87 @@ const SiteVideosRoute = SiteVideosRouteImport.update({
   path: '/videos',
   getParentRoute: () => SiteRoute,
 } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminOffersRoute = AdminOffersRouteImport.update({
+  id: '/offers',
+  path: '/offers',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
+  id: '/payments',
+  path: '/payments',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSettingsRoute = AdminSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSubscriptionsRoute = AdminSubscriptionsRouteImport.update({
+  id: '/subscriptions',
+  path: '/subscriptions',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminVideosRoute = AdminVideosRouteImport.update({
+  id: '/videos',
+  path: '/videos',
+  getParentRoute: () => AdminRoute,
+} as any)
+const PortalIndexRoute = PortalIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalAppointmentsRoute = PortalAppointmentsRouteImport.update({
+  id: '/appointments',
+  path: '/appointments',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalBenefitsRoute = PortalBenefitsRouteImport.update({
+  id: '/benefits',
+  path: '/benefits',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalMembershipRoute = PortalMembershipRouteImport.update({
+  id: '/membership',
+  path: '/membership',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalPaymentsRoute = PortalPaymentsRouteImport.update({
+  id: '/payments',
+  path: '/payments',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalProfileRoute = PortalProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalRecordsRoute = PortalRecordsRouteImport.update({
+  id: '/records',
+  path: '/records',
+  getParentRoute: () => PortalRoute,
+} as any)
+const AdminCustomersIndexRoute = AdminCustomersIndexRouteImport.update({
+  id: '/customers/',
+  path: '/customers/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminCustomersCustomerIdRoute =
+  AdminCustomersCustomerIdRouteImport.update({
+    id: '/customers/$customerId',
+    path: '/customers/$customerId',
+    getParentRoute: () => AdminRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof SiteIndexRoute
+  '/admin': typeof AdminRouteWithChildren
+  '/portal': typeof PortalRouteWithChildren
   '/contact': typeof SiteContactRoute
   '/login': typeof SiteLoginRoute
   '/membership': typeof SiteMembershipRoute
@@ -73,6 +178,21 @@ export interface FileRoutesByFullPath {
   '/register': typeof SiteRegisterRoute
   '/services': typeof SiteServicesRoute
   '/videos': typeof SiteVideosRoute
+  '/admin/offers': typeof AdminOffersRoute
+  '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/subscriptions': typeof AdminSubscriptionsRoute
+  '/admin/videos': typeof AdminVideosRoute
+  '/portal/appointments': typeof PortalAppointmentsRoute
+  '/portal/benefits': typeof PortalBenefitsRoute
+  '/portal/membership': typeof PortalMembershipRoute
+  '/portal/payments': typeof PortalPaymentsRoute
+  '/portal/profile': typeof PortalProfileRoute
+  '/portal/records': typeof PortalRecordsRoute
+  '/admin/': typeof AdminIndexRoute
+  '/portal/': typeof PortalIndexRoute
+  '/admin/customers/$customerId': typeof AdminCustomersCustomerIdRoute
+  '/admin/customers/': typeof AdminCustomersIndexRoute
 }
 export interface FileRoutesByTo {
   '/contact': typeof SiteContactRoute
@@ -82,11 +202,28 @@ export interface FileRoutesByTo {
   '/register': typeof SiteRegisterRoute
   '/services': typeof SiteServicesRoute
   '/videos': typeof SiteVideosRoute
+  '/admin/offers': typeof AdminOffersRoute
+  '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/subscriptions': typeof AdminSubscriptionsRoute
+  '/admin/videos': typeof AdminVideosRoute
+  '/portal/appointments': typeof PortalAppointmentsRoute
+  '/portal/benefits': typeof PortalBenefitsRoute
+  '/portal/membership': typeof PortalMembershipRoute
+  '/portal/payments': typeof PortalPaymentsRoute
+  '/portal/profile': typeof PortalProfileRoute
+  '/portal/records': typeof PortalRecordsRoute
   '/': typeof SiteIndexRoute
+  '/admin': typeof AdminIndexRoute
+  '/portal': typeof PortalIndexRoute
+  '/admin/customers/$customerId': typeof AdminCustomersCustomerIdRoute
+  '/admin/customers': typeof AdminCustomersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_site': typeof SiteRouteWithChildren
+  '/admin': typeof AdminRouteWithChildren
+  '/portal': typeof PortalRouteWithChildren
   '/_site/contact': typeof SiteContactRoute
   '/_site/login': typeof SiteLoginRoute
   '/_site/membership': typeof SiteMembershipRoute
@@ -94,12 +231,29 @@ export interface FileRoutesById {
   '/_site/register': typeof SiteRegisterRoute
   '/_site/services': typeof SiteServicesRoute
   '/_site/videos': typeof SiteVideosRoute
+  '/admin/offers': typeof AdminOffersRoute
+  '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/subscriptions': typeof AdminSubscriptionsRoute
+  '/admin/videos': typeof AdminVideosRoute
+  '/portal/appointments': typeof PortalAppointmentsRoute
+  '/portal/benefits': typeof PortalBenefitsRoute
+  '/portal/membership': typeof PortalMembershipRoute
+  '/portal/payments': typeof PortalPaymentsRoute
+  '/portal/profile': typeof PortalProfileRoute
+  '/portal/records': typeof PortalRecordsRoute
   '/_site/': typeof SiteIndexRoute
+  '/admin/': typeof AdminIndexRoute
+  '/portal/': typeof PortalIndexRoute
+  '/admin/customers/$customerId': typeof AdminCustomersCustomerIdRoute
+  '/admin/customers/': typeof AdminCustomersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
+    | '/portal'
     | '/contact'
     | '/login'
     | '/membership'
@@ -107,6 +261,21 @@ export interface FileRouteTypes {
     | '/register'
     | '/services'
     | '/videos'
+    | '/admin/offers'
+    | '/admin/payments'
+    | '/admin/settings'
+    | '/admin/subscriptions'
+    | '/admin/videos'
+    | '/portal/appointments'
+    | '/portal/benefits'
+    | '/portal/membership'
+    | '/portal/payments'
+    | '/portal/profile'
+    | '/portal/records'
+    | '/admin/'
+    | '/portal/'
+    | '/admin/customers/$customerId'
+    | '/admin/customers/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/contact'
@@ -116,10 +285,27 @@ export interface FileRouteTypes {
     | '/register'
     | '/services'
     | '/videos'
+    | '/admin/offers'
+    | '/admin/payments'
+    | '/admin/settings'
+    | '/admin/subscriptions'
+    | '/admin/videos'
+    | '/portal/appointments'
+    | '/portal/benefits'
+    | '/portal/membership'
+    | '/portal/payments'
+    | '/portal/profile'
+    | '/portal/records'
     | '/'
+    | '/admin'
+    | '/portal'
+    | '/admin/customers/$customerId'
+    | '/admin/customers'
   id:
     | '__root__'
     | '/_site'
+    | '/admin'
+    | '/portal'
     | '/_site/contact'
     | '/_site/login'
     | '/_site/membership'
@@ -127,11 +313,28 @@ export interface FileRouteTypes {
     | '/_site/register'
     | '/_site/services'
     | '/_site/videos'
+    | '/admin/offers'
+    | '/admin/payments'
+    | '/admin/settings'
+    | '/admin/subscriptions'
+    | '/admin/videos'
+    | '/portal/appointments'
+    | '/portal/benefits'
+    | '/portal/membership'
+    | '/portal/payments'
+    | '/portal/profile'
+    | '/portal/records'
     | '/_site/'
+    | '/admin/'
+    | '/portal/'
+    | '/admin/customers/$customerId'
+    | '/admin/customers/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   SiteRoute: typeof SiteRouteWithChildren
+  AdminRoute: typeof AdminRouteWithChildren
+  PortalRoute: typeof PortalRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -141,6 +344,20 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof SiteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/portal': {
+      id: '/portal'
+      path: '/portal'
+      fullPath: '/portal'
+      preLoaderRoute: typeof PortalRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_site/': {
@@ -199,6 +416,111 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SiteVideosRouteImport
       parentRoute: typeof SiteRoute
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/offers': {
+      id: '/admin/offers'
+      path: '/offers'
+      fullPath: '/admin/offers'
+      preLoaderRoute: typeof AdminOffersRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/payments': {
+      id: '/admin/payments'
+      path: '/payments'
+      fullPath: '/admin/payments'
+      preLoaderRoute: typeof AdminPaymentsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/settings': {
+      id: '/admin/settings'
+      path: '/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AdminSettingsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/subscriptions': {
+      id: '/admin/subscriptions'
+      path: '/subscriptions'
+      fullPath: '/admin/subscriptions'
+      preLoaderRoute: typeof AdminSubscriptionsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/videos': {
+      id: '/admin/videos'
+      path: '/videos'
+      fullPath: '/admin/videos'
+      preLoaderRoute: typeof AdminVideosRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/portal/': {
+      id: '/portal/'
+      path: '/'
+      fullPath: '/portal/'
+      preLoaderRoute: typeof PortalIndexRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/appointments': {
+      id: '/portal/appointments'
+      path: '/appointments'
+      fullPath: '/portal/appointments'
+      preLoaderRoute: typeof PortalAppointmentsRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/benefits': {
+      id: '/portal/benefits'
+      path: '/benefits'
+      fullPath: '/portal/benefits'
+      preLoaderRoute: typeof PortalBenefitsRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/membership': {
+      id: '/portal/membership'
+      path: '/membership'
+      fullPath: '/portal/membership'
+      preLoaderRoute: typeof PortalMembershipRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/payments': {
+      id: '/portal/payments'
+      path: '/payments'
+      fullPath: '/portal/payments'
+      preLoaderRoute: typeof PortalPaymentsRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/profile': {
+      id: '/portal/profile'
+      path: '/profile'
+      fullPath: '/portal/profile'
+      preLoaderRoute: typeof PortalProfileRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/records': {
+      id: '/portal/records'
+      path: '/records'
+      fullPath: '/portal/records'
+      preLoaderRoute: typeof PortalRecordsRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/admin/customers/': {
+      id: '/admin/customers/'
+      path: '/customers'
+      fullPath: '/admin/customers/'
+      preLoaderRoute: typeof AdminCustomersIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/customers/$customerId': {
+      id: '/admin/customers/$customerId'
+      path: '/customers/$customerId'
+      fullPath: '/admin/customers/$customerId'
+      preLoaderRoute: typeof AdminCustomersCustomerIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
   }
 }
 
@@ -226,8 +548,57 @@ const SiteRouteChildren: SiteRouteChildren = {
 
 const SiteRouteWithChildren = SiteRoute._addFileChildren(SiteRouteChildren)
 
+interface AdminRouteChildren {
+  AdminOffersRoute: typeof AdminOffersRoute
+  AdminPaymentsRoute: typeof AdminPaymentsRoute
+  AdminSettingsRoute: typeof AdminSettingsRoute
+  AdminSubscriptionsRoute: typeof AdminSubscriptionsRoute
+  AdminVideosRoute: typeof AdminVideosRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+  AdminCustomersCustomerIdRoute: typeof AdminCustomersCustomerIdRoute
+  AdminCustomersIndexRoute: typeof AdminCustomersIndexRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminOffersRoute: AdminOffersRoute,
+  AdminPaymentsRoute: AdminPaymentsRoute,
+  AdminSettingsRoute: AdminSettingsRoute,
+  AdminSubscriptionsRoute: AdminSubscriptionsRoute,
+  AdminVideosRoute: AdminVideosRoute,
+  AdminIndexRoute: AdminIndexRoute,
+  AdminCustomersCustomerIdRoute: AdminCustomersCustomerIdRoute,
+  AdminCustomersIndexRoute: AdminCustomersIndexRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
+interface PortalRouteChildren {
+  PortalAppointmentsRoute: typeof PortalAppointmentsRoute
+  PortalBenefitsRoute: typeof PortalBenefitsRoute
+  PortalMembershipRoute: typeof PortalMembershipRoute
+  PortalPaymentsRoute: typeof PortalPaymentsRoute
+  PortalProfileRoute: typeof PortalProfileRoute
+  PortalRecordsRoute: typeof PortalRecordsRoute
+  PortalIndexRoute: typeof PortalIndexRoute
+}
+
+const PortalRouteChildren: PortalRouteChildren = {
+  PortalAppointmentsRoute: PortalAppointmentsRoute,
+  PortalBenefitsRoute: PortalBenefitsRoute,
+  PortalMembershipRoute: PortalMembershipRoute,
+  PortalPaymentsRoute: PortalPaymentsRoute,
+  PortalProfileRoute: PortalProfileRoute,
+  PortalRecordsRoute: PortalRecordsRoute,
+  PortalIndexRoute: PortalIndexRoute,
+}
+
+const PortalRouteWithChildren =
+  PortalRoute._addFileChildren(PortalRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   SiteRoute: SiteRouteWithChildren,
+  AdminRoute: AdminRouteWithChildren,
+  PortalRoute: PortalRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

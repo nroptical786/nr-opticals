@@ -5,6 +5,8 @@ import { SectionTitle, ServicesGrid } from "@/components/public-sections";
 export const Route = createFileRoute("/_site/services")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Services — OptiCare" },
       { name: "description", content: "Eye checkups, frames, lenses, contact lenses and repairs at OptiCare." },
       { property: "og:title", content: "Services — OptiCare" },

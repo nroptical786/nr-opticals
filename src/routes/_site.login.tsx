@@ -12,6 +12,8 @@ import { DEMO_CUSTOMER_ID } from "@/lib/demo-data";
 export const Route = createFileRoute("/_site/login")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Log in — OptiCare" },
       { name: "description", content: "Log in to your OptiCare account to see membership, visits and lens power history." },
       { property: "og:title", content: "Log in — OptiCare" },
