@@ -4,6 +4,8 @@ import { MembershipCard, SectionTitle } from "@/components/public-sections";
 export const Route = createFileRoute("/_site/membership")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Membership ₹10/month — OptiCare" },
       { name: "description", content: "Join OptiCare membership for ₹10 a month: free checkups, member offers and saved eye records." },
       { property: "og:title", content: "Membership ₹10/month — OptiCare" },

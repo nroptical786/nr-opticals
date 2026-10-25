@@ -4,6 +4,8 @@ import { SectionTitle, VideoGrid } from "@/components/public-sections";
 export const Route = createFileRoute("/_site/videos")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Eye-care videos — OptiCare" },
       { name: "description", content: "Short videos on eye care, lens cleaning and choosing frames from OptiCare." },
       { property: "og:title", content: "Eye-care videos — OptiCare" },
