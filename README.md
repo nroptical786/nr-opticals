@@ -1,36 +1,110 @@
-# OptiCare Shop Manager
+# OptiCare — Optical Shop & Customer Manager
+> **Production-Oriented PWA | Built by Ibrahim Labs**
 
-Build a polished MVP web app named "OptiCare" for a single optical shop and eye-checkup business. This is a client project developed by Ibrahim Labs, but Ibrahim Labs must not be presented as the app brand; use OptiCare branding only, with a small optional footer credit "Built by Ibrahim Labs".
+OptiCare is a high-performance Progressive Web Application (PWA) designed for a single physical optical store and eye-care business. It combines a public storefront, a self-service customer portal, and a store administration manager with optical prescription tracking and a ₹10/month recurring membership.
 
-Keep scope cost-conscious and easy for a non-technical shop admin to use. Deliver a premium, clean, mobile-first responsive UI with warm white backgrounds, deep navy typography, subtle blue accents, accessible contrast, consistent spacing, clear hierarchy, refined cards, and restrained motion. Do not over-engineer or pretend backend integrations are live when credentials are absent.
+---
 
-Build these areas:
-1) Public website: home/hero, eye-checkup and optical services, offers, membership plan showing ₹10/month, YouTube video gallery using placeholder/embed URLs that an admin can later manage, contact/location section, and login/register entry points.
-2) Customer portal UI: profile, membership status, next billing date, payment history, offers/benefits, eye-checkup visit history, prescription history including right/left eye SPH/CYL/AXIS and PD fields, appointment/visit information, and cancellation/status UI.
-3) Admin dashboard UI: overview KPI cards, customer search/filter/table, customer detail profile with timeline of visits/checkups/prescriptions/purchases/payments/subscription events, subscriptions with active/past-due/cancelled/expired states, payments, offers management, YouTube video link management, and simple settings for shop details and subscription price. Make forms and navigation functional with sensible demo data and realistic empty/loading/error states.
-4) Authentication and data architecture should be Supabase-ready, with clear role boundaries for admin and customers and RLS planned for customer-specific records. If a Supabase connection is not configured, clearly use demo data and do not claim records are persisted.
-5) Razorpay recurring billing must not be simulated as real. Create a clear integration-ready subscription/payment flow placeholder; explain that live automatic debits require Razorpay subscription setup, customer mandate/authorization, server-side verification and webhook handling. Do not expose secrets in client code.
-6) Keep eye-checkup records as administrative recordkeeping, not medical diagnosis. Protect health/prescription information with role-based access.
-7) Use reusable components, clean route structure, polished mobile navigation, form validation, confirmation for destructive actions, and responsive layouts. Ensure buttons have meaningful behavior within the MVP.
-Start by implementing the core UI and navigation with demo data. Do not publish/deploy without being asked.
+## ✨ Features & Architecture
 
-This project was built with [Lovable](https://lovable.dev).
+### 1. 🌐 Public Website & Storefront
+- **Branded Showcase:** Modern hero section with official OptiCare identity, computerized vision checkup highlights, and featured spectacle collections.
+- **₹10/Month Membership:** Clear pricing, member perks (free 6-month checkups, frame/lens discounts), and online signup.
+- **Promotional Offers:** Real-time published promotions with member-only discount indicators.
+- **Educational Video Gallery:** Privacy-enhanced YouTube video guides on lens maintenance and eye health.
+- **Store Location & Hours:** Contact details, WhatsApp assistance, and instant directions via Google Maps.
+- **Legal & Compliance:** Dedicated Privacy Policy, Terms of Service with optical non-diagnostic disclaimer, and Cancellation & Refund Policy.
 
-## Build with Lovable
+### 2. 👤 Customer Portal (`/portal`)
+- **Self-Service Overview:** Quick statistics on checkup history, active appointments, and membership status.
+- **₹10/Month Membership Hub:** Active mandate status, renewal dates, payment method, auto-pay setup, and transparent cancellation.
+- **Optical Prescription History:** Structured Right Eye (OD) and Left Eye (OS) Sphere (SPH), Cylinder (CYL), AXIS, Pupillary Distance (PD in mm), Near Addition (ADD), and prescribing optometrist.
+- **Checkup & Visit Log:** Chronological records of in-store refractive tests with examiner notes.
+- **Payment History & Receipts:** Complete log of counter and online transactions with printable optical receipts.
+- **Appointment Scheduling:** Book vision testing and frame fittings directly from the portal.
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/fe76aef7-2f58-4bf2-a8b1-29c24be893a2).
+### 3. 🛡️ Store Administration Manager (`/admin`)
+- **Financial Analytics & KPIs:** Gross revenue, refunds, net collections, active/past-due subscriptions, and customizable date range filters (Today, Last 7 Days, This Month, Previous Month, All-Time).
+- **Customer Directory & Timeline:** Comprehensive customer profile with unified chronological timeline (account creation, checkups, prescriptions, purchases, payments, and audit logs).
+- **Subscription Management:** Status synchronization, past-due mandate tracking, and authorized cancellation workflows.
+- **Payment Operations:** Transaction logging, failure inspections, and manual receipt creation.
+- **Content Management:** Create and edit services, promotional campaigns, YouTube videos, and store details.
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+---
 
-## Development
+## 📱 Progressive Web App (PWA) Capabilities
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+- **Installable PWA:** Configured with `public/manifest.json`, theme color `#172B4D`, and high-resolution maskable app icons.
+- **Secure Service Worker (`public/sw.js`):** Network-first with intelligent offline caching for static assets. Private customer records, auth tokens, and database queries are strictly excluded from caching.
+- **Offline Banner:** Automatic online/offline state detection with user notification when browsing offline.
+- **Mobile Bottom Navigation:** Native app-like tab bar for both public and customer workflows.
 
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+---
+
+## 🛠️ Technology Stack
+
+- **Framework:** TanStack Start (React 19, TypeScript, Vite 8, Nitro SSR)
+- **Styling:** Tailwind CSS v4, Semantic Color Tokens, WCAG 2.2 AA compliant contrast
+- **Icons & UI:** Lucide React, Radix UI primitives, Sonner notifications
+- **Database & Auth:** Supabase PostgreSQL with 13 normalized tables and Row Level Security (RLS)
+- **Payment Gateway:** Razorpay Subscriptions (₹10/month recurring UPI Autopay / Card Mandates) with HMAC-SHA256 signature verification and idempotent event handling
+- **Testing:** Vitest with jsdom
+
+---
+
+## 🚀 Quick Start
+
+### Prerequisites
+- Node.js 20+ or Bun 1.2+
+
+### 1. Install Dependencies
+```bash
+bun install
+# or
+npm install
+```
+
+### 2. Configure Environment (Optional)
+Copy `.env.example` to `.env`:
+```bash
+cp .env.example .env
+```
+*(If no environment keys are supplied, OptiCare automatically runs in zero-configuration Local Demo Mode with full browser persistence.)*
+
+### 3. Start Development Server
+```bash
+bun run dev
+# or
 npm run dev
 ```
+Open **[http://localhost:8080](http://localhost:8080)** in your browser.
+
+### 4. Run Automated Tests
+```bash
+bun run test
+# or
+npm run test
+```
+
+### 5. Build for Production
+```bash
+bun run build
+# or
+npm run build
+```
+
+---
+
+## 📚 Technical Documentation
+
+- 📄 [Supabase Database & Migrations Guide](docs/SUPABASE_SETUP.md)
+- 💳 [Razorpay Subscriptions & Webhooks Guide](docs/RAZORPAY_SETUP.md)
+- 🔒 [Production Readiness & Security Checklist](docs/PRODUCTION_CHECKLIST.md)
+
+---
+
+## 📄 License & Credits
+
+- **Client Brand:** OptiCare
+- **Engineering & Architecture:** Built by Ibrahim Labs
+- Optical records are maintained for administrative reference and do not constitute a medical diagnosis. Consult an ophthalmologist for medical ocular concerns.
