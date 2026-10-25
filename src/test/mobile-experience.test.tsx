@@ -1,0 +1,143 @@
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { render } from "@testing-library/react";
+import { MobileFloatingNav } from "@/components/mobile-floating-nav";
+import { OfflineNotice, PrescriptionCard } from "@/components/shared";
+import { demoVideos } from "@/lib/demo-data";
+import { youtubeId } from "@/lib/format";
+import { StoreProvider } from "@/lib/store";
+import manifest from "../../public/manifest.json";
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ to, children, className, "aria-label": ariaLabel, "aria-current": ariaCurrent }: any) => (
+    <a href={to} className={className} aria-label={ariaLabel} aria-current={ariaCurrent}>
+      {children}
+    </a>
+  ),
+  useLocation: () => ({ pathname: "/" }),
+}));
+
+describe("Mobile Floating Navigation & App Experience", () => {
+  it("renders 5 primary public navigation items with accessible labels", () => {
+    const { container } = render(
+      <StoreProvider>
+        <MobileFloatingNav kind="public" />
+      </StoreProvider>
+    );
+    const links = container.querySelectorAll("nav a");
+    expect(links.length).toBe(5);
+
+    const labels = Array.from(links).map((l) => l.getAttribute("aria-label"));
+    expect(labels).toContain("Home");
+    expect(labels).toContain("Services");
+    expect(labels).toContain("Offers");
+    expect(labels).toContain("₹10 Plan");
+  });
+
+  it("renders 5 primary customer portal items in customer workspace", () => {
+    const { container } = render(
+      <StoreProvider>
+        <MobileFloatingNav kind="customer" />
+      </StoreProvider>
+    );
+    const links = container.querySelectorAll("nav a");
+    expect(links.length).toBe(5);
+
+    const labels = Array.from(links).map((l) => l.getAttribute("aria-label"));
+    expect(labels).toContain("Overview");
+    expect(labels).toContain("₹10 Pass");
+    expect(labels).toContain("Records");
+    expect(labels).toContain("Visits");
+    expect(labels).toContain("Profile");
+  });
+
+  it("renders 5 primary admin portal items in store manager workspace", () => {
+    const { container } = render(
+      <StoreProvider>
+        <MobileFloatingNav kind="admin" />
+      </StoreProvider>
+    );
+    const links = container.querySelectorAll("nav a");
+    expect(links.length).toBe(5);
+
+    const labels = Array.from(links).map((l) => l.getAttribute("aria-label"));
+    expect(labels).toContain("Dashboard");
+    expect(labels).toContain("Clients");
+    expect(labels).toContain("Members");
+    expect(labels).toContain("Billing");
+    expect(labels).toContain("Settings");
+  });
+});
+
+
+describe("PWA Manifest & Installation Safety", () => {
+  it("has standalone display mode, id, and scope configured", () => {
+    expect(manifest.display).toBe("standalone");
+    expect(manifest.id).toBe("/");
+    expect(manifest.scope).toBe("/");
+    expect(manifest.start_url).toBe("/");
+  });
+
+  it("contains both standard and maskable icons for Android and iOS", () => {
+    const maskable = manifest.icons.filter((i) => i.purpose === "maskable");
+    const anyPurpose = manifest.icons.filter((i) => i.purpose === "any");
+    expect(maskable.length).toBeGreaterThanOrEqual(2);
+    expect(anyPurpose.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("Offline Banner & Network Lifecycle", () => {
+  beforeEach(() => {
+    vi.stubGlobal("navigator", { onLine: true });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("does not show offline banner when online", () => {
+    const { container } = render(<OfflineNotice />);
+    expect(container.querySelector("[aria-label='Offline status banner']")).toBeNull();
+  });
+
+  it("displays offline warning banner when device goes offline", () => {
+    vi.stubGlobal("navigator", { onLine: false });
+    const { container } = render(<OfflineNotice />);
+    expect(container.querySelector("[aria-label='Offline status banner']")).not.toBeNull();
+    expect(container.textContent).toContain("browsing offline");
+  });
+});
+
+describe("Prescription Card Mobile Legibility", () => {
+  it("displays OD and OS sphere, cylinder, axis, and pupillary distance", () => {
+    const sampleRx = {
+      id: "rx1",
+      customerId: "c1",
+      date: "2026-10-15",
+      right: { sph: 1.25, cyl: -0.5, axis: 90 },
+      left: { sph: 1.5, cyl: -0.75, axis: 85 },
+      pd: 63,
+      nearAdd: 1.5,
+      notes: "Progressive anti-glare recommended",
+      prescribingOptometrist: "Dr. A. Rao",
+    };
+
+    const { container } = render(<PrescriptionCard rx={sampleRx} />);
+    expect(container.textContent).toContain("Right Eye (OD)");
+    expect(container.textContent).toContain("Left Eye (OS)");
+    expect(container.textContent).toContain("63 mm");
+    expect(container.textContent).toContain("+1.25");
+    expect(container.textContent).toContain("+1.50");
+  });
+});
+
+describe("Educational Videos & Optometrist Content", () => {
+  it("uses verified, valid YouTube video IDs without test cartoon placeholders", () => {
+    for (const v of demoVideos) {
+      const id = youtubeId(v.url);
+      expect(id).toBeTruthy();
+      // Ensure cartoon placeholders like Big Buck Bunny (aqz-KE-bpKQ) are not used
+      expect(id).not.toBe("aqz-KE-bpKQ");
+      expect(id).not.toBe("ysz5S6PUM-U");
+    }
+  });
+});

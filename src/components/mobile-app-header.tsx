@@ -1,0 +1,61 @@
+import { Link } from "@tanstack/react-router";
+import { User, Download } from "lucide-react";
+import { Logo } from "@/components/shared";
+import { useStore } from "@/lib/store";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+export function MobileAppHeader({
+  className,
+}: {
+  className?: string;
+}) {
+  const { role } = useStore();
+  const accountLink = role === "admin" ? "/admin" : role === "customer" ? "/portal" : "/login";
+
+  return (
+    <header
+      className={cn(
+        "sticky top-0 z-30 flex h-14 items-center justify-between px-4 md:hidden",
+        "bg-background/90 backdrop-blur-md border-b border-border/70",
+        "transition-colors duration-200 select-none",
+        className
+      )}
+      style={{
+        paddingTop: "max(0.5rem, env(safe-area-inset-top, 0px))",
+      }}
+    >
+      <div className="flex items-center gap-2">
+        <Logo size="sm" showWordmark={true} />
+      </div>
+
+      <div className="flex items-center gap-2">
+        {/* Subtle PWA / Install quick trigger */}
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="h-8 rounded-full border-primary/20 bg-primary/5 px-2.5 text-[11px] font-semibold text-primary hover:bg-primary/10 shadow-2xs"
+        >
+          <Link to="/install">
+            <Download className="mr-1 size-3 text-primary" />
+            <span>App</span>
+          </Link>
+        </Button>
+
+        {/* Quick Account Profile Icon */}
+        <Button
+          asChild
+          variant="ghost"
+          size="icon"
+          className="size-8 rounded-full bg-secondary text-foreground hover:bg-secondary/80"
+          aria-label="Account"
+        >
+          <Link to={accountLink}>
+            <User className="size-4 text-primary" />
+          </Link>
+        </Button>
+      </div>
+    </header>
+  );
+}

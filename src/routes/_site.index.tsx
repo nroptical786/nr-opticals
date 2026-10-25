@@ -3,6 +3,7 @@ import { ArrowRight, CalendarCheck, ShieldCheck, Glasses, MapPin, Clock, Phone, 
 import { Button } from "@/components/ui/button";
 import heroImg from "@/assets/hero-optical.jpg";
 import { MembershipCard, OffersGrid, SectionTitle, ServicesGrid, VideoGrid } from "@/components/public-sections";
+import { MobileHomeScreen } from "@/components/mobile-home-screen";
 import { useStore } from "@/lib/store";
 import { formatINR } from "@/lib/format";
 
@@ -24,6 +25,13 @@ function Home() {
   const { settings } = useStore();
   return (
     <>
+      {/* Mobile-Only Dedicated App Homepage */}
+      <div className="block md:hidden">
+        <MobileHomeScreen />
+      </div>
+
+      {/* Desktop-Only Full Showcase Website */}
+      <div className="hidden md:block">
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-card">
         <img
@@ -195,6 +203,7 @@ function Home() {
           </div>
         </div>
       </section>
+      </div>
     </>
   );
 }

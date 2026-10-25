@@ -1,9 +1,11 @@
 import { useState, useEffect } from "react";
 import { Link, Outlet, createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
-import { Menu, Home, Glasses, Tag, Play, ShieldCheck, User, Download } from "lucide-react";
+import { Menu, Glasses, Tag, Play, ShieldCheck, User, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Logo, OfflineNotice } from "@/components/shared";
+import { MobileAppHeader } from "@/components/mobile-app-header";
+import { MobileFloatingNav } from "@/components/mobile-floating-nav";
 import { useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/_site")({ component: SiteLayout });
@@ -48,7 +50,7 @@ function AccountButtons({ onNav }: { onNav?: () => void }) {
 
 function SiteLayout() {
   const [open, setOpen] = useState(false);
-  const { settings, role } = useStore();
+  const { settings } = useStore();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -71,15 +73,18 @@ function SiteLayout() {
     }
   }, [location.pathname, navigate]);
 
-  const accountLink = role === "admin" ? "/admin" : role === "customer" ? "/portal" : "/login";
-
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground antialiased selection:bg-primary/15 selection:text-primary pb-16 md:pb-0">
+    <div className="flex min-h-screen flex-col bg-background text-foreground antialiased selection:bg-primary/15 selection:text-primary">
       <OfflineNotice />
-      <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-md">
+
+      {/* Mobile-Only Dedicated App Header */}
+      <MobileAppHeader />
+
+      {/* Desktop-Only Full Site Header */}
+      <header className="sticky top-0 z-40 hidden md:block border-b border-border bg-background/95 backdrop-blur-md">
         <div className="container-page flex h-16 items-center justify-between">
           <Logo />
-          <nav className="hidden items-center gap-1 md:flex">
+          <nav className="flex items-center gap-1">
             {nav.map((n) => (
               <Link
                 key={n.to}
@@ -91,7 +96,7 @@ function SiteLayout() {
               </Link>
             ))}
           </nav>
-          <div className="hidden items-center gap-2 md:flex">
+          <div className="flex items-center gap-2">
             <Button asChild variant="outline" size="sm" className="hidden lg:inline-flex text-xs">
               <Link to="/install">
                 <Download className="mr-1.5 size-3.5" /> Install App
@@ -99,113 +104,19 @@ function SiteLayout() {
             </Button>
             <AccountButtons />
           </div>
-          <div className="flex items-center gap-1.5 md:hidden">
-            <Button asChild variant="ghost" size="sm" className="h-9 px-2 text-xs font-semibold text-primary">
-              <Link to="/install">
-                <Download className="mr-1 size-3.5" /> App
-              </Link>
-            </Button>
-            <Sheet open={open} onOpenChange={setOpen}>
-              <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="Open menu">
-                  <Menu className="size-5" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="right" className="w-80 p-6">
-                <SheetTitle className="sr-only">Menu</SheetTitle>
-                <div className="mb-6">
-                  <Logo />
-                </div>
-                <nav className="flex flex-col gap-1.5">
-                  <Link
-                    to="/"
-                    onClick={() => setOpen(false)}
-                    className="rounded-lg px-3 py-2.5 font-medium hover:bg-muted"
-                    activeProps={{ className: "bg-sky-soft text-primary font-semibold" }}
-                  >
-                    Home
-                  </Link>
-                  {nav.map((n) => (
-                    <Link
-                      key={n.to}
-                      to={n.to}
-                      onClick={() => setOpen(false)}
-                      className="rounded-lg px-3 py-2.5 font-medium hover:bg-muted"
-                      activeProps={{ className: "bg-sky-soft text-primary font-semibold" }}
-                    >
-                      {n.label}
-                    </Link>
-                  ))}
-                  <Link
-                    to="/install"
-                    onClick={() => setOpen(false)}
-                    className="rounded-lg px-3 py-2.5 font-medium text-primary hover:bg-muted"
-                    activeProps={{ className: "bg-sky-soft text-primary font-semibold" }}
-                  >
-                    <Download className="mr-2 inline size-4" /> Install App
-                  </Link>
-                </nav>
-                <div className="mt-8 flex flex-col gap-2 border-t pt-6">
-                  <AccountButtons onNav={() => setOpen(false)} />
-                </div>
-              </SheetContent>
-            </Sheet>
-          </div>
         </div>
       </header>
 
-      <main className="flex-1">
+      {/* Content Area with Bottom Padding for Floating Navigation Bar */}
+      <main className="flex-1 pb-28 md:pb-0">
         <Outlet />
       </main>
 
-      {/* Mobile Bottom Navigation for App-Like PWA Experience */}
-      <nav
-        aria-label="Mobile Bottom Navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 flex h-16 items-center justify-around border-t border-border bg-background/95 px-2 backdrop-blur-md md:hidden safe-area-pb"
-      >
-        <Link
-          to="/"
-          className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-          activeProps={{ className: "text-primary font-bold" }}
-        >
-          <Home className="size-5" />
-          <span>Home</span>
-        </Link>
-        <Link
-          to="/services"
-          className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-          activeProps={{ className: "text-primary font-bold" }}
-        >
-          <Glasses className="size-5" />
-          <span>Services</span>
-        </Link>
-        <Link
-          to="/offers"
-          className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-          activeProps={{ className: "text-primary font-bold" }}
-        >
-          <Tag className="size-5" />
-          <span>Offers</span>
-        </Link>
-        <Link
-          to="/membership"
-          className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-          activeProps={{ className: "text-primary font-bold" }}
-        >
-          <ShieldCheck className="size-5" />
-          <span>₹10 Plan</span>
-        </Link>
-        <Link
-          to={accountLink}
-          className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-          activeProps={{ className: "text-primary font-bold" }}
-        >
-          <User className="size-5" />
-          <span>{role === "admin" ? "Admin" : role === "customer" ? "Account" : "Log In"}</span>
-        </Link>
-      </nav>
+      {/* Mobile Floating Glass Capsule Navigation Bar */}
+      <MobileFloatingNav kind="public" />
 
-      <footer className="border-t border-border bg-card/60">
+      {/* Desktop-Only Website Footer */}
+      <footer className="hidden md:block border-t border-border bg-card/60">
         <div className="container-page grid gap-8 py-12 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-3">
             <Logo />

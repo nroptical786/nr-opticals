@@ -1,4 +1,4 @@
-const CACHE_NAME = 'opticare-v2';
+const CACHE_NAME = 'opticare-v3';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
@@ -8,11 +8,17 @@ const STATIC_ASSETS = [
   '/opticare-logo.png'
 ];
 
-// Install: Cache core static assets
+// Install: Cache core static assets resiliently
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS);
+    caches.open(CACHE_NAME).then(async (cache) => {
+      for (const asset of STATIC_ASSETS) {
+        try {
+          await cache.add(asset);
+        } catch (err) {
+          console.debug('Service Worker: could not pre-cache asset', asset, err);
+        }
+      }
     }).then(() => self.skipWaiting())
   );
 });

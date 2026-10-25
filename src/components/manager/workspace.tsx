@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { DemoNotice, Logo, OfflineNotice } from "@/components/shared";
+import { MobileFloatingNav } from "@/components/mobile-floating-nav";
 import { useStore } from "@/lib/store";
 
 const adminNav = [
@@ -112,14 +113,17 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
   );
 
   return (
-    <div className="min-h-screen bg-background lg:grid lg:grid-cols-[240px_minmax(0,1fr)] pb-16 lg:pb-0">
+    <div className="min-h-screen bg-background lg:grid lg:grid-cols-[240px_minmax(0,1fr)] pb-28 lg:pb-0">
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-border bg-card p-6 lg:flex">
         {navLinks}
       </aside>
 
       <div className="min-w-0 flex flex-col">
         <OfflineNotice />
-        <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-border bg-background/95 px-5 lg:px-8 backdrop-blur-md">
+        <header
+          className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-border bg-background/95 px-5 lg:px-8 backdrop-blur-md"
+          style={{ paddingTop: "max(0.25rem, env(safe-area-inset-top, 0px))" }}
+        >
           <div className="flex items-center gap-3">
             <Sheet open={open} onOpenChange={setOpen}>
               <SheetTrigger asChild>
@@ -175,105 +179,8 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation for Customer Portal */}
-      {kind === "customer" && (
-        <nav
-          aria-label="Portal Mobile Navigation"
-          className="fixed bottom-0 left-0 right-0 z-40 flex h-16 items-center justify-around border-t border-border bg-background/95 px-2 backdrop-blur-md lg:hidden safe-area-pb"
-        >
-          <Link
-            to="/portal"
-            activeOptions={{ exact: true }}
-            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors ios-touch-target"
-            activeProps={{ className: "text-primary font-bold" }}
-          >
-            <LayoutDashboard className="size-5" />
-            <span>Overview</span>
-          </Link>
-          <Link
-            to="/portal/membership"
-            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors ios-touch-target"
-            activeProps={{ className: "text-primary font-bold" }}
-          >
-            <ShieldCheck className="size-5" />
-            <span>₹10 Plan</span>
-          </Link>
-          <Link
-            to="/portal/records"
-            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors ios-touch-target"
-            activeProps={{ className: "text-primary font-bold" }}
-          >
-            <Eye className="size-5" />
-            <span>Records</span>
-          </Link>
-          <Link
-            to="/portal/appointments"
-            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors ios-touch-target"
-            activeProps={{ className: "text-primary font-bold" }}
-          >
-            <CalendarDays className="size-5" />
-            <span>Visits</span>
-          </Link>
-          <Link
-            to="/portal/profile"
-            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors ios-touch-target"
-            activeProps={{ className: "text-primary font-bold" }}
-          >
-            <User className="size-5" />
-            <span>Profile</span>
-          </Link>
-        </nav>
-      )}
-
-      {/* Mobile Bottom Navigation for Store Administration */}
-      {kind === "admin" && (
-        <nav
-          aria-label="Admin Mobile Navigation"
-          className="fixed bottom-0 left-0 right-0 z-40 flex h-16 items-center justify-around border-t border-border bg-background/95 px-2 backdrop-blur-md lg:hidden safe-area-pb"
-        >
-          <Link
-            to="/admin"
-            activeOptions={{ exact: true }}
-            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors ios-touch-target"
-            activeProps={{ className: "text-primary font-bold" }}
-          >
-            <LayoutDashboard className="size-5" />
-            <span>Dashboard</span>
-          </Link>
-          <Link
-            to="/admin/customers"
-            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors ios-touch-target"
-            activeProps={{ className: "text-primary font-bold" }}
-          >
-            <Users className="size-5" />
-            <span>Customers</span>
-          </Link>
-          <Link
-            to="/admin/subscriptions"
-            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors ios-touch-target"
-            activeProps={{ className: "text-primary font-bold" }}
-          >
-            <ShieldCheck className="size-5" />
-            <span>Members</span>
-          </Link>
-          <Link
-            to="/admin/payments"
-            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors ios-touch-target"
-            activeProps={{ className: "text-primary font-bold" }}
-          >
-            <CreditCard className="size-5" />
-            <span>Payments</span>
-          </Link>
-          <Link
-            to="/admin/settings"
-            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors ios-touch-target"
-            activeProps={{ className: "text-primary font-bold" }}
-          >
-            <Settings className="size-5" />
-            <span>Settings</span>
-          </Link>
-        </nav>
-      )}
+      {/* Floating Glass Bottom Navigation for Mobile App Workspaces */}
+      <MobileFloatingNav kind={kind} />
     </div>
   );
 }

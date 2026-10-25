@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Eye, Info, type LucideIcon } from "lucide-react";
 import {
@@ -77,19 +77,23 @@ export function FullBrandLogo({
 }
 
 export function OfflineNotice() {
-  const [isOffline, setIsOffline] = useState(typeof navigator !== "undefined" ? !navigator.onLine : false);
+  const [isOffline, setIsOffline] = useState(false);
 
-  useState(() => {
+  useEffect(() => {
     if (typeof window === "undefined") return;
+    setIsOffline(!navigator.onLine);
+
     const handleOnline = () => setIsOffline(false);
     const handleOffline = () => setIsOffline(true);
+
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
+
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
-  });
+  }, []);
 
   if (!isOffline) return null;
 
@@ -233,42 +237,76 @@ export function ConfirmAction({
 }
 
 export function PrescriptionCard({ rx }: { rx: Prescription }) {
-  const rows = [["Right Eye (OD)", rx.right], ["Left Eye (OS)", rx.left]] as const;
+  const rows = [
+    { label: "Right Eye (OD)", data: rx.right, color: "border-sky-500/20 bg-sky-soft/30" },
+    { label: "Left Eye (OS)", data: rx.left, color: "border-indigo-500/20 bg-indigo-50/30 dark:bg-indigo-950/20" },
+  ] as const;
+
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[320px] text-sm">
-        <thead>
-          <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground border-b pb-2">
-            <th className="py-2 font-semibold">Eye Position</th>
-            <th className="font-semibold">SPH (Sphere)</th>
-            <th className="font-semibold">CYL (Cylinder)</th>
-            <th className="font-semibold">AXIS</th>
-          </tr>
-        </thead>
-        <tbody className="tabular-nums divide-y">
-          {rows.map(([label, v]) => (
-            <tr key={label} className="hover:bg-muted/40">
-              <td className="py-2.5 font-medium">{label}</td>
-              <td className="font-semibold">{formatPower(v?.sph ?? 0)}</td>
-              <td>{formatPower(v?.cyl ?? 0)}</td>
-              <td>{v?.axis ?? 0}°</td>
+    <div className="space-y-3">
+      {/* Mobile-Friendly Eye Prescription Cards (Readable at 320px+) */}
+      <div className="grid grid-cols-1 sm:hidden gap-2.5">
+        {rows.map(({ label, data, color }) => (
+          <div key={label} className={cn("rounded-xl border p-3", color)}>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-bold text-foreground">{label}</span>
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Refraction</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-center text-xs">
+              <div className="rounded-lg bg-card/90 p-2 shadow-2xs border border-border/40">
+                <span className="text-[10px] text-muted-foreground uppercase font-semibold block">SPH</span>
+                <span className="font-bold text-foreground text-sm tabular-nums">{formatPower(data?.sph ?? 0)}</span>
+              </div>
+              <div className="rounded-lg bg-card/90 p-2 shadow-2xs border border-border/40">
+                <span className="text-[10px] text-muted-foreground uppercase font-semibold block">CYL</span>
+                <span className="font-bold text-foreground text-sm tabular-nums">{formatPower(data?.cyl ?? 0)}</span>
+              </div>
+              <div className="rounded-lg bg-card/90 p-2 shadow-2xs border border-border/40">
+                <span className="text-[10px] text-muted-foreground uppercase font-semibold block">AXIS</span>
+                <span className="font-bold text-foreground text-sm tabular-nums">{data?.axis ?? 0}°</span>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop Prescription Table */}
+      <div className="hidden sm:block overflow-x-auto">
+        <table className="w-full min-w-[320px] text-sm">
+          <thead>
+            <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground border-b pb-2">
+              <th className="py-2 font-semibold">Eye Position</th>
+              <th className="font-semibold">SPH (Sphere)</th>
+              <th className="font-semibold">CYL (Cylinder)</th>
+              <th className="font-semibold">AXIS</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="mt-3 flex flex-wrap items-center gap-4 text-xs">
-        <p className="rounded-md bg-secondary/80 px-2 py-1">
+          </thead>
+          <tbody className="tabular-nums divide-y">
+            {rows.map(({ label, data: v }) => (
+              <tr key={label} className="hover:bg-muted/40">
+                <td className="py-2.5 font-medium">{label}</td>
+                <td className="font-semibold">{formatPower(v?.sph ?? 0)}</td>
+                <td>{formatPower(v?.cyl ?? 0)}</td>
+                <td>{v?.axis ?? 0}°</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2 sm:gap-4 text-xs">
+        <p className="rounded-md bg-secondary/80 px-2.5 py-1">
           <span className="text-muted-foreground">Pupillary Distance (PD):</span>{" "}
           <strong className="text-foreground tabular-nums">{rx.pd} mm</strong>
         </p>
         {rx.nearAdd != null && (
-          <p className="rounded-md bg-secondary/80 px-2 py-1">
+          <p className="rounded-md bg-secondary/80 px-2.5 py-1">
             <span className="text-muted-foreground">Near ADD:</span>{" "}
             <strong className="text-foreground tabular-nums">{formatPower(rx.nearAdd)}</strong>
           </p>
         )}
         {rx.followUpDate && (
-          <p className="text-muted-foreground">
+          <p className="text-muted-foreground text-xs">
             Recommended Follow-up: <span className="font-medium text-foreground">{rx.followUpDate}</span>
           </p>
         )}

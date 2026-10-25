@@ -84,7 +84,7 @@ export const demoOffers: Offer[] = [
 ];
 
 export const demoVideos: Video[] = [
-  { id: "y1", title: "How to clean your glasses properly", url: "https://www.youtube.com/watch?v=ysz5S6PUM-U" },
-  { id: "y2", title: "Choosing frames for your face shape", url: "https://www.youtube.com/watch?v=jNQXAC9IVRw" },
-  { id: "y3", title: "What happens during an eye checkup", url: "https://youtu.be/aqz-KE-bpKQ" },
+  { id: "y1", title: "How to clean your glasses properly", url: "https://www.youtube.com/watch?v=y2qN7617bY4" },
+  { id: "y2", title: "Choosing frames for your face shape", url: "https://www.youtube.com/watch?v=k2dqcCIKQG4" },
+  { id: "y3", title: "What happens during an eye checkup", url: "https://www.youtube.com/watch?v=3AIL5kwnoZo" },
 ];
