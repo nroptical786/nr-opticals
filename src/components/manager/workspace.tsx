@@ -113,7 +113,7 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
   );
 
   return (
-    <div className="min-h-screen bg-background lg:grid lg:grid-cols-[240px_minmax(0,1fr)] pb-28 lg:pb-0">
+    <div className="min-h-screen bg-background lg:grid lg:grid-cols-[240px_minmax(0,1fr)] pb-32 lg:pb-0">
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-border bg-card p-6 lg:flex">
         {navLinks}
       </aside>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { 
   Download, 
@@ -15,83 +15,27 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { usePwaInstall } from "@/lib/use-pwa-install";
+import { useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/_site/install")({
   component: InstallLandingPage,
 });
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
-
 export function InstallLandingPage() {
   const navigate = useNavigate();
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isInstalled, setIsInstalled] = useState(false);
-  const [platform, setPlatform] = useState<"ios" | "android" | "desktop">("desktop");
+  const { role } = useStore();
+  const { isInstalled, platform, promptInstall, canInstall } = usePwaInstall();
   const [installStatus, setInstallStatus] = useState<"idle" | "installing" | "installed" | "declined">("idle");
   const [rememberDismissal, setRememberDismissal] = useState(true);
 
-  useEffect(() => {
-    // 1. Detect standalone mode
-    const isStandalone =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-
-    if (isStandalone) {
-      setIsInstalled(true);
-      setInstallStatus("installed");
-    }
-
-    // 2. Detect platform
-    const ua = navigator.userAgent.toLowerCase();
-    if (/iphone|ipad|ipod/.test(ua)) {
-      setPlatform("ios");
-    } else if (/android/.test(ua)) {
-      setPlatform("android");
-    } else {
-      setPlatform("desktop");
-    }
-
-    // 3. Listen for Chromium beforeinstallprompt
-    const handleBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-    };
-
-    const handleAppInstalled = () => {
-      setIsInstalled(true);
-      setInstallStatus("installed");
-      setDeferredPrompt(null);
-    };
-
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-    window.addEventListener("appinstalled", handleAppInstalled);
-
-    return () => {
-      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-      window.removeEventListener("appinstalled", handleAppInstalled);
-    };
-  }, []);
-
   const handleInstallClick = async () => {
-    if (deferredPrompt) {
-      setInstallStatus("installing");
-      try {
-        await deferredPrompt.prompt();
-        const choice = await deferredPrompt.userChoice;
-        if (choice.outcome === "accepted") {
-          setInstallStatus("installed");
-          setIsInstalled(true);
-        } else {
-          setInstallStatus("declined");
-        }
-      } catch (err) {
-        console.error("Install prompt error:", err);
-        setInstallStatus("idle");
-      }
-      setDeferredPrompt(null);
+    setInstallStatus("installing");
+    const success = await promptInstall();
+    if (success) {
+      setInstallStatus("installed");
+    } else {
+      setInstallStatus("declined");
     }
   };
 
@@ -103,6 +47,9 @@ export function InstallLandingPage() {
     }
     navigate({ to: "/" });
   };
+
+  const portalLink = role === "admin" ? "/admin" : "/portal";
+  const portalLabel = role === "admin" ? "Open Shop Manager" : "Open Customer Portal";
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-gradient-to-b from-sky-50/50 via-background to-background py-8 px-4 sm:py-12">
@@ -121,42 +68,46 @@ export function InstallLandingPage() {
           </div>
 
           <Badge variant="outline" className="mb-3 rounded-full border-primary/20 bg-primary/5 px-3 py-1 text-xs font-semibold text-primary">
-            Official Progressive Web App
+            {isInstalled ? "Application Ready" : "Official Progressive Web App"}
           </Badge>
 
           <h1 className="font-serif text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-            OptiCare on Mobile
+            {isInstalled ? "You're All Set!" : "OptiCare on Mobile"}
           </h1>
           <p className="mt-2.5 text-sm text-muted-foreground leading-relaxed">
-            Install the native-feel OptiCare app on your home screen for rapid eye checkup booking, your ₹10/month Care Plus pass, and offline prescription access.
+            {isInstalled
+              ? "OptiCare is successfully installed and running as a standalone app on your device. Fast checkup bookings, eye records, and your Care Plus membership are ready."
+              : "Install the native-feel OptiCare app on your home screen for rapid eye checkup booking, your ₹10/month Care Plus pass, and offline prescription access."}
           </p>
         </div>
 
         {/* State Banner: Already Installed */}
         {isInstalled ? (
-          <Card className="mt-8 rounded-2xl border-emerald-500/20 bg-emerald-50/50 p-5 text-center shadow-xs dark:bg-emerald-950/20">
-            <div className="flex justify-center mb-2">
-              <CheckCircle2 className="size-8 text-emerald-600" />
+          <Card className="mt-8 rounded-2xl border-emerald-500/20 bg-emerald-50/50 p-6 text-center shadow-xs dark:bg-emerald-950/20">
+            <div className="flex justify-center mb-3">
+              <span className="flex size-14 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600">
+                <CheckCircle2 className="size-8" />
+              </span>
             </div>
-            <h3 className="font-semibold text-foreground">OptiCare is Installed!</h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              You are running the standalone application. Enjoy instant optical care on demand.
+            <h3 className="font-bold text-foreground text-lg">App is Installed & Ready</h3>
+            <p className="mt-1 text-xs text-muted-foreground max-w-xs mx-auto">
+              You are currently viewing OptiCare in standalone app mode. Quick vision records and member benefits are active.
             </p>
-            <div className="mt-4 flex justify-center gap-3">
-              <Button asChild className="rounded-xl shadow-xs">
-                <Link to="/portal">
-                  Open Customer Portal <ArrowRight className="ml-1.5 size-4" />
+            <div className="mt-5 flex flex-col sm:flex-row justify-center gap-3">
+              <Button asChild className="rounded-xl shadow-xs bg-primary text-primary-foreground hover:bg-primary/90 h-11">
+                <Link to={portalLink}>
+                  {portalLabel} <ArrowRight className="ml-1.5 size-4" />
                 </Link>
               </Button>
-              <Button asChild variant="outline" className="rounded-xl">
-                <Link to="/">Explore Storefront</Link>
+              <Button asChild variant="outline" className="rounded-xl h-11">
+                <Link to="/">Explore OptiCare</Link>
               </Button>
             </div>
           </Card>
         ) : (
           <div className="mt-8 space-y-5">
             {/* Primary Action Button (Chromium / Supported) */}
-            {deferredPrompt && (
+            {canInstall && (
               <Button
                 onClick={handleInstallClick}
                 size="lg"
@@ -214,7 +165,7 @@ export function InstallLandingPage() {
               </Card>
             )}
 
-            {platform === "android" && !deferredPrompt && (
+            {platform === "android" && !canInstall && (
               <Card className="rounded-2xl border border-border/70 bg-card p-5 shadow-xs">
                 <div className="flex items-center gap-2 mb-3">
                   <Smartphone className="size-5 text-primary" />
@@ -226,7 +177,7 @@ export function InstallLandingPage() {
               </Card>
             )}
 
-            {platform === "desktop" && !deferredPrompt && (
+            {platform === "desktop" && !canInstall && (
               <Card className="rounded-2xl border border-border/70 bg-card p-5 shadow-xs">
                 <div className="flex items-center gap-2 mb-2">
                   <Smartphone className="size-5 text-primary" />

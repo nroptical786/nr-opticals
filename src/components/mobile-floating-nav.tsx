@@ -68,17 +68,20 @@ export function MobileFloatingNav({
       aria-label="Floating Mobile Navigation"
       className={cn(
         "fixed left-1/2 -translate-x-1/2 z-40 md:hidden",
-        "flex items-center gap-1 sm:gap-1.5 p-1.5 rounded-full",
-        // Translucent glass capsule geometry & styling
-        "bg-white/90 dark:bg-[#172B4D]/95 backdrop-blur-xl",
-        "border border-primary/20 dark:border-white/15",
-        "shadow-[0_10px_35px_rgba(57,119,213,0.22),0_2px_8px_rgba(0,0,0,0.06)]",
+        "flex items-center justify-between",
+        // Prominent 76-80px tall capsule with ample padding & touch targets
+        "h-[76px] sm:h-[80px] px-2 sm:px-3 rounded-full",
+        "gap-1 sm:gap-2",
+        // Translucent glass capsule geometry & styling with gentle blue-tinted border & glow
+        "bg-white/92 dark:bg-[#172B4D]/95 backdrop-blur-2xl",
+        "border border-primary/25 dark:border-white/20",
+        "shadow-[0_12px_45px_rgba(57,119,213,0.28),0_4px_16px_rgba(0,0,0,0.08)]",
         "transition-all duration-300 ease-out select-none",
         "max-w-[calc(100vw-1rem)]",
         className
       )}
       style={{
-        bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))",
+        bottom: "calc(0.85rem + env(safe-area-inset-bottom, 0px))",
       }}
     >
       {items.map((item) => {
@@ -99,19 +102,19 @@ export function MobileFloatingNav({
               "transition-all duration-300 ease-out",
               "focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
               isActive
-                ? "bg-primary text-primary-foreground font-semibold px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full shadow-xs gap-1.5"
-                : "text-muted-foreground hover:text-foreground hover:bg-secondary/60 rounded-full p-2 min-w-[38px] min-h-[38px]"
+                ? "bg-primary text-primary-foreground font-semibold px-3 py-2 sm:px-4 sm:py-2.5 rounded-full shadow-md gap-1.5 sm:gap-2 min-h-[48px]"
+                : "text-muted-foreground hover:text-foreground hover:bg-secondary/70 rounded-full min-w-[44px] min-h-[44px] sm:min-w-[48px] sm:min-h-[48px] p-2"
             )}
           >
             <Icon
               className={cn(
                 "shrink-0 transition-transform duration-200",
-                isActive ? "size-4 text-primary-foreground" : "size-[19px]"
+                isActive ? "size-6 text-primary-foreground" : "size-[23px] sm:size-[25px]"
               )}
               aria-hidden="true"
             />
             {isActive && (
-              <span className="text-xs font-bold tracking-tight whitespace-nowrap animate-in fade-in zoom-in-95 duration-200 max-w-[80px] sm:max-w-none truncate">
+              <span className="text-xs sm:text-[13px] font-bold tracking-tight whitespace-nowrap animate-in fade-in zoom-in-95 duration-200 max-w-[80px] sm:max-w-none truncate">
                 {item.shortLabel ?? item.label}
               </span>
             )}

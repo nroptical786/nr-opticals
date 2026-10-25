@@ -3,7 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight, CalendarDays, CreditCard, Eye, Plus, Search, ShieldCheck, Users, Trash2,
   Play, Tag, AlertCircle, Save, CheckCircle2, RotateCcw, Filter, FileText, Download,
-  TrendingUp, RefreshCw, ShoppingBag
+  TrendingUp, RefreshCw, ShoppingBag, ChevronRight
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -77,7 +77,186 @@ export function AdminOverview() {
 
   return (
     <>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* Mobile-First Admin Operations Home (< 768px) */}
+      <div className="flex flex-col gap-5 md:hidden animate-in fade-in duration-200">
+        {/* Compact Header & Controls */}
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-primary">Store Manager</span>
+              <h1 className="text-xl font-bold tracking-tight text-foreground">{s.settings.shopName}</h1>
+            </div>
+            <Editor title="Add Customer" trigger={<Button size="sm" className="h-9 rounded-xl shadow-xs"><Plus className="mr-1 size-3.5" /> Customer</Button>}>
+              {(close) => <ProfileForm close={close} />}
+            </Editor>
+          </div>
+
+          <Picker
+            label="Date Range"
+            className="w-full h-9 text-xs"
+            value={period}
+            onChange={(v) => setPeriod(v as typeof period)}
+            options={[
+              { value: "all", label: "All Time" },
+              { value: "today", label: "Today" },
+              { value: "7d", label: "Last 7 Days" },
+              { value: "this_month", label: "This Month" },
+              { value: "last_month", label: "Previous Month" },
+            ]}
+          />
+        </div>
+
+        {/* 4 Compact Mobile KPI Tiles */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="rounded-2xl border border-border bg-card p-3.5 shadow-2xs">
+            <div className="flex items-center justify-between text-muted-foreground mb-1.5">
+              <span className="text-[11px] font-medium">Net Revenue</span>
+              <TrendingUp className="size-4 text-emerald-600" />
+            </div>
+            <p className="text-lg font-bold text-foreground tabular-nums">{formatINR(netRevenue)}</p>
+            <p className="text-[10px] text-muted-foreground mt-0.5">Collections</p>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-3.5 shadow-2xs">
+            <div className="flex items-center justify-between text-muted-foreground mb-1.5">
+              <span className="text-[11px] font-medium">Care Plus</span>
+              <ShieldCheck className="size-4 text-primary" />
+            </div>
+            <p className="text-lg font-bold text-foreground tabular-nums">{activeSubs.length}</p>
+            <p className="text-[10px] text-muted-foreground mt-0.5">{formatINR(recurringValue)}/mo recurring</p>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-3.5 shadow-2xs">
+            <div className="flex items-center justify-between text-muted-foreground mb-1.5">
+              <span className="text-[11px] font-medium">Total Clients</span>
+              <Users className="size-4 text-sky-600" />
+            </div>
+            <p className="text-lg font-bold text-foreground tabular-nums">{s.customers.length}</p>
+            <p className="text-[10px] text-muted-foreground mt-0.5">Directory records</p>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-3.5 shadow-2xs">
+            <div className="flex items-center justify-between text-muted-foreground mb-1.5">
+              <span className="text-[11px] font-medium">Upcoming</span>
+              <CalendarDays className="size-4 text-amber-600" />
+            </div>
+            <p className="text-lg font-bold text-foreground tabular-nums">{upcomingAppointments.length}</p>
+            <p className="text-[10px] text-muted-foreground mt-0.5">Pending checkups</p>
+          </div>
+        </div>
+
+        {/* Due Subscriptions Warning Banner */}
+        {dueSubs.length > 0 && (
+          <Link
+            to="/admin/subscriptions"
+            className="flex items-center justify-between rounded-2xl border border-warning/30 bg-warning/10 p-3.5 text-warning-foreground shadow-2xs transition-colors hover:bg-warning/15"
+          >
+            <div className="flex items-center gap-2.5">
+              <AlertCircle className="size-4 text-warning shrink-0" />
+              <p className="text-xs font-semibold">
+                <strong>{dueSubs.length} membership(s)</strong> require renewal or follow-up
+              </p>
+            </div>
+            <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+          </Link>
+        )}
+
+        {/* 4 Admin Quick Shortcuts */}
+        <div className="grid grid-cols-4 gap-2 text-center">
+          {[
+            { label: "Clients", to: "/admin/customers", icon: Users, color: "bg-sky-50 text-sky-600 dark:bg-sky-950/40" },
+            { label: "Members", to: "/admin/subscriptions", icon: ShieldCheck, color: "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40" },
+            { label: "Billing", to: "/admin/payments", icon: CreditCard, color: "bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40" },
+            { label: "Settings", to: "/admin/settings", icon: Settings, color: "bg-amber-50 text-amber-600 dark:bg-amber-950/40" },
+          ].map((item) => (
+            <Link
+              key={item.label}
+              to={item.to}
+              className="flex flex-col items-center rounded-2xl border border-border/70 bg-card p-2.5 shadow-2xs active:scale-95 transition-transform"
+            >
+              <div className={`flex size-10 items-center justify-center rounded-xl ${item.color} mb-1.5`}>
+                <item.icon className="size-5" />
+              </div>
+              <span className="text-[10px] font-semibold text-foreground line-clamp-1">{item.label}</span>
+            </Link>
+          ))}
+        </div>
+
+        {/* Upcoming Appointments List */}
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Upcoming Checkups ({upcomingAppointments.length})
+            </h2>
+          </div>
+          {upcomingAppointments.length ? (
+            <div className="divide-y divide-border/60">
+              {upcomingAppointments.map((a) => (
+                <div key={a.id} className="flex items-center justify-between py-3 first:pt-0 last:pb-0 gap-2">
+                  <div>
+                    <Link
+                      to="/admin/customers/$customerId"
+                      params={{ customerId: a.customerId }}
+                      className="font-bold text-foreground text-xs hover:text-primary"
+                    >
+                      {s.customers.find((c) => c.id === a.customerId)?.name ?? "Customer"}
+                    </Link>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      {a.purpose} · {formatDate(a.date)} at {a.time}
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 text-xs border-border shrink-0"
+                    onClick={() => {
+                      s.completeAppointment(a.id);
+                      toast.success("Appointment completed");
+                    }}
+                  >
+                    <CheckCircle2 className="mr-1 size-3.5 text-success" /> Done
+                  </Button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground text-center py-3">No upcoming appointments scheduled.</p>
+          )}
+        </div>
+
+        {/* Recent Shop Activity / Payments */}
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Recent Transactions
+            </h2>
+            <Link to="/admin/payments" className="text-xs font-semibold text-primary hover:underline">
+              All ({filteredPayments.length}) →
+            </Link>
+          </div>
+          <div className="divide-y divide-border/60">
+            {filteredPayments.slice(0, 4).map((p) => {
+              const cust = s.customers.find((c) => c.id === p.customerId);
+              return (
+                <div key={p.id} className="flex items-center justify-between py-2.5 first:pt-0 last:pb-0 text-xs">
+                  <div>
+                    <p className="font-semibold text-foreground">{cust?.name ?? "Customer"}</p>
+                    <p className="text-[11px] text-muted-foreground">{p.purpose} · {formatDate(p.date)}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-bold tabular-nums text-foreground">{formatINR(p.amount)}</p>
+                    <StatusBadge status={p.status} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Desktop Dashboard View (>= 768px, Preserved intact) */}
+      <div className="hidden md:flex md:flex-col md:gap-8">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <PageHeader
             title="Shop Overview & Analytics"
@@ -224,6 +403,7 @@ export function AdminOverview() {
         </div>
         <PaymentTable showCustomer />
       </section>
+      </div>
     </>
   );
 }
@@ -501,7 +681,7 @@ export function AdminCustomerDetail({ customerId }: { customerId: string }) {
 
       <RecordsDisclaimer />
 
-      <div role="tablist" aria-label="Customer records" className="flex flex-wrap gap-1.5 border-b border-border pb-2">
+      <div role="tablist" aria-label="Customer records" className="flex items-center gap-1.5 border-b border-border pb-2 overflow-x-auto no-scrollbar py-0.5 max-w-full">
         {(["timeline", "prescriptions", "payments", "appointments", "purchases"] as const).map((t) => (
           <Button
             key={t}
@@ -944,7 +1124,7 @@ export function AdminSettings() {
                 name={k}
                 value={f[k] || ""}
                 onChange={(v) => setF({ ...f, [k]: v })}
-                type={k === "email" ? "email" : "text"}
+                type={k === "email" ? "email" : k === "phone" ? "tel" : "text"}
               />
             ))}
           </div>

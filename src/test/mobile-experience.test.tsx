@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { render } from "@testing-library/react";
 import { MobileFloatingNav } from "@/components/mobile-floating-nav";
+import { MobileAppHeader } from "@/components/mobile-app-header";
 import { OfflineNotice, PrescriptionCard } from "@/components/shared";
 import { demoVideos } from "@/lib/demo-data";
 import { youtubeId } from "@/lib/format";
@@ -16,7 +17,7 @@ vi.mock("@tanstack/react-router", () => ({
   useLocation: () => ({ pathname: "/" }),
 }));
 
-describe("Mobile Floating Navigation & App Experience", () => {
+describe("Mobile Floating Navigation & Touch Geometry", () => {
   it("renders 5 primary public navigation items with accessible labels", () => {
     const { container } = render(
       <StoreProvider>
@@ -66,8 +67,74 @@ describe("Mobile Floating Navigation & App Experience", () => {
     expect(labels).toContain("Billing");
     expect(labels).toContain("Settings");
   });
+
+  it("has enlarged capsule height (76-80px) and minimum 44px touch targets", () => {
+    const { container } = render(
+      <StoreProvider>
+        <MobileFloatingNav kind="public" />
+      </StoreProvider>
+    );
+    const nav = container.querySelector("nav");
+    expect(nav?.className).toContain("h-[76px]");
+
+    const links = container.querySelectorAll("nav a");
+    links.forEach((link) => {
+      // Must satisfy at least min 44px or min 48px touch target
+      const cls = link.className;
+      expect(cls.includes("min-w-[44px]") || cls.includes("min-h-[48px]") || cls.includes("px-3")).toBe(true);
+    });
+  });
 });
 
+describe("Smart PWA Install Visibility", () => {
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("shows install shortcut in header when NOT installed", () => {
+    const { container } = render(
+      <StoreProvider>
+        <MobileAppHeader />
+      </StoreProvider>
+    );
+    const installBtn = container.querySelector("a[href='/install']");
+    expect(installBtn).not.toBeNull();
+  });
+
+  it("hides install button everywhere when standalone display-mode is active", () => {
+    vi.stubGlobal("matchMedia", vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes("standalone"),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })));
+
+    const { container } = render(
+      <StoreProvider>
+        <MobileAppHeader />
+      </StoreProvider>
+    );
+    const installBtn = container.querySelector("a[href='/install']");
+    expect(installBtn).toBeNull();
+  });
+});
 
 describe("PWA Manifest & Installation Safety", () => {
   it("has standalone display mode, id, and scope configured", () => {

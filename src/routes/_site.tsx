@@ -7,6 +7,7 @@ import { Logo, OfflineNotice } from "@/components/shared";
 import { MobileAppHeader } from "@/components/mobile-app-header";
 import { MobileFloatingNav } from "@/components/mobile-floating-nav";
 import { useStore } from "@/lib/store";
+import { usePwaInstall } from "@/lib/use-pwa-install";
 
 export const Route = createFileRoute("/_site")({ component: SiteLayout });
 
@@ -51,6 +52,7 @@ function AccountButtons({ onNav }: { onNav?: () => void }) {
 function SiteLayout() {
   const [open, setOpen] = useState(false);
   const { settings } = useStore();
+  const { isInstalled, isDismissed } = usePwaInstall();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -58,20 +60,12 @@ function SiteLayout() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (location.pathname === "/") {
-      const isStandalone =
-        window.matchMedia("(display-mode: standalone)").matches ||
-        (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-
-      const isDismissed =
-        sessionStorage.getItem("opticare_install_dismissed") === "true" ||
-        localStorage.getItem("opticare_install_dismissed") === "true";
-
       const isMobile = window.innerWidth <= 768;
-      if (isMobile && !isStandalone && !isDismissed) {
+      if (isMobile && !isInstalled && !isDismissed) {
         navigate({ to: "/install" });
       }
     }
-  }, [location.pathname, navigate]);
+  }, [location.pathname, navigate, isInstalled, isDismissed]);
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground antialiased selection:bg-primary/15 selection:text-primary">
@@ -97,18 +91,20 @@ function SiteLayout() {
             ))}
           </nav>
           <div className="flex items-center gap-2">
-            <Button asChild variant="outline" size="sm" className="hidden lg:inline-flex text-xs">
-              <Link to="/install">
-                <Download className="mr-1.5 size-3.5" /> Install App
-              </Link>
-            </Button>
+            {!isInstalled && (
+              <Button asChild variant="outline" size="sm" className="hidden lg:inline-flex text-xs">
+                <Link to="/install">
+                  <Download className="mr-1.5 size-3.5" /> Install App
+                </Link>
+              </Button>
+            )}
             <AccountButtons />
           </div>
         </div>
       </header>
 
       {/* Content Area with Bottom Padding for Floating Navigation Bar */}
-      <main className="flex-1 pb-28 md:pb-0">
+      <main className="flex-1 pb-32 md:pb-0">
         <Outlet />
       </main>
 

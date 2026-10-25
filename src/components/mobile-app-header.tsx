@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { User, Download } from "lucide-react";
 import { Logo } from "@/components/shared";
 import { useStore } from "@/lib/store";
+import { usePwaInstall } from "@/lib/use-pwa-install";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -11,6 +12,7 @@ export function MobileAppHeader({
   className?: string;
 }) {
   const { role } = useStore();
+  const { isInstalled } = usePwaInstall();
   const accountLink = role === "admin" ? "/admin" : role === "customer" ? "/portal" : "/login";
 
   return (
@@ -30,18 +32,20 @@ export function MobileAppHeader({
       </div>
 
       <div className="flex items-center gap-2">
-        {/* Subtle PWA / Install quick trigger */}
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          className="h-8 rounded-full border-primary/20 bg-primary/5 px-2.5 text-[11px] font-semibold text-primary hover:bg-primary/10 shadow-2xs"
-        >
-          <Link to="/install">
-            <Download className="mr-1 size-3 text-primary" />
-            <span>App</span>
-          </Link>
-        </Button>
+        {/* Subtle PWA / Install quick trigger (Only shown when not already installed) */}
+        {!isInstalled && (
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-full border-primary/20 bg-primary/5 px-2.5 text-[11px] font-semibold text-primary hover:bg-primary/10 shadow-2xs"
+          >
+            <Link to="/install">
+              <Download className="mr-1 size-3 text-primary" />
+              <span>App</span>
+            </Link>
+          </Button>
+        )}
 
         {/* Quick Account Profile Icon */}
         <Button
