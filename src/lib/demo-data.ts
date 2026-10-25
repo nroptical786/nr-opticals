@@ -1,6 +1,6 @@
 import type {
   Appointment, Customer, Offer, Payment, Prescription, Purchase, ShopSettings,
-  Subscription, SubscriptionEvent, Video, Visit,
+  Subscription, SubscriptionEvent, UserAccount, Video, Visit,
 } from "./types";
 
 export const MEMBERSHIP_PRICE = 10;
@@ -87,4 +87,46 @@ export const demoVideos: Video[] = [
   { id: "y1", title: "How to clean your glasses properly", url: "https://www.youtube.com/watch?v=y2qN7617bY4" },
   { id: "y2", title: "Choosing frames for your face shape", url: "https://www.youtube.com/watch?v=k2dqcCIKQG4" },
   { id: "y3", title: "What happens during an eye checkup", url: "https://www.youtube.com/watch?v=3AIL5kwnoZo" },
+];
+
+export const demoAccounts: UserAccount[] = [
+  {
+    id: "cust_priya",
+    mobile: "9876543210",
+    name: "Priya Sharma",
+    role: "customer",
+    status: "active",
+    pinHash: "96e92aae41214399b95859674cbef45313a6d18dfb48f9b885c309736aeb4d95", // PIN: 123456
+    salt: "opti_salt_cust_1",
+    failedAttempts: 0,
+    lockedUntil: null,
+    createdAt: "2025-11-12",
+    updatedAt: "2026-10-25",
+  },
+  {
+    id: "admin_store",
+    mobile: "9876543211",
+    name: "Rahul Mehta (Store Manager)",
+    role: "admin",
+    status: "active",
+    pinHash: "55ae7f2df3edc346277d5ec9a999d22c6af63fd48619541826e27b5800da8df3", // PIN: 654321
+    salt: "opti_salt_adm_2",
+    failedAttempts: 0,
+    lockedUntil: null,
+    createdAt: "2025-10-01",
+    updatedAt: "2026-10-25",
+  },
+  {
+    id: "master_admin",
+    mobile: "9876543212",
+    name: "Ibrahim Labs (Chief Admin)",
+    role: "master_admin",
+    status: "active",
+    pinHash: "46e2aa8ad0ef5faf17baa41b271029a0d8fdd37d1a7aeeca807ec435a6052405", // PIN: 999888
+    salt: "opti_salt_mstr_3",
+    failedAttempts: 0,
+    lockedUntil: null,
+    createdAt: "2025-09-01",
+    updatedAt: "2026-10-25",
+  },
 ];

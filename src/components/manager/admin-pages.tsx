@@ -3,7 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight, CalendarDays, CreditCard, Eye, Plus, Search, ShieldCheck, Users, Trash2,
   Play, Tag, AlertCircle, Save, CheckCircle2, RotateCcw, Filter, FileText, Download,
-  TrendingUp, RefreshCw, ShoppingBag, ChevronRight
+  TrendingUp, RefreshCw, ShoppingBag, ChevronRight, Settings, KeyRound, ShieldAlert
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";

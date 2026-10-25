@@ -297,7 +297,7 @@ export function CustomerOverview() {
               Care Plus Member
             </span>
             <h1 className="text-xl font-bold tracking-tight text-foreground">
-              Hello, {r.customer?.name.split(" ")[0] ?? "Member"}
+              Hello, {r.customer?.name ? r.customer.name.split(" ")[0] : "Member"}
             </h1>
             <p className="text-xs text-muted-foreground mt-0.5">
               Vision checkups & spectacles records
@@ -436,7 +436,7 @@ export function CustomerOverview() {
       {/* Desktop Dashboard View (>= 768px, Preserved intact) */}
       <div className="hidden md:flex md:flex-col md:gap-6">
         <PageHeader
-          title={`Hello, ${r.customer?.name.split(" ")[0] ?? "Member"}`}
+          title={`Hello, ${r.customer?.name ? r.customer.name.split(" ")[0] : "Member"}`}
           description="Your vision checkups, spectacle prescriptions, and member benefits in one place."
           actions={<AppointmentEditor customerId={s.customerId} />}
         />
@@ -811,7 +811,7 @@ export function CustomerProfile() {
         {/* Profile Card Header */}
         <div className="flex flex-col items-center text-center rounded-2xl border border-border bg-card p-6 shadow-xs">
           <div className="flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary font-bold text-xl mb-3 shadow-2xs">
-            {r.customer.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}
+            {(r.customer?.name || "Customer").split(" ").filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
           </div>
           <h2 className="text-lg font-bold text-foreground">{r.customer.name}</h2>
           <p className="text-xs text-muted-foreground mt-0.5">{r.customer.phone}</p>

@@ -1,7 +1,7 @@
 import { Link, Outlet, useNavigate } from "@tanstack/react-router";
 import {
   CalendarDays, CreditCard, LayoutDashboard, LogOut, Play, Settings, ShieldCheck, Tag, Users,
-  Eye, User, Home, Menu
+  Eye, User, Home, Menu, ShieldAlert
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { DemoNotice, Logo, OfflineNotice } from "@/components/shared";
 import { MobileFloatingNav } from "@/components/mobile-floating-nav";
 import { useStore } from "@/lib/store";
 
-const adminNav = [
+const baseAdminNav = [
   { to: "/admin", label: "Overview", icon: LayoutDashboard },
   { to: "/admin/customers", label: "Customers", icon: Users },
   { to: "/admin/subscriptions", label: "Subscriptions", icon: ShieldCheck },
@@ -35,7 +35,38 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
-  if (s.role !== kind) {
+  // Authorization check: master_admin has administrative privileges
+  const isAuthorized =
+    (kind === "admin" && (s.role === "admin" || s.role === "master_admin")) ||
+    (kind === "customer" && s.role === "customer");
+
+  if (!isAuthorized) {
+    // If a customer tries to access admin
+    if (kind === "admin" && s.role === "customer") {
+      return (
+        <div className="container-page flex min-h-screen flex-col items-center justify-center gap-4 text-center p-6">
+          <div className="relative mb-2 flex size-24 items-center justify-center rounded-[24px] bg-destructive/10 p-3.5 shadow-xl ring-1 ring-destructive/20">
+            <ShieldAlert className="size-12 text-destructive" />
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            Access Denied
+          </h1>
+          <p className="max-w-md text-sm text-muted-foreground leading-relaxed">
+            Customer accounts do not have permission to access the Shop Administration portal.
+          </p>
+          <div className="flex flex-wrap gap-2 pt-2">
+            <Button asChild className="bg-primary text-primary-foreground hover:bg-primary/90">
+              <Link to="/portal">Go to Customer Portal</Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link to="/">Back to Home</Link>
+            </Button>
+          </div>
+        </div>
+      );
+    }
+
+    // Default guest mode screen
     return (
       <div className="container-page flex min-h-screen flex-col items-center justify-center gap-4 text-center p-6">
         <div className="relative mb-2 flex size-24 items-center justify-center rounded-[24px] bg-white p-3.5 shadow-xl ring-1 ring-black/5 dark:bg-card">
@@ -49,7 +80,7 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
         </p>
         <div className="flex flex-wrap gap-2 pt-2">
           <Button asChild className="bg-primary text-primary-foreground hover:bg-primary/90">
-            <Link to="/login">Sign In with Demo Account</Link>
+            <Link to="/login">Sign In with 6-Digit PIN</Link>
           </Button>
           <Button variant="outline" asChild>
             <Link to="/">Back to Home</Link>
@@ -59,9 +90,24 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
     );
   }
 
-  const nav = kind === "admin" ? adminNav : customerNav;
+  // Build navigation items
+  const nav =
+    kind === "admin"
+      ? s.role === "master_admin"
+        ? [
+            ...baseAdminNav,
+            { to: "/admin/master", label: "Master Control", icon: ShieldAlert },
+          ]
+        : baseAdminNav
+      : customerNav;
+
   const currentCustomer = s.customers.find((c) => c.id === s.customerId);
-  const name = kind === "admin" ? "Shop Admin" : currentCustomer?.name ?? "Member";
+  const name =
+    s.role === "master_admin"
+      ? s.currentAccount?.name || "Master Admin"
+      : kind === "admin"
+      ? s.currentAccount?.name || "Shop Admin"
+      : currentCustomer?.name ?? "Member";
 
   const signOut = () => {
     s.signOut();
@@ -72,8 +118,18 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
     <>
       <div className="mb-6">
         <Logo size="md" />
-        <span className="mt-2.5 inline-block rounded-md bg-secondary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-          {kind === "admin" ? "STORE MANAGER" : "CUSTOMER PORTAL"}
+        <span
+          className={`mt-2.5 inline-block rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+            s.role === "master_admin"
+              ? "bg-indigo-600 text-white"
+              : "bg-secondary text-muted-foreground"
+          }`}
+        >
+          {s.role === "master_admin"
+            ? "MASTER ADMIN"
+            : kind === "admin"
+            ? "STORE MANAGER"
+            : "CUSTOMER PORTAL"}
         </span>
       </div>
 
@@ -148,23 +204,31 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
                 {s.settings.shopName}
                 <span className="hidden font-normal text-muted-foreground sm:inline">
                   {" "}
-                  / {kind === "admin" ? "Shop Administration" : "Customer Portal"}
+                  / {s.role === "master_admin" ? "Master Control" : kind === "admin" ? "Shop Administration" : "Customer Portal"}
                 </span>
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5">
-            <span className="rounded-full border border-sky/25 bg-sky-soft px-2.5 py-0.5 text-[10px] font-bold text-sky">
-              {s.isSupabaseLive ? "Supabase Connected" : "Local Mode"}
-            </span>
+            {s.role === "master_admin" ? (
+              <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-2xs">
+                Master Admin
+              </span>
+            ) : (
+              <span className="rounded-full border border-sky/25 bg-sky-soft px-2.5 py-0.5 text-[10px] font-bold text-sky">
+                {s.isSupabaseLive ? "Supabase Connected" : "Local Mode"}
+              </span>
+            )}
             <span className="hidden text-xs font-semibold text-foreground sm:block">{name}</span>
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary text-xs font-bold text-foreground border border-border">
-              {name
+              {(name || "User")
                 .split(" ")
+                .filter(Boolean)
                 .map((v) => v[0])
                 .slice(0, 2)
-                .join("")}
+                .join("")
+                .toUpperCase()}
             </span>
           </div>
         </header>

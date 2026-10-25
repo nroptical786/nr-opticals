@@ -1,4 +1,20 @@
-export type Role = "guest" | "customer" | "admin";
+export type Role = "guest" | "customer" | "admin" | "master_admin";
+
+export type AccountStatus = "active" | "disabled" | "locked";
+
+export interface UserAccount {
+  id: string; // login identifier / stable ID (e.g. cust_priya, admin_store, master_admin)
+  mobile: string; // 10-digit registered mobile number
+  name: string;
+  role: "customer" | "admin" | "master_admin";
+  status: AccountStatus;
+  pinHash: string; // Salted SHA-256 hash of 6-digit PIN
+  salt: string;
+  failedAttempts: number;
+  lockedUntil?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export type SubscriptionStatus =
   | "active"
@@ -138,9 +154,11 @@ export interface AuditLog {
   id: string;
   date: string;
   actor: string;
-  targetCustomerId?: string;
+  actorRole?: Role | string | undefined;
+  targetCustomerId?: string | undefined;
+  targetAccountId?: string | undefined;
   action: string;
-  details?: string;
+  details?: string | undefined;
 }
 
 export interface ShopSettings {
@@ -154,4 +172,6 @@ export interface ShopSettings {
   membershipPrice: number;
   razorpayKeyId?: string;
   membershipTerms?: string;
+  lockoutThreshold?: number;
+  lockoutDurationMinutes?: number;
 }

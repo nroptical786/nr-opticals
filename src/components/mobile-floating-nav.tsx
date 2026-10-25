@@ -34,8 +34,22 @@ export function MobileFloatingNav({
   const location = useLocation();
   const { role } = useStore();
 
-  const accountLink = role === "admin" ? "/admin" : role === "customer" ? "/portal" : "/login";
-  const accountLabel = role === "admin" ? "Admin" : role === "customer" ? "Account" : "Sign In";
+  const accountLink =
+    role === "master_admin"
+      ? "/admin/master"
+      : role === "admin"
+      ? "/admin"
+      : role === "customer"
+      ? "/portal"
+      : "/login";
+  const accountLabel =
+    role === "master_admin"
+      ? "Master"
+      : role === "admin"
+      ? "Admin"
+      : role === "customer"
+      ? "Account"
+      : "Sign In";
 
   const publicItems: NavItem[] = [
     { to: "/", label: "Home", icon: Home, exact: true },
@@ -53,13 +67,22 @@ export function MobileFloatingNav({
     { to: "/portal/profile", label: "Profile", icon: UserRound },
   ];
 
-  const adminItems: NavItem[] = [
-    { to: "/admin", label: "Dashboard", shortLabel: "Dash", icon: LayoutDashboard, exact: true },
-    { to: "/admin/customers", label: "Clients", icon: Users },
-    { to: "/admin/subscriptions", label: "Members", icon: ShieldCheck },
-    { to: "/admin/payments", label: "Billing", icon: CreditCard },
-    { to: "/admin/settings", label: "Settings", icon: Settings },
-  ];
+  const adminItems: NavItem[] =
+    role === "master_admin"
+      ? [
+          { to: "/admin", label: "Dashboard", shortLabel: "Dash", icon: LayoutDashboard, exact: true },
+          { to: "/admin/customers", label: "Clients", icon: Users },
+          { to: "/admin/subscriptions", label: "Members", icon: ShieldCheck },
+          { to: "/admin/payments", label: "Billing", icon: CreditCard },
+          { to: "/admin/master", label: "Control", shortLabel: "Master", icon: ShieldCheck },
+        ]
+      : [
+          { to: "/admin", label: "Dashboard", shortLabel: "Dash", icon: LayoutDashboard, exact: true },
+          { to: "/admin/customers", label: "Clients", icon: Users },
+          { to: "/admin/subscriptions", label: "Members", icon: ShieldCheck },
+          { to: "/admin/payments", label: "Billing", icon: CreditCard },
+          { to: "/admin/settings", label: "Settings", icon: Settings },
+        ];
 
   const items = kind === "admin" ? adminItems : kind === "customer" ? customerItems : publicItems;
 

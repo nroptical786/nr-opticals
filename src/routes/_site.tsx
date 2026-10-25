@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, Outlet, createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
-import { Menu, Glasses, Tag, Play, ShieldCheck, User, Download } from "lucide-react";
+import { Menu, Glasses, Tag, Play, ShieldCheck, User, Download, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Logo, OfflineNotice } from "@/components/shared";
@@ -21,6 +21,15 @@ const nav = [
 
 function AccountButtons({ onNav }: { onNav?: () => void }) {
   const { role } = useStore();
+  if (role === "master_admin") {
+    return (
+      <Button asChild onClick={onNav} className="shadow-xs bg-indigo-600 hover:bg-indigo-700 text-white">
+        <Link to="/admin/master">
+          <ShieldAlert className="mr-1.5 size-4" /> Master Admin
+        </Link>
+      </Button>
+    );
+  }
   if (role === "customer") {
     return (
       <Button asChild onClick={onNav} className="shadow-xs">

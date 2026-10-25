@@ -25,6 +25,7 @@ import { Route as SiteServicesRouteImport } from './routes/_site.services'
 import { Route as SiteTermsRouteImport } from './routes/_site.terms'
 import { Route as SiteVideosRouteImport } from './routes/_site.videos'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminMasterRouteImport } from './routes/admin.master'
 import { Route as AdminOffersRouteImport } from './routes/admin.offers'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
@@ -119,6 +120,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminMasterRoute = AdminMasterRouteImport.update({
+  id: '/master',
+  path: '/master',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminOffersRoute = AdminOffersRouteImport.update({
   id: '/offers',
   path: '/offers',
@@ -206,6 +212,7 @@ export interface FileRoutesByFullPath {
   '/services': typeof SiteServicesRoute
   '/terms': typeof SiteTermsRoute
   '/videos': typeof SiteVideosRoute
+  '/admin/master': typeof AdminMasterRoute
   '/admin/offers': typeof AdminOffersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/settings': typeof AdminSettingsRoute
@@ -234,6 +241,7 @@ export interface FileRoutesByTo {
   '/services': typeof SiteServicesRoute
   '/terms': typeof SiteTermsRoute
   '/videos': typeof SiteVideosRoute
+  '/admin/master': typeof AdminMasterRoute
   '/admin/offers': typeof AdminOffersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/settings': typeof AdminSettingsRoute
@@ -267,6 +275,7 @@ export interface FileRoutesById {
   '/_site/services': typeof SiteServicesRoute
   '/_site/terms': typeof SiteTermsRoute
   '/_site/videos': typeof SiteVideosRoute
+  '/admin/master': typeof AdminMasterRoute
   '/admin/offers': typeof AdminOffersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/settings': typeof AdminSettingsRoute
@@ -301,6 +310,7 @@ export interface FileRouteTypes {
     | '/services'
     | '/terms'
     | '/videos'
+    | '/admin/master'
     | '/admin/offers'
     | '/admin/payments'
     | '/admin/settings'
@@ -329,6 +339,7 @@ export interface FileRouteTypes {
     | '/services'
     | '/terms'
     | '/videos'
+    | '/admin/master'
     | '/admin/offers'
     | '/admin/payments'
     | '/admin/settings'
@@ -361,6 +372,7 @@ export interface FileRouteTypes {
     | '/_site/services'
     | '/_site/terms'
     | '/_site/videos'
+    | '/admin/master'
     | '/admin/offers'
     | '/admin/payments'
     | '/admin/settings'
@@ -499,6 +511,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/master': {
+      id: '/admin/master'
+      path: '/master'
+      fullPath: '/admin/master'
+      preLoaderRoute: typeof AdminMasterRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/offers': {
       id: '/admin/offers'
       path: '/offers'
@@ -633,6 +652,7 @@ const SiteRouteChildren: SiteRouteChildren = {
 const SiteRouteWithChildren = SiteRoute._addFileChildren(SiteRouteChildren)
 
 interface AdminRouteChildren {
+  AdminMasterRoute: typeof AdminMasterRoute
   AdminOffersRoute: typeof AdminOffersRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
@@ -644,6 +664,7 @@ interface AdminRouteChildren {
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminMasterRoute: AdminMasterRoute,
   AdminOffersRoute: AdminOffersRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
