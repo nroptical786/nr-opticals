@@ -112,7 +112,7 @@ export function InstallLandingPage() {
           <div className="relative mb-5 flex size-28 items-center justify-center rounded-[28px] bg-white p-3 shadow-xl ring-1 ring-black/5 dark:bg-card">
             <img
               src="/opticare-logo.png"
-              alt="OptiCare Official Logo"
+              alt="OptiCare"
               className="size-full object-contain"
             />
             <div className="absolute -bottom-1 -right-1 rounded-full bg-emerald-500 p-1 text-white shadow-xs">

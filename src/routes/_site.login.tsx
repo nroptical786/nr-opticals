@@ -161,16 +161,31 @@ function LoginPage() {
   };
 
   return (
-    <section className="container-page grid max-w-md py-14">
-      <div className="space-y-1 text-center sm:text-left">
-        <h1 className="font-display text-3xl font-bold tracking-tight text-foreground">Welcome back</h1>
-        <p className="text-sm text-muted-foreground">Log in to view your membership, visits, and spectacle powers.</p>
+    <section className="container-page grid max-w-md py-10 sm:py-14">
+      <div className="flex flex-col items-center text-center mb-2">
+        <Link to="/" className="group mb-4">
+          <div className="flex size-20 items-center justify-center rounded-[22px] bg-white p-2.5 shadow-lg ring-1 ring-black/5 dark:bg-card transition-transform group-hover:scale-105">
+            <img
+              src="/opticare-logo.png"
+              alt="OptiCare"
+              className="size-full object-contain"
+              width={80}
+              height={80}
+            />
+          </div>
+        </Link>
+        <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          Welcome to Opti<span className="text-primary">Care</span>
+        </h1>
+        <p className="mt-1.5 text-xs text-muted-foreground sm:text-sm">
+          Sign in to access your vision checkups, spectacle prescriptions, and Care Plus membership.
+        </p>
       </div>
 
       <form
         onSubmit={submit}
         noValidate
-        className="mt-6 space-y-4 rounded-2xl border border-border bg-card p-6 shadow-sm"
+        className="mt-4 space-y-4 rounded-2xl border border-border bg-card p-6 shadow-xs"
       >
         <div className="space-y-1.5">
           <Label htmlFor="email" className="flex items-center gap-1.5 text-xs font-semibold">

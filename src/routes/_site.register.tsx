@@ -117,10 +117,23 @@ function RegisterPage() {
   };
 
   return (
-    <section className="container-page grid max-w-lg py-12">
-      <div className="space-y-1 text-center sm:text-left">
-        <h1 className="font-display text-3xl font-bold tracking-tight text-foreground">Create your account</h1>
-        <p className="text-sm text-muted-foreground">
+    <section className="container-page grid max-w-lg py-10 sm:py-12">
+      <div className="flex flex-col items-center text-center mb-2">
+        <Link to="/" className="group mb-4">
+          <div className="flex size-20 items-center justify-center rounded-[22px] bg-white p-2.5 shadow-lg ring-1 ring-black/5 dark:bg-card transition-transform group-hover:scale-105">
+            <img
+              src="/opticare-logo.png"
+              alt="OptiCare"
+              className="size-full object-contain"
+              width={80}
+              height={80}
+            />
+          </div>
+        </Link>
+        <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          Create your Opti<span className="text-primary">Care</span> account
+        </h1>
+        <p className="mt-1.5 text-xs text-muted-foreground sm:text-sm">
           Track your spectacle powers, checkup history, and access ₹10/month member perks.
         </p>
       </div>
@@ -128,7 +141,7 @@ function RegisterPage() {
       <form
         onSubmit={submit}
         noValidate
-        className="mt-6 space-y-4 rounded-2xl border border-border bg-card p-6 md:p-8 shadow-sm"
+        className="mt-4 space-y-4 rounded-2xl border border-border bg-card p-6 md:p-8 shadow-xs"
       >
         <div className="space-y-1.5">
           <Label htmlFor="name" className="flex items-center gap-1.5 text-xs font-semibold">

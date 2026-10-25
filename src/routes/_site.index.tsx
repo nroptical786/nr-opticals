@@ -36,11 +36,23 @@ function Home() {
         <div className="hero-shade absolute inset-0" />
         <div className="container-page relative py-12 md:py-24">
           <div className="fade-up max-w-xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-sky/20 bg-sky-soft/90 px-3 py-1 text-xs font-semibold text-sky backdrop-blur-xs">
-              <Glasses className="size-3.5" />
-              <span>EYE CARE · SPECTACLES · {formatINR(settings.membershipPrice)}/MO MEMBERSHIP</span>
+            <div className="flex items-center gap-3.5 mb-5">
+              <img
+                src="/opticare-logo.png"
+                alt="OptiCare"
+                className="size-16 sm:size-20 shrink-0 rounded-[20px] bg-white p-2 shadow-lg ring-1 ring-black/5 object-contain"
+                width={80}
+                height={80}
+              />
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-sky/20 bg-sky-soft/90 px-3 py-1 text-[11px] font-semibold text-sky backdrop-blur-xs">
+                  <Glasses className="size-3.5" />
+                  <span>EYE CARE · SPECTACLES · {formatINR(settings.membershipPrice)}/MO</span>
+                </div>
+                <p className="text-xs text-muted-foreground font-medium">Single-Shop Optical & Eye Care Platform</p>
+              </div>
             </div>
-            <h1 className="mt-5 font-display text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl lg:text-6xl">
+            <h1 className="font-display text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl lg:text-6xl">
               Opti<span className="text-primary">Care</span>
             </h1>
             <p className="mt-3 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">

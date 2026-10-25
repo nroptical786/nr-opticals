@@ -36,12 +36,11 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
 
   if (s.role !== kind) {
     return (
-      <div className="container-page flex min-h-screen flex-col items-center justify-center gap-5 text-center p-6">
-        <Logo />
-        <span className="grid size-12 place-items-center rounded-2xl bg-sky-soft text-primary shadow-xs">
-          <ShieldCheck className="size-6" />
-        </span>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+      <div className="container-page flex min-h-screen flex-col items-center justify-center gap-4 text-center p-6">
+        <div className="relative mb-2 flex size-24 items-center justify-center rounded-[24px] bg-white p-3.5 shadow-xl ring-1 ring-black/5 dark:bg-card">
+          <img src="/opticare-logo.png" alt="OptiCare" className="size-full object-contain" />
+        </div>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
           {kind === "admin" ? "OptiCare Shop Manager" : "OptiCare Customer Portal"}
         </h1>
         <p className="max-w-md text-sm text-muted-foreground leading-relaxed">
@@ -71,8 +70,8 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
   const navLinks = (
     <>
       <div className="mb-6">
-        <Logo />
-        <span className="mt-2 inline-block rounded-md bg-secondary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+        <Logo size="md" />
+        <span className="mt-2.5 inline-block rounded-md bg-secondary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
           {kind === "admin" ? "STORE MANAGER" : "CUSTOMER PORTAL"}
         </span>
       </div>
@@ -133,13 +132,22 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
                 {navLinks}
               </SheetContent>
             </Sheet>
-            <span className="text-xs sm:text-sm font-bold text-foreground">
-              {s.settings.shopName}
-              <span className="hidden font-normal text-muted-foreground sm:inline">
-                {" "}
-                / {kind === "admin" ? "Shop Administration" : "Customer Portal"}
+            <div className="flex items-center gap-2.5">
+              <img
+                src="/opticare-logo.png"
+                alt="OptiCare"
+                className="size-7 rounded-lg object-contain bg-white p-0.5 shadow-2xs ring-1 ring-black/5"
+                width={28}
+                height={28}
+              />
+              <span className="text-xs sm:text-sm font-bold text-foreground">
+                {s.settings.shopName}
+                <span className="hidden font-normal text-muted-foreground sm:inline">
+                  {" "}
+                  / {kind === "admin" ? "Shop Administration" : "Customer Portal"}
+                </span>
               </span>
-            </span>
+            </div>
           </div>
 
           <div className="flex items-center gap-2.5">

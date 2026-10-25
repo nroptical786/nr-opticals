@@ -9,20 +9,70 @@ import { cn } from "@/lib/utils";
 import { formatPower } from "@/lib/format";
 import type { AppointmentStatus, PaymentStatus, Prescription, SubscriptionStatus } from "@/lib/types";
 
-export function Logo({ className }: { className?: string }) {
+export function Logo({
+  className,
+  size = "md",
+  showWordmark = true,
+}: {
+  className?: string;
+  size?: "sm" | "md" | "lg" | "xl";
+  showWordmark?: boolean;
+}) {
+  const sizeMap = {
+    sm: { img: "size-7 rounded-lg", text: "text-base", px: 28 },
+    md: { img: "size-9 rounded-xl", text: "text-xl", px: 36 },
+    lg: { img: "size-12 rounded-2xl", text: "text-2xl", px: 48 },
+    xl: { img: "size-16 rounded-[22px]", text: "text-3xl", px: 64 },
+  }[size];
+
   return (
-    <Link to="/" className={cn("flex items-center gap-2.5 font-display text-xl font-bold tracking-tight", className)}>
+    <Link
+      to="/"
+      className={cn(
+        "inline-flex items-center gap-2.5 font-display font-bold tracking-tight select-none transition-opacity hover:opacity-95",
+        sizeMap.text,
+        className
+      )}
+    >
       <img
         src="/opticare-logo.png"
-        alt="OptiCare logo"
-        className="size-8 rounded-lg object-contain shadow-xs transition-transform hover:scale-105"
-        width={32}
-        height={32}
+        alt="OptiCare"
+        className={cn(
+          sizeMap.img,
+          "shrink-0 object-contain bg-white p-0.5 shadow-2xs ring-1 ring-black/5 dark:bg-card transition-transform hover:scale-105"
+        )}
+        width={sizeMap.px}
+        height={sizeMap.px}
       />
-      <span className="text-foreground">
-        Opti<span className="text-primary">Care</span>
-      </span>
+      {showWordmark && (
+        <span className="text-foreground">
+          Opti<span className="text-primary">Care</span>
+        </span>
+      )}
     </Link>
+  );
+}
+
+export function FullBrandLogo({
+  className,
+  size = 112,
+}: {
+  className?: string;
+  size?: number;
+}) {
+  return (
+    <div className={cn("flex flex-col items-center justify-center text-center", className)}>
+      <div
+        className="relative flex items-center justify-center rounded-[28px] bg-white p-3.5 shadow-xl ring-1 ring-black/5 dark:bg-card"
+        style={{ width: size, height: size }}
+      >
+        <img
+          src="/opticare-logo.png"
+          alt="OptiCare"
+          className="size-full object-contain"
+        />
+      </div>
+    </div>
   );
 }
 
@@ -125,12 +175,32 @@ export function StatCard({ label, value, hint, icon: Icon }: { label: string; va
   );
 }
 
-export function EmptyState({ icon: Icon, title, text, action }: { icon: LucideIcon; title: string; text?: string; action?: ReactNode }) {
+export function EmptyState({
+  icon: Icon,
+  title,
+  text,
+  action,
+  showLogo = false,
+}: {
+  icon?: LucideIcon;
+  title: string;
+  text?: string;
+  action?: ReactNode;
+  showLogo?: boolean;
+}) {
   return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed px-6 py-10 text-center">
-      <span className="grid size-10 place-items-center rounded-full bg-muted text-muted-foreground"><Icon className="size-5" /></span>
-      <p className="mt-3 font-semibold">{title}</p>
-      {text && <p className="mt-1 max-w-sm text-sm text-muted-foreground">{text}</p>}
+    <div className="flex flex-col items-center rounded-2xl border border-dashed border-border/80 bg-card/40 px-6 py-10 text-center">
+      {showLogo || !Icon ? (
+        <div className="mb-2 flex size-12 items-center justify-center rounded-xl bg-white p-2 shadow-xs ring-1 ring-black/5 dark:bg-card">
+          <img src="/opticare-logo.png" alt="OptiCare" className="size-full object-contain" />
+        </div>
+      ) : (
+        <span className="grid size-10 place-items-center rounded-full bg-muted text-muted-foreground">
+          <Icon className="size-5" />
+        </span>
+      )}
+      <p className="mt-2 font-semibold text-foreground text-sm">{title}</p>
+      {text && <p className="mt-1 max-w-sm text-xs text-muted-foreground leading-relaxed">{text}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
