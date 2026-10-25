@@ -112,13 +112,15 @@ export function Panel({ title, action, children, className }: { title?: string; 
 
 export function StatCard({ label, value, hint, icon: Icon }: { label: string; value: string; hint?: string; icon: LucideIcon }) {
   return (
-    <div className="rounded-2xl border bg-card p-5 shadow-card">
-      <div className="flex items-center justify-between text-sm text-muted-foreground">
-        {label}
-        <span className="grid size-8 place-items-center rounded-full bg-sky-soft text-sky"><Icon className="size-4" /></span>
+    <div className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs transition-all">
+      <div className="flex items-center justify-between text-xs sm:text-sm text-muted-foreground font-medium">
+        <span className="truncate pr-1">{label}</span>
+        <span className="grid size-7 sm:size-8 shrink-0 place-items-center rounded-full bg-sky-soft text-sky">
+          <Icon className="size-3.5 sm:size-4" />
+        </span>
       </div>
-      <div className="mt-2 font-display text-3xl font-semibold">{value}</div>
-      {hint && <div className="mt-1 text-xs text-muted-foreground">{hint}</div>}
+      <div className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">{value}</div>
+      {hint && <div className="mt-1 text-[11px] sm:text-xs text-muted-foreground truncate">{hint}</div>}
     </div>
   );
 }

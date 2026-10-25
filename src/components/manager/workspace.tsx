@@ -176,7 +176,7 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
           <Link
             to="/portal"
             activeOptions={{ exact: true }}
-            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors"
+            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors ios-touch-target"
             activeProps={{ className: "text-primary font-bold" }}
           >
             <LayoutDashboard className="size-5" />
@@ -184,7 +184,7 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
           </Link>
           <Link
             to="/portal/membership"
-            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors"
+            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors ios-touch-target"
             activeProps={{ className: "text-primary font-bold" }}
           >
             <ShieldCheck className="size-5" />
@@ -192,7 +192,7 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
           </Link>
           <Link
             to="/portal/records"
-            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors"
+            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors ios-touch-target"
             activeProps={{ className: "text-primary font-bold" }}
           >
             <Eye className="size-5" />
@@ -200,7 +200,7 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
           </Link>
           <Link
             to="/portal/appointments"
-            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors"
+            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors ios-touch-target"
             activeProps={{ className: "text-primary font-bold" }}
           >
             <CalendarDays className="size-5" />
@@ -208,11 +208,61 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
           </Link>
           <Link
             to="/portal/profile"
-            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors"
+            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors ios-touch-target"
             activeProps={{ className: "text-primary font-bold" }}
           >
             <User className="size-5" />
             <span>Profile</span>
+          </Link>
+        </nav>
+      )}
+
+      {/* Mobile Bottom Navigation for Store Administration */}
+      {kind === "admin" && (
+        <nav
+          aria-label="Admin Mobile Navigation"
+          className="fixed bottom-0 left-0 right-0 z-40 flex h-16 items-center justify-around border-t border-border bg-background/95 px-2 backdrop-blur-md lg:hidden safe-area-pb"
+        >
+          <Link
+            to="/admin"
+            activeOptions={{ exact: true }}
+            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors ios-touch-target"
+            activeProps={{ className: "text-primary font-bold" }}
+          >
+            <LayoutDashboard className="size-5" />
+            <span>Dashboard</span>
+          </Link>
+          <Link
+            to="/admin/customers"
+            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors ios-touch-target"
+            activeProps={{ className: "text-primary font-bold" }}
+          >
+            <Users className="size-5" />
+            <span>Customers</span>
+          </Link>
+          <Link
+            to="/admin/subscriptions"
+            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors ios-touch-target"
+            activeProps={{ className: "text-primary font-bold" }}
+          >
+            <ShieldCheck className="size-5" />
+            <span>Members</span>
+          </Link>
+          <Link
+            to="/admin/payments"
+            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors ios-touch-target"
+            activeProps={{ className: "text-primary font-bold" }}
+          >
+            <CreditCard className="size-5" />
+            <span>Payments</span>
+          </Link>
+          <Link
+            to="/admin/settings"
+            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors ios-touch-target"
+            activeProps={{ className: "text-primary font-bold" }}
+          >
+            <Settings className="size-5" />
+            <span>Settings</span>
           </Link>
         </nav>
       )}

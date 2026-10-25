@@ -15,6 +15,7 @@ import { Route as PortalRouteImport } from './routes/portal'
 import { Route as SiteIndexRouteImport } from './routes/_site.index'
 import { Route as SiteCancellationRouteImport } from './routes/_site.cancellation'
 import { Route as SiteContactRouteImport } from './routes/_site.contact'
+import { Route as SiteInstallRouteImport } from './routes/_site.install'
 import { Route as SiteLoginRouteImport } from './routes/_site.login'
 import { Route as SiteMembershipRouteImport } from './routes/_site.membership'
 import { Route as SiteOffersRouteImport } from './routes/_site.offers'
@@ -66,6 +67,11 @@ const SiteCancellationRoute = SiteCancellationRouteImport.update({
 const SiteContactRoute = SiteContactRouteImport.update({
   id: '/contact',
   path: '/contact',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteInstallRoute = SiteInstallRouteImport.update({
+  id: '/install',
+  path: '/install',
   getParentRoute: () => SiteRoute,
 } as any)
 const SiteLoginRoute = SiteLoginRouteImport.update({
@@ -191,6 +197,7 @@ export interface FileRoutesByFullPath {
   '/portal': typeof PortalRouteWithChildren
   '/cancellation': typeof SiteCancellationRoute
   '/contact': typeof SiteContactRoute
+  '/install': typeof SiteInstallRoute
   '/login': typeof SiteLoginRoute
   '/membership': typeof SiteMembershipRoute
   '/offers': typeof SiteOffersRoute
@@ -218,6 +225,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/cancellation': typeof SiteCancellationRoute
   '/contact': typeof SiteContactRoute
+  '/install': typeof SiteInstallRoute
   '/login': typeof SiteLoginRoute
   '/membership': typeof SiteMembershipRoute
   '/offers': typeof SiteOffersRoute
@@ -250,6 +258,7 @@ export interface FileRoutesById {
   '/portal': typeof PortalRouteWithChildren
   '/_site/cancellation': typeof SiteCancellationRoute
   '/_site/contact': typeof SiteContactRoute
+  '/_site/install': typeof SiteInstallRoute
   '/_site/login': typeof SiteLoginRoute
   '/_site/membership': typeof SiteMembershipRoute
   '/_site/offers': typeof SiteOffersRoute
@@ -283,6 +292,7 @@ export interface FileRouteTypes {
     | '/portal'
     | '/cancellation'
     | '/contact'
+    | '/install'
     | '/login'
     | '/membership'
     | '/offers'
@@ -310,6 +320,7 @@ export interface FileRouteTypes {
   to:
     | '/cancellation'
     | '/contact'
+    | '/install'
     | '/login'
     | '/membership'
     | '/offers'
@@ -341,6 +352,7 @@ export interface FileRouteTypes {
     | '/portal'
     | '/_site/cancellation'
     | '/_site/contact'
+    | '/_site/install'
     | '/_site/login'
     | '/_site/membership'
     | '/_site/offers'
@@ -415,6 +427,13 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof SiteContactRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/install': {
+      id: '/_site/install'
+      path: '/install'
+      fullPath: '/install'
+      preLoaderRoute: typeof SiteInstallRouteImport
       parentRoute: typeof SiteRoute
     }
     '/_site/login': {
@@ -584,6 +603,7 @@ declare module '@tanstack/react-router' {
 interface SiteRouteChildren {
   SiteCancellationRoute: typeof SiteCancellationRoute
   SiteContactRoute: typeof SiteContactRoute
+  SiteInstallRoute: typeof SiteInstallRoute
   SiteLoginRoute: typeof SiteLoginRoute
   SiteMembershipRoute: typeof SiteMembershipRoute
   SiteOffersRoute: typeof SiteOffersRoute
@@ -598,6 +618,7 @@ interface SiteRouteChildren {
 const SiteRouteChildren: SiteRouteChildren = {
   SiteCancellationRoute: SiteCancellationRoute,
   SiteContactRoute: SiteContactRoute,
+  SiteInstallRoute: SiteInstallRoute,
   SiteLoginRoute: SiteLoginRoute,
   SiteMembershipRoute: SiteMembershipRoute,
   SiteOffersRoute: SiteOffersRoute,

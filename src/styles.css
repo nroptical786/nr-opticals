@@ -151,3 +151,32 @@
 .hero-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; }
 .hero-shade { background: linear-gradient(90deg, var(--background) 0%, color-mix(in oklab, var(--background) 94%, transparent) 30%, color-mix(in oklab, var(--background) 55%, transparent) 55%, transparent 100%); }
 @media (max-width: 640px) { .hero-shade { background: color-mix(in oklab, var(--background) 88%, transparent); } }
+
+/* iOS Safe Areas & Native Mobile Polish */
+@utility safe-area-pb {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+@utility safe-area-pt {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+@utility touch-callout-none {
+  -webkit-touch-callout: none;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* iOS Inset Grouped Mobile Cards */
+.ios-card {
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 1rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.ios-touch-target {
+  min-height: 44px;
+  min-width: 44px;
+}

@@ -105,7 +105,7 @@ export function AdminOverview() {
       </div>
 
       {/* KPI Cards Grid */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard
           label="Total Customers"
           value={String(s.customers.length)}
@@ -273,52 +273,91 @@ export function AdminCustomers() {
       </div>
 
       {customers.length ? (
-        <TableFrame>
-          <table className="workspace-table min-w-[720px]">
-            <thead>
-              <tr>
-                <th>Customer</th>
-                <th>Phone</th>
-                <th>City / Address</th>
-                <th>Membership</th>
-                <th>Registration Date</th>
-                <th className="text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {customers.map((c) => {
-                const sub = s.subscriptions.find((v) => v.customerId === c.id);
-                return (
-                  <tr key={c.id}>
-                    <td>
+        <>
+          {/* Mobile iOS Inset Grouped Customer Cards */}
+          <div className="space-y-3 md:hidden">
+            {customers.map((c) => {
+              const sub = s.subscriptions.find((v) => v.customerId === c.id);
+              return (
+                <article key={c.id} className="ios-card flex flex-col gap-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
                       <Link
                         to="/admin/customers/$customerId"
                         params={{ customerId: c.id }}
-                        className="font-semibold text-foreground hover:text-primary"
+                        className="font-bold text-foreground text-sm hover:text-primary"
                       >
                         {c.name}
                       </Link>
+                      <p className="text-xs text-muted-foreground mt-0.5">{c.phone}</p>
                       <p className="text-xs text-muted-foreground">{c.email}</p>
-                    </td>
-                    <td>{c.phone}</td>
-                    <td>{c.city || "—"}</td>
-                    <td>
-                      <StatusBadge status={sub?.status ?? "none"} />
-                    </td>
-                    <td className="whitespace-nowrap">{formatDate(c.joinedAt)}</td>
-                    <td className="text-right">
-                      <Button size="sm" variant="outline" asChild className="h-8 text-xs">
-                        <Link to="/admin/customers/$customerId" params={{ customerId: c.id }}>
-                          View Profile <ArrowRight className="ml-1 size-3.5" />
-                        </Link>
-                      </Button>
-                    </td>
+                    </div>
+                    <StatusBadge status={sub?.status ?? "none"} />
+                  </div>
+
+                  <div className="flex items-center justify-between border-t border-border/60 pt-2 text-xs text-muted-foreground">
+                    <span>{c.city || "No City"} · Joined {formatDate(c.joinedAt)}</span>
+                    <Button size="sm" variant="outline" asChild className="h-8 text-xs">
+                      <Link to="/admin/customers/$customerId" params={{ customerId: c.id }}>
+                        Profile <ArrowRight className="ml-1 size-3.5" />
+                      </Link>
+                    </Button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          {/* Desktop Table (Preserved exactly as is) */}
+          <div className="hidden md:block">
+            <TableFrame>
+              <table className="workspace-table min-w-[720px]">
+                <thead>
+                  <tr>
+                    <th>Customer</th>
+                    <th>Phone</th>
+                    <th>City / Address</th>
+                    <th>Membership</th>
+                    <th>Registration Date</th>
+                    <th className="text-right">Actions</th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </TableFrame>
+                </thead>
+                <tbody>
+                  {customers.map((c) => {
+                    const sub = s.subscriptions.find((v) => v.customerId === c.id);
+                    return (
+                      <tr key={c.id}>
+                        <td>
+                          <Link
+                            to="/admin/customers/$customerId"
+                            params={{ customerId: c.id }}
+                            className="font-semibold text-foreground hover:text-primary"
+                          >
+                            {c.name}
+                          </Link>
+                          <p className="text-xs text-muted-foreground">{c.email}</p>
+                        </td>
+                        <td>{c.phone}</td>
+                        <td>{c.city || "—"}</td>
+                        <td>
+                          <StatusBadge status={sub?.status ?? "none"} />
+                        </td>
+                        <td className="whitespace-nowrap">{formatDate(c.joinedAt)}</td>
+                        <td className="text-right">
+                          <Button size="sm" variant="outline" asChild className="h-8 text-xs">
+                            <Link to="/admin/customers/$customerId" params={{ customerId: c.id }}>
+                              View Profile <ArrowRight className="ml-1 size-3.5" />
+                            </Link>
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </TableFrame>
+          </div>
+        </>
       ) : (
         <EmptyState
           icon={Users}
@@ -609,53 +648,104 @@ export function AdminSubscriptions() {
       />
 
       {rows.length ? (
-        <TableFrame>
-          <table className="workspace-table min-w-[700px]">
-            <thead>
-              <tr>
-                <th>Customer</th>
-                <th>Price / Month</th>
-                <th>Next Billing Date</th>
-                <th>Status</th>
-                <th>Update Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((v) => {
-                const customer = s.customers.find((c) => c.id === v.customerId);
-                return (
-                  <tr key={v.id}>
-                    <td>
+        <>
+          {/* Mobile iOS Inset Grouped Subscription Cards */}
+          <div className="space-y-3 md:hidden">
+            {rows.map((v) => {
+              const customer = s.customers.find((c) => c.id === v.customerId);
+              return (
+                <article key={v.id} className="ios-card flex flex-col gap-3">
+                  <div className="flex items-start justify-between gap-2 border-b border-border/60 pb-2.5">
+                    <div>
                       <Link
                         to="/admin/customers/$customerId"
                         params={{ customerId: v.customerId }}
-                        className="font-semibold text-foreground hover:text-primary"
+                        className="font-bold text-foreground text-sm hover:text-primary"
                       >
                         {customer?.name ?? "Unknown Customer"}
                       </Link>
-                      <p className="text-xs text-muted-foreground">{customer?.email}</p>
-                    </td>
-                    <td className="font-semibold tabular-nums">{formatINR(v.price)}</td>
-                    <td>{v.nextBillingAt ? formatDate(v.nextBillingAt) : "—"}</td>
-                    <td>
-                      <StatusBadge status={v.status} />
-                    </td>
-                    <td>
-                      <Picker
-                        label={`Status for ${customer?.name}`}
-                        value={v.status}
-                        onChange={(newStatus) =>
-                          setPending({ customerId: v.customerId, status: newStatus as SubscriptionStatus })
-                        }
-                        options={statusOptions.filter((opt) => opt.value !== "all")}
-                      />
-                    </td>
+                      <p className="text-xs text-muted-foreground mt-0.5">{customer?.email}</p>
+                    </div>
+                    <StatusBadge status={v.status} />
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">Monthly Fee:</span>
+                    <span className="font-bold text-foreground tabular-nums">{formatINR(v.price)}/mo</span>
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">Next Billing Date:</span>
+                    <span className="font-medium text-foreground">{v.nextBillingAt ? formatDate(v.nextBillingAt) : "—"}</span>
+                  </div>
+
+                  <div className="border-t border-border/60 pt-2.5">
+                    <p className="text-[11px] font-semibold text-muted-foreground mb-1">Update Status:</p>
+                    <Picker
+                      label={`Status for ${customer?.name}`}
+                      value={v.status}
+                      onChange={(newStatus) =>
+                        setPending({ customerId: v.customerId, status: newStatus as SubscriptionStatus })
+                      }
+                      options={statusOptions.filter((opt) => opt.value !== "all")}
+                    />
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          {/* Desktop Table (Preserved exactly as is) */}
+          <div className="hidden md:block">
+            <TableFrame>
+              <table className="workspace-table min-w-[700px]">
+                <thead>
+                  <tr>
+                    <th>Customer</th>
+                    <th>Price / Month</th>
+                    <th>Next Billing Date</th>
+                    <th>Status</th>
+                    <th>Update Status</th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </TableFrame>
+                </thead>
+                <tbody>
+                  {rows.map((v) => {
+                    const customer = s.customers.find((c) => c.id === v.customerId);
+                    return (
+                      <tr key={v.id}>
+                        <td>
+                          <Link
+                            to="/admin/customers/$customerId"
+                            params={{ customerId: v.customerId }}
+                            className="font-semibold text-foreground hover:text-primary"
+                          >
+                            {customer?.name ?? "Unknown Customer"}
+                          </Link>
+                          <p className="text-xs text-muted-foreground">{customer?.email}</p>
+                        </td>
+                        <td className="font-semibold tabular-nums">{formatINR(v.price)}</td>
+                        <td>{v.nextBillingAt ? formatDate(v.nextBillingAt) : "—"}</td>
+                        <td>
+                          <StatusBadge status={v.status} />
+                        </td>
+                        <td>
+                          <Picker
+                            label={`Status for ${customer?.name}`}
+                            value={v.status}
+                            onChange={(newStatus) =>
+                              setPending({ customerId: v.customerId, status: newStatus as SubscriptionStatus })
+                            }
+                            options={statusOptions.filter((opt) => opt.value !== "all")}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </TableFrame>
+          </div>
+        </>
       ) : (
         <EmptyState icon={ShieldCheck} title="No subscriptions in this status" />
       )}

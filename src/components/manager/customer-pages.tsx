@@ -126,42 +126,79 @@ export function PaymentTable({
   if (!rows.length) return <EmptyState icon={CreditCard} title="No payments on record yet" />;
 
   return (
-    <TableFrame>
-      <table className="workspace-table min-w-[580px]">
-        <thead>
-          <tr>
-            {showCustomer && <th>Customer</th>}
-            <th>Date</th>
-            <th>Purpose</th>
-            <th>Amount</th>
-            <th>Status</th>
-            <th>Reference</th>
-            <th>Receipt</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((p) => (
-            <tr key={p.id}>
-              {showCustomer && (
-                <td className="font-medium">
+    <>
+      {/* Mobile iOS Inset Grouped Stacked Cards */}
+      <div className="space-y-3 md:hidden">
+        {rows.map((p) => (
+          <article key={p.id} className="ios-card flex flex-col gap-2.5">
+            <div className="flex items-start justify-between gap-2 border-b border-border/60 pb-2">
+              <div>
+                <p className="font-semibold text-foreground text-sm">{p.purpose}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{formatDate(p.date)}</p>
+              </div>
+              <div className="text-right">
+                <p className="font-bold tabular-nums text-foreground">{formatINR(p.amount)}</p>
+                <div className="mt-1 flex justify-end">
+                  <StatusBadge status={p.status} />
+                </div>
+              </div>
+            </div>
+            {showCustomer && (
+              <p className="text-xs text-muted-foreground">
+                Customer:{" "}
+                <span className="font-medium text-foreground">
                   {s.customers.find((c) => c.id === p.customerId)?.name ?? "Unknown Customer"}
-                </td>
-              )}
-              <td className="whitespace-nowrap">{formatDate(p.date)}</td>
-              <td>{p.purpose}</td>
-              <td className="font-semibold tabular-nums">{formatINR(p.amount)}</td>
-              <td>
-                <StatusBadge status={p.status} />
-              </td>
-              <td className="font-mono text-xs text-muted-foreground">{p.reference}</td>
-              <td>
-                <ReceiptDialog payment={p} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </TableFrame>
+                </span>
+              </p>
+            )}
+            <div className="flex items-center justify-between pt-1">
+              <span className="font-mono text-[11px] text-muted-foreground">{p.reference}</span>
+              <ReceiptDialog payment={p} />
+            </div>
+          </article>
+        ))}
+      </div>
+
+      {/* Desktop Table Frame (Preserved exactly as is) */}
+      <div className="hidden md:block">
+        <TableFrame>
+          <table className="workspace-table min-w-[580px]">
+            <thead>
+              <tr>
+                {showCustomer && <th>Customer</th>}
+                <th>Date</th>
+                <th>Purpose</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th>Reference</th>
+                <th>Receipt</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((p) => (
+                <tr key={p.id}>
+                  {showCustomer && (
+                    <td className="font-medium">
+                      {s.customers.find((c) => c.id === p.customerId)?.name ?? "Unknown Customer"}
+                    </td>
+                  )}
+                  <td className="whitespace-nowrap">{formatDate(p.date)}</td>
+                  <td>{p.purpose}</td>
+                  <td className="font-semibold tabular-nums">{formatINR(p.amount)}</td>
+                  <td>
+                    <StatusBadge status={p.status} />
+                  </td>
+                  <td className="font-mono text-xs text-muted-foreground">{p.reference}</td>
+                  <td>
+                    <ReceiptDialog payment={p} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableFrame>
+      </div>
+    </>
   );
 }
 
@@ -257,7 +294,7 @@ export function CustomerOverview() {
         actions={<AppointmentEditor customerId={s.customerId} />}
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard
           label="Membership"
           value={r.subscription?.status === "active" ? "Active" : "Inactive"}

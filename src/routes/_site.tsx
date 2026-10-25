@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { Link, Outlet, createFileRoute } from "@tanstack/react-router";
-import { Menu, Home, Glasses, Tag, Play, ShieldCheck, User } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Link, Outlet, createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
+import { Menu, Home, Glasses, Tag, Play, ShieldCheck, User, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Logo, OfflineNotice } from "@/components/shared";
@@ -49,6 +49,27 @@ function AccountButtons({ onNav }: { onNav?: () => void }) {
 function SiteLayout() {
   const [open, setOpen] = useState(false);
   const { settings, role } = useStore();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  // Handle first-time mobile visitor PWA installation landing experience
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (location.pathname === "/") {
+      const isStandalone =
+        window.matchMedia("(display-mode: standalone)").matches ||
+        (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+
+      const isDismissed =
+        sessionStorage.getItem("opticare_install_dismissed") === "true" ||
+        localStorage.getItem("opticare_install_dismissed") === "true";
+
+      const isMobile = window.innerWidth <= 768;
+      if (isMobile && !isStandalone && !isDismissed) {
+        navigate({ to: "/install" });
+      }
+    }
+  }, [location.pathname, navigate]);
 
   const accountLink = role === "admin" ? "/admin" : role === "customer" ? "/portal" : "/login";
 
@@ -71,45 +92,65 @@ function SiteLayout() {
             ))}
           </nav>
           <div className="hidden items-center gap-2 md:flex">
+            <Button asChild variant="outline" size="sm" className="hidden lg:inline-flex text-xs">
+              <Link to="/install">
+                <Download className="mr-1.5 size-3.5" /> Install App
+              </Link>
+            </Button>
             <AccountButtons />
           </div>
-          <Sheet open={open} onOpenChange={setOpen}>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu">
-                <Menu className="size-5" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="right" className="w-80 p-6">
-              <SheetTitle className="sr-only">Menu</SheetTitle>
-              <div className="mb-6">
-                <Logo />
-              </div>
-              <nav className="flex flex-col gap-1.5">
-                <Link
-                  to="/"
-                  onClick={() => setOpen(false)}
-                  className="rounded-lg px-3 py-2.5 font-medium hover:bg-muted"
-                  activeProps={{ className: "bg-sky-soft text-primary font-semibold" }}
-                >
-                  Home
-                </Link>
-                {nav.map((n) => (
+          <div className="flex items-center gap-1.5 md:hidden">
+            <Button asChild variant="ghost" size="sm" className="h-9 px-2 text-xs font-semibold text-primary">
+              <Link to="/install">
+                <Download className="mr-1 size-3.5" /> App
+              </Link>
+            </Button>
+            <Sheet open={open} onOpenChange={setOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="Open menu">
+                  <Menu className="size-5" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="right" className="w-80 p-6">
+                <SheetTitle className="sr-only">Menu</SheetTitle>
+                <div className="mb-6">
+                  <Logo />
+                </div>
+                <nav className="flex flex-col gap-1.5">
                   <Link
-                    key={n.to}
-                    to={n.to}
+                    to="/"
                     onClick={() => setOpen(false)}
                     className="rounded-lg px-3 py-2.5 font-medium hover:bg-muted"
                     activeProps={{ className: "bg-sky-soft text-primary font-semibold" }}
                   >
-                    {n.label}
+                    Home
                   </Link>
-                ))}
-              </nav>
-              <div className="mt-8 flex flex-col gap-2 border-t pt-6">
-                <AccountButtons onNav={() => setOpen(false)} />
-              </div>
-            </SheetContent>
-          </Sheet>
+                  {nav.map((n) => (
+                    <Link
+                      key={n.to}
+                      to={n.to}
+                      onClick={() => setOpen(false)}
+                      className="rounded-lg px-3 py-2.5 font-medium hover:bg-muted"
+                      activeProps={{ className: "bg-sky-soft text-primary font-semibold" }}
+                    >
+                      {n.label}
+                    </Link>
+                  ))}
+                  <Link
+                    to="/install"
+                    onClick={() => setOpen(false)}
+                    className="rounded-lg px-3 py-2.5 font-medium text-primary hover:bg-muted"
+                    activeProps={{ className: "bg-sky-soft text-primary font-semibold" }}
+                  >
+                    <Download className="mr-2 inline size-4" /> Install App
+                  </Link>
+                </nav>
+                <div className="mt-8 flex flex-col gap-2 border-t pt-6">
+                  <AccountButtons onNav={() => setOpen(false)} />
+                </div>
+              </SheetContent>
+            </Sheet>
+          </div>
         </div>
       </header>
 
