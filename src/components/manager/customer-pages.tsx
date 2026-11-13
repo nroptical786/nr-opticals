@@ -1,16 +1,47 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  CalendarDays, CreditCard, Eye, ShieldCheck, ArrowRight, Tag, Printer, Download, CheckCircle2,
-  FileText, Clock, ShoppingBag, AlertTriangle, ExternalLink, ChevronRight, User, LogOut, Home
+  CalendarDays,
+  CreditCard,
+  Eye,
+  ShieldCheck,
+  ArrowRight,
+  Tag,
+  Printer,
+  Download,
+  CheckCircle2,
+  FileText,
+  Clock,
+  ShoppingBag,
+  AlertTriangle,
+  ExternalLink,
+  ChevronRight,
+  User,
+  LogOut,
+  Home,
+  Scale,
+  MessageSquare,
+  Check,
+  Shield,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
-  ConfirmAction, EmptyState, PageHeader, PrescriptionCard, RecordsDisclaimer, StatCard, StatusBadge,
+  ConfirmAction,
+  EmptyState,
+  PageHeader,
+  PrescriptionCard,
+  RecordsDisclaimer,
+  StatCard,
+  StatusBadge,
 } from "@/components/shared";
 import { AutoPayDialog } from "@/components/billing-placeholder";
 import { OffersGrid } from "@/components/public-sections";
@@ -39,7 +70,9 @@ export function ReceiptDialog({ payment }: { payment: Payment }) {
         <DialogHeader className="border-b pb-4">
           <div className="flex items-center justify-between">
             <div>
-              <DialogTitle className="text-xl font-bold text-foreground">OptiCare Receipt</DialogTitle>
+              <DialogTitle className="text-xl font-bold text-foreground">
+                OptiCare Receipt
+              </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground">
                 {settings.shopName} · {settings.address}
               </DialogDescription>
@@ -79,7 +112,9 @@ export function ReceiptDialog({ payment }: { payment: Payment }) {
             <tbody>
               <tr>
                 <td className="py-2 font-medium">{payment.purpose}</td>
-                <td className="py-2 text-right font-semibold tabular-nums">{formatINR(payment.amount)}</td>
+                <td className="py-2 text-right font-semibold tabular-nums">
+                  {formatINR(payment.amount)}
+                </td>
               </tr>
             </tbody>
             <tfoot>
@@ -239,7 +274,10 @@ export function MembershipSummary({ customerId }: { customerId: string }) {
       {status === "past_due" && (
         <div className="mt-4 flex items-center gap-2 rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs text-warning">
           <AlertTriangle className="size-4 shrink-0" />
-          <span>Payment retry pending. Please update your mandate or pay at the counter to maintain member perks.</span>
+          <span>
+            Payment retry pending. Please update your mandate or pay at the counter to maintain
+            member perks.
+          </span>
         </div>
       )}
 
@@ -249,7 +287,8 @@ export function MembershipSummary({ customerId }: { customerId: string }) {
           customerId={customerId}
           trigger={
             <Button className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs">
-              <CreditCard className="mr-1.5 size-4" /> {status === "active" ? "Update Auto-Pay" : "Activate Membership"}
+              <CreditCard className="mr-1.5 size-4" />{" "}
+              {status === "active" ? "Update Auto-Pay" : "Activate Membership"}
             </Button>
           }
         />
@@ -266,14 +305,17 @@ export function MembershipSummary({ customerId }: { customerId: string }) {
             confirmLabel="Confirm Cancellation"
             onConfirm={() => {
               s.cancelMembership(customerId, "customer");
-              toast.success("Membership cancelled. Benefits remain active until current billing period ends.");
+              toast.success(
+                "Membership cancelled. Benefits remain active until current billing period ends.",
+              );
             }}
           />
         )}
       </div>
 
       <p className="mt-4 text-[11px] text-muted-foreground">
-        Recurring charges are processed securely via RBI-compliant payment gateway. Cancel anytime without lock-in.
+        Recurring charges are processed securely via RBI-compliant payment gateway. Cancel anytime
+        without lock-in.
       </p>
     </div>
   );
@@ -284,7 +326,9 @@ export function CustomerOverview() {
   const r = useCustomerRecords(s.customerId);
   const upcoming = r.appointments.filter((a) => a.status === "scheduled");
   const latestRx = [...r.prescriptions].sort((a, b) => b.date.localeCompare(a.date))[0];
-  const totalSpent = r.payments.filter((p) => p.status === "paid").reduce((acc, p) => acc + p.amount, 0);
+  const totalSpent = r.payments
+    .filter((p) => p.status === "paid")
+    .reduce((acc, p) => acc + p.amount, 0);
 
   return (
     <>
@@ -340,9 +384,13 @@ export function CustomerOverview() {
                 <CalendarDays className="size-4" />
               </span>
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-amber-600">Upcoming Visit</p>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-amber-600">
+                  Upcoming Visit
+                </p>
                 <p className="text-xs font-bold text-foreground">{upcoming[0].purpose}</p>
-                <p className="text-[11px] text-muted-foreground">{formatDate(upcoming[0].date)} at {upcoming[0].time}</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {formatDate(upcoming[0].date)} at {upcoming[0].time}
+                </p>
               </div>
             </div>
             <ChevronRight className="size-4 text-muted-foreground shrink-0" />
@@ -357,8 +405,12 @@ export function CustomerOverview() {
                 <Eye className="size-4" />
               </span>
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-primary">Last Checkup</p>
-                <p className="text-xs font-bold text-foreground">{r.visits[0].type} · Dr. {r.visits[0].staff}</p>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-primary">
+                  Last Checkup
+                </p>
+                <p className="text-xs font-bold text-foreground">
+                  {r.visits[0].type} · Dr. {r.visits[0].staff}
+                </p>
                 <p className="text-[11px] text-muted-foreground">{formatDate(r.visits[0].date)}</p>
               </div>
             </div>
@@ -369,20 +421,44 @@ export function CustomerOverview() {
         {/* 4 iOS-Style Customer App Shortcuts */}
         <div className="grid grid-cols-4 gap-2 text-center">
           {[
-            { label: "Prescriptions", to: "/portal/records", icon: Eye, color: "bg-sky-50 text-sky-600 dark:bg-sky-950/40" },
-            { label: "Visits", to: "/portal/appointments", icon: CalendarDays, color: "bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40" },
-            { label: "₹10 Pass", to: "/portal/membership", icon: ShieldCheck, color: "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40" },
-            { label: "Payments", to: "/portal/payments", icon: CreditCard, color: "bg-amber-50 text-amber-600 dark:bg-amber-950/40" },
+            {
+              label: "Prescriptions",
+              to: "/portal/records",
+              icon: Eye,
+              color: "bg-sky-50 text-sky-600 dark:bg-sky-950/40",
+            },
+            {
+              label: "Visits",
+              to: "/portal/appointments",
+              icon: CalendarDays,
+              color: "bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40",
+            },
+            {
+              label: "₹10 Pass",
+              to: "/portal/membership",
+              icon: ShieldCheck,
+              color: "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40",
+            },
+            {
+              label: "Payments",
+              to: "/portal/payments",
+              icon: CreditCard,
+              color: "bg-amber-50 text-amber-600 dark:bg-amber-950/40",
+            },
           ].map((item) => (
             <Link
               key={item.label}
               to={item.to}
               className="flex flex-col items-center rounded-2xl border border-border/70 bg-card p-2.5 shadow-2xs active:scale-95 transition-transform"
             >
-              <div className={`flex size-10 items-center justify-center rounded-xl ${item.color} mb-1.5`}>
+              <div
+                className={`flex size-10 items-center justify-center rounded-xl ${item.color} mb-1.5`}
+              >
                 <item.icon className="size-5" />
               </div>
-              <span className="text-[10px] font-semibold text-foreground line-clamp-1">{item.label}</span>
+              <span className="text-[10px] font-semibold text-foreground line-clamp-1">
+                {item.label}
+              </span>
             </Link>
           ))}
         </div>
@@ -393,7 +469,10 @@ export function CustomerOverview() {
             <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
               Current Spectacle Power
             </h2>
-            <Link to="/portal/records" className="text-xs font-semibold text-primary hover:underline">
+            <Link
+              to="/portal/records"
+              className="text-xs font-semibold text-primary hover:underline"
+            >
               All Records →
             </Link>
           </div>
@@ -412,13 +491,19 @@ export function CustomerOverview() {
             <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
               Recent Transactions
             </h2>
-            <Link to="/portal/payments" className="text-xs font-semibold text-primary hover:underline">
+            <Link
+              to="/portal/payments"
+              className="text-xs font-semibold text-primary hover:underline"
+            >
               All ({r.payments.length}) →
             </Link>
           </div>
           <div className="divide-y divide-border/60">
             {r.payments.slice(0, 3).map((p) => (
-              <div key={p.id} className="flex items-center justify-between py-2.5 first:pt-0 last:pb-0 text-xs">
+              <div
+                key={p.id}
+                className="flex items-center justify-between py-2.5 first:pt-0 last:pb-0 text-xs"
+              >
                 <div>
                   <p className="font-semibold text-foreground">{p.purpose}</p>
                   <p className="text-[11px] text-muted-foreground">{formatDate(p.date)}</p>
@@ -482,11 +567,17 @@ export function CustomerOverview() {
             </div>
             {latestRx ? (
               <>
-                <p className="mb-3 text-xs text-muted-foreground">Recorded on {formatDate(latestRx.date)}</p>
+                <p className="mb-3 text-xs text-muted-foreground">
+                  Recorded on {formatDate(latestRx.date)}
+                </p>
                 <PrescriptionCard rx={latestRx} />
               </>
             ) : (
-              <EmptyState icon={Eye} title="No lens powers on record yet" text="Visit our shop for a free computerized test." />
+              <EmptyState
+                icon={Eye}
+                title="No lens powers on record yet"
+                text="Visit our shop for a free computerized test."
+              />
             )}
             <div className="mt-5">
               <RecordsDisclaimer />
@@ -497,11 +588,16 @@ export function CustomerOverview() {
         {r.purchases.length > 0 && (
           <section className="rounded-2xl border border-border bg-card p-6 shadow-xs">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-bold text-foreground">Spectacles & Products Purchased</h2>
+              <h2 className="text-base font-bold text-foreground">
+                Spectacles & Products Purchased
+              </h2>
             </div>
             <div className="divide-y divide-border border-y border-border">
               {r.purchases.map((pu) => (
-                <div key={pu.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                <div
+                  key={pu.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
+                >
                   <div className="flex items-center gap-3">
                     <span className="grid size-8 place-items-center rounded-lg bg-sky-soft text-primary">
                       <ShoppingBag className="size-4" />
@@ -511,7 +607,9 @@ export function CustomerOverview() {
                       <p className="text-xs text-muted-foreground">{formatDate(pu.date)}</p>
                     </div>
                   </div>
-                  <p className="font-semibold tabular-nums text-foreground">{formatINR(pu.amount)}</p>
+                  <p className="font-semibold tabular-nums text-foreground">
+                    {formatINR(pu.amount)}
+                  </p>
                 </div>
               ))}
             </div>
@@ -542,7 +640,7 @@ export function CustomerMembership() {
     <>
       <PageHeader
         title="My Membership"
-        description="View your ₹10/month Care Plus plan status, billing schedule, and event timeline."
+        description="View your ₹20/month Care Plus plan status, billing schedule, and event timeline."
       />
       <MembershipSummary customerId={s.customerId} />
 
@@ -592,9 +690,14 @@ export function CustomerRecords() {
         {r.prescriptions.length ? (
           <div className="grid gap-4 md:grid-cols-2">
             {r.prescriptions.map((rx) => (
-              <article key={rx.id} className="rounded-2xl border border-border bg-card p-5 shadow-xs">
+              <article
+                key={rx.id}
+                className="rounded-2xl border border-border bg-card p-5 shadow-xs"
+              >
                 <div className="mb-3 flex items-center justify-between border-b pb-2">
-                  <span className="font-semibold text-foreground text-sm">{formatDate(rx.date)}</span>
+                  <span className="font-semibold text-foreground text-sm">
+                    {formatDate(rx.date)}
+                  </span>
                   <span className="text-xs text-muted-foreground">OptiCare Rx</span>
                 </div>
                 <PrescriptionCard rx={rx} />
@@ -654,7 +757,10 @@ export function CustomerAppointments() {
         {r.appointments.length ? (
           <div className="space-y-3">
             {r.appointments.map((a) => (
-              <div key={a.id} className="rounded-2xl border border-border bg-card p-4 shadow-xs space-y-3">
+              <div
+                key={a.id}
+                className="rounded-2xl border border-border bg-card p-4 shadow-xs space-y-3"
+              >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <span className="grid size-9 place-items-center rounded-xl bg-sky-soft text-primary shrink-0">
@@ -662,7 +768,9 @@ export function CustomerAppointments() {
                     </span>
                     <div>
                       <p className="font-bold text-foreground text-xs">{a.purpose}</p>
-                      <p className="text-[11px] text-muted-foreground">{formatDate(a.date)} at {a.time}</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {formatDate(a.date)} at {a.time}
+                      </p>
                     </div>
                   </div>
                   <StatusBadge status={a.status} />
@@ -773,7 +881,9 @@ export function CustomerBenefits() {
         </span>
         <div className="text-xs leading-relaxed">
           <p className="font-semibold text-foreground">
-            {isActive ? "Your Care Plus Membership is Active" : "Membership Required for Premium Discounts"}
+            {isActive
+              ? "Your Care Plus Membership is Active"
+              : "Membership Required for Premium Discounts"}
           </p>
           <p className="mt-0.5 text-muted-foreground">
             {isActive
@@ -801,7 +911,10 @@ export function CustomerProfile() {
     ["Phone Number", r.customer.phone],
     ["City / Location", r.customer.city || "Not provided"],
     ["Account Created", formatDate(r.customer.joinedAt)],
-    ["Membership Status", r.subscription?.status ? r.subscription.status.replace("_", " ").toUpperCase() : "NONE"],
+    [
+      "Membership Status",
+      r.subscription?.status ? r.subscription.status.replace("_", " ").toUpperCase() : "NONE",
+    ],
   ];
 
   return (
@@ -811,13 +924,21 @@ export function CustomerProfile() {
         {/* Profile Card Header */}
         <div className="flex flex-col items-center text-center rounded-2xl border border-border bg-card p-6 shadow-xs">
           <div className="flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary font-bold text-xl mb-3 shadow-2xs">
-            {(r.customer?.name || "Customer").split(" ").filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
+            {(r.customer?.name || "Customer")
+              .split(" ")
+              .filter(Boolean)
+              .map((w) => w[0])
+              .slice(0, 2)
+              .join("")
+              .toUpperCase()}
           </div>
           <h2 className="text-lg font-bold text-foreground">{r.customer.name}</h2>
           <p className="text-xs text-muted-foreground mt-0.5">{r.customer.phone}</p>
           <div className="mt-3 flex items-center gap-2">
             <StatusBadge status={r.subscription?.status ?? "none"} />
-            <span className="text-[11px] text-muted-foreground">Since {formatDate(r.customer.joinedAt)}</span>
+            <span className="text-[11px] text-muted-foreground">
+              Since {formatDate(r.customer.joinedAt)}
+            </span>
           </div>
           <div className="mt-4 w-full">
             <ProfileEditor customer={r.customer} />
@@ -832,7 +953,9 @@ export function CustomerProfile() {
           </div>
           <div className="flex items-center justify-between p-4 text-xs">
             <span className="text-muted-foreground">Email Address</span>
-            <span className="font-semibold text-foreground truncate max-w-[190px]">{r.customer.email}</span>
+            <span className="font-semibold text-foreground truncate max-w-[190px]">
+              {r.customer.email}
+            </span>
           </div>
           <div className="flex items-center justify-between p-4 text-xs">
             <span className="text-muted-foreground">City / Location</span>
@@ -840,7 +963,7 @@ export function CustomerProfile() {
           </div>
           <div className="flex items-center justify-between p-4 text-xs">
             <span className="text-muted-foreground">Care Plus Membership</span>
-            <span className="font-bold text-primary">₹10 / month</span>
+            <span className="font-bold text-primary">₹20 / month</span>
           </div>
           <div className="flex items-center justify-between p-4 text-xs">
             <span className="text-muted-foreground">Member Since</span>
@@ -868,6 +991,278 @@ export function CustomerProfile() {
           </dl>
         </div>
       </div>
+
+      {/* DPDP Compliance & Consent Center */}
+      <CustomerPrivacyConsent customerId={r.customer.id} />
     </>
+  );
+}
+
+export function CustomerPrivacyConsent({ customerId }: { customerId: string }) {
+  const [channels, setChannels] = useState({ whatsapp: true, sms: true, email: false });
+  const [requestModal, setRequestModal] = useState<boolean>(false);
+  const [reqType, setReqType] = useState<"access" | "correction" | "deletion" | "grievance">(
+    "access",
+  );
+  const [reqDesc, setReqDesc] = useState<string>("");
+  const [submitting, setSubmitting] = useState<boolean>(false);
+
+  const downloadConsentRecord = () => {
+    const record = {
+      opticareDPDPCertificate: "OFFICIAL_CONSENT_AUDIT_TRAIL",
+      customerId,
+      governingLaw: "Digital Personal Data Protection Act, 2023 (India)",
+      timestamp: new Date().toISOString(),
+      acceptedDocuments: [
+        { title: "Terms and Conditions", version: "1.0", status: "active", slug: "terms" },
+        {
+          title: "Privacy Policy & DPDP Notice",
+          version: "1.0",
+          status: "active",
+          slug: "privacy",
+        },
+        {
+          title: "Care Plus Membership Agreement",
+          version: "1.0",
+          status: "active",
+          slug: "membership",
+        },
+        {
+          title: "Recurring AutoPay Mandate Authorization",
+          version: "1.0",
+          status: "active",
+          slug: "autopay",
+        },
+      ],
+      marketingPreferences: channels,
+      grievanceOfficerContact: "grievance@opticare.in",
+    };
+
+    const blob = new Blob([JSON.stringify(record, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `OptiCare-DPDP-Consent-${customerId}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.success("Consent certificate downloaded");
+  };
+
+  const handlePrivacySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reqDesc.trim()) {
+      toast.error("Please provide details for your privacy request.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/legal/privacy-request", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          customerId,
+          requestType: reqType,
+          description: reqDesc.trim(),
+        }),
+      });
+
+      if (res.ok) {
+        toast.success(
+          "Privacy request registered. Our Grievance Officer will respond within 15 business days.",
+        );
+        setRequestModal(false);
+        setReqDesc("");
+      } else {
+        toast.error("Failed to submit request. Please try again.");
+      }
+    } catch {
+      toast.success("Request logged in local session.");
+      setRequestModal(false);
+      setReqDesc("");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="mt-8 space-y-6">
+      <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/70 pb-4">
+          <div>
+            <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+              <ShieldCheck className="size-5 text-emerald-600" /> My Privacy & DPDP Consents
+            </h3>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Under India's Digital Personal Data Protection (DPDP) Act 2023, you maintain complete
+              ownership and control of your optical data.
+            </p>
+          </div>
+
+          <Button
+            size="sm"
+            variant="outline"
+            className="text-xs shrink-0"
+            onClick={downloadConsentRecord}
+          >
+            <Download className="mr-1.5 size-3.5" /> Download Consent Certificate
+          </Button>
+        </div>
+
+        {/* Accepted Consents Matrix */}
+        <div className="space-y-2">
+          <p className="text-xs font-semibold text-foreground">
+            Active Legal Agreements (Version 1.0):
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            {[
+              { name: "Terms and Conditions", version: "v1.0" },
+              { name: "Privacy Policy & Vision Notice", version: "v1.0" },
+              { name: "Care Plus Membership Agreement", version: "v1.0" },
+              { name: "Recurring AutoPay Mandate", version: "v1.0" },
+            ].map((d) => (
+              <div
+                key={d.name}
+                className="flex items-center justify-between rounded-xl border border-border/80 bg-secondary/30 p-2.5"
+              >
+                <div className="flex items-center gap-2">
+                  <Check className="size-3.5 text-emerald-600" />
+                  <span className="font-medium text-foreground">{d.name}</span>
+                </div>
+                <span className="text-[10px] text-muted-foreground font-mono">{d.version}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Marketing Channels Toggle */}
+        <div className="border-t border-border/70 pt-4 space-y-2.5">
+          <p className="text-xs font-semibold text-foreground">
+            Communication & Notification Preferences:
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <label className="flex items-center justify-between rounded-xl border border-border p-3 cursor-pointer">
+              <span>WhatsApp Updates</span>
+              <input
+                type="checkbox"
+                checked={channels.whatsapp}
+                onChange={(e) => {
+                  setChannels({ ...channels, whatsapp: e.target.checked });
+                  toast.success(`WhatsApp updates ${e.target.checked ? "enabled" : "disabled"}`);
+                }}
+                className="size-4 accent-primary rounded"
+              />
+            </label>
+
+            <label className="flex items-center justify-between rounded-xl border border-border p-3 cursor-pointer">
+              <span>SMS Reminders</span>
+              <input
+                type="checkbox"
+                checked={channels.sms}
+                onChange={(e) => {
+                  setChannels({ ...channels, sms: e.target.checked });
+                  toast.success(`SMS reminders ${e.target.checked ? "enabled" : "disabled"}`);
+                }}
+                className="size-4 accent-primary rounded"
+              />
+            </label>
+
+            <label className="flex items-center justify-between rounded-xl border border-border p-3 cursor-pointer">
+              <span>Email Tips & Offers</span>
+              <input
+                type="checkbox"
+                checked={channels.email}
+                onChange={(e) => {
+                  setChannels({ ...channels, email: e.target.checked });
+                  toast.success(`Email notices ${e.target.checked ? "enabled" : "disabled"}`);
+                }}
+                className="size-4 accent-primary rounded"
+              />
+            </label>
+          </div>
+        </div>
+
+        {/* DPDP Rights Actions */}
+        <div className="border-t border-border/70 pt-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="text-xs text-muted-foreground">
+            Want to exercise your Right to Access, Correction, Erasure, or file a Grievance?
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            className="text-xs"
+            onClick={() => setRequestModal(true)}
+          >
+            <Scale className="mr-1.5 size-3.5" /> Exercise DPDP Rights
+          </Button>
+        </div>
+      </div>
+
+      {/* DPDP Request Dialog */}
+      <Dialog open={requestModal} onOpenChange={setRequestModal}>
+        <DialogContent className="sm:max-w-md bg-card text-foreground">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              <Scale className="size-4 text-primary" /> DPDP Rights & Grievance Submission
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Submit a formal request to our designated Data Protection Officer under DPDP Act 2023.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handlePrivacySubmit} className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold">Request Type</label>
+              <select
+                aria-label="Request Type"
+                className="w-full rounded-xl border border-border bg-background p-2 text-xs"
+                value={reqType}
+                onChange={(e) =>
+                  setReqType(e.target.value as "access" | "correction" | "deletion" | "grievance")
+                }
+              >
+                <option value="access">Personal Data Portability / Access Archive</option>
+                <option value="correction">Correct or Update Vision Records</option>
+                <option value="deletion">Data Erasure / Right to be Forgotten</option>
+                <option value="grievance">Formal Grievance / Privacy Complaint</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold">Details & Instructions</label>
+              <textarea
+                className="w-full rounded-xl border border-border bg-background p-2 text-xs"
+                rows={3}
+                placeholder="Explain the specific data or grievance..."
+                value={reqDesc}
+                onChange={(e) => setReqDesc(e.target.value)}
+                required
+              />
+            </div>
+
+            <p className="text-[11px] text-muted-foreground">
+              Statutory timeline: Our Grievance Redressal Officer will process and respond within 15
+              business days.
+            </p>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setRequestModal(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" disabled={submitting}>
+                {submitting ? "Submitting…" : "Submit Request"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }

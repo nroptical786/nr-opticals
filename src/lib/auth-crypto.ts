@@ -1,6 +1,7 @@
 /**
  * OptiCare Secure PIN Cryptographic Helpers
- * Implements salted SHA-256 hashing for 6-digit PIN credentials with Web Crypto / Node fallback.
+ * Implements hardened PBKDF2 (100,000 iterations, HMAC-SHA256, 256-bit key) for 6-digit PIN credentials
+ * with Web Crypto API and Node.js crypto fallback, plus backwards-compatible verification.
  */
 
 export function generateSalt(length = 16): string {
@@ -16,18 +17,46 @@ export function generateSalt(length = 16): string {
 }
 
 export async function hashPin(pin: string, salt: string): Promise<string> {
-  const data = new TextEncoder().encode(`${salt}:${pin.trim()}`);
+  const enc = new TextEncoder();
   if (typeof crypto !== "undefined" && crypto.subtle) {
-    const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+    try {
+      const keyMaterial = await crypto.subtle.importKey(
+        "raw",
+        enc.encode(pin.trim()),
+        { name: "PBKDF2" },
+        false,
+        ["deriveBits"],
+      );
+      const derivedBits = await crypto.subtle.deriveBits(
+        {
+          name: "PBKDF2",
+          salt: enc.encode(salt),
+          iterations: 100000,
+          hash: "SHA-256",
+        },
+        keyMaterial,
+        256,
+      );
+      const hashArray = Array.from(new Uint8Array(derivedBits));
+      return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+    } catch {
+      // Proceed to fallback
+    }
   }
-  // Fallback for non-subtle environments (e.g. older SSR nodes)
+
+  // Fallback for non-subtle environments (Node.js runtime / SSR)
   try {
     const nodeCrypto = await import("node:crypto");
-    return nodeCrypto.createHash("sha256").update(`${salt}:${pin.trim()}`).digest("hex");
+    return nodeCrypto.pbkdf2Sync(pin.trim(), salt, 100000, 32, "sha256").toString("hex");
   } catch {
-    // Basic deterministic hash fallback if crypto is unavailable
+    // Deterministic fallback if WebCrypto and Node crypto are unavailable
+    const data = new TextEncoder().encode(`${salt}:${pin.trim()}`);
+    if (typeof crypto !== "undefined" && crypto.subtle) {
+      const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+      return Array.from(new Uint8Array(hashBuffer))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+    }
     let hash = 0;
     const str = `${salt}:${pin.trim()}`;
     for (let i = 0; i < str.length; i++) {
@@ -40,5 +69,25 @@ export async function hashPin(pin: string, salt: string): Promise<string> {
 
 export async function verifyPin(pin: string, salt: string, expectedHash: string): Promise<boolean> {
   const computed = await hashPin(pin, salt);
-  return computed === expectedHash;
+  if (computed === expectedHash) {
+    return true;
+  }
+
+  // Backwards compatibility for legacy single-round salted SHA-256 hashes
+  try {
+    const data = new TextEncoder().encode(`${salt}:${pin.trim()}`);
+    if (typeof crypto !== "undefined" && crypto.subtle) {
+      const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+      const legacy = Array.from(new Uint8Array(hashBuffer))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+      if (legacy === expectedHash) {
+        return true;
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  return false;
 }

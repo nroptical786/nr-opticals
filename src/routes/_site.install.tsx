@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { 
-  Download, 
-  Share, 
-  PlusSquare, 
-  CheckCircle2, 
-  ArrowRight, 
-  Smartphone, 
-  ShieldCheck, 
-  Zap, 
+import {
+  Download,
+  Share,
+  PlusSquare,
+  CheckCircle2,
+  ArrowRight,
+  Smartphone,
+  ShieldCheck,
+  Zap,
   Sparkles,
-  ChevronRight
+  ChevronRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -26,7 +26,9 @@ export function InstallLandingPage() {
   const navigate = useNavigate();
   const { role } = useStore();
   const { isInstalled, platform, promptInstall, canInstall } = usePwaInstall();
-  const [installStatus, setInstallStatus] = useState<"idle" | "installing" | "installed" | "declined">("idle");
+  const [installStatus, setInstallStatus] = useState<
+    "idle" | "installing" | "installed" | "declined"
+  >("idle");
   const [rememberDismissal, setRememberDismissal] = useState(true);
 
   const handleInstallClick = async () => {
@@ -57,17 +59,16 @@ export function InstallLandingPage() {
         {/* iOS App Icon & Hero Header */}
         <div className="flex flex-col items-center text-center">
           <div className="relative mb-5 flex size-28 items-center justify-center rounded-[28px] bg-white p-3 shadow-xl ring-1 ring-black/5 dark:bg-card">
-            <img
-              src="/opticare-logo.png"
-              alt="OptiCare"
-              className="size-full object-contain"
-            />
+            <img src="/opticare-logo.png" alt="OptiCare" className="size-full object-contain" />
             <div className="absolute -bottom-1 -right-1 rounded-full bg-emerald-500 p-1 text-white shadow-xs">
               <Sparkles className="size-3.5" />
             </div>
           </div>
 
-          <Badge variant="outline" className="mb-3 rounded-full border-primary/20 bg-primary/5 px-3 py-1 text-xs font-semibold text-primary">
+          <Badge
+            variant="outline"
+            className="mb-3 rounded-full border-primary/20 bg-primary/5 px-3 py-1 text-xs font-semibold text-primary"
+          >
             {isInstalled ? "Application Ready" : "Official Progressive Web App"}
           </Badge>
 
@@ -77,7 +78,7 @@ export function InstallLandingPage() {
           <p className="mt-2.5 text-sm text-muted-foreground leading-relaxed">
             {isInstalled
               ? "OptiCare is successfully installed and running as a standalone app on your device. Fast checkup bookings, eye records, and your Care Plus membership are ready."
-              : "Install the native-feel OptiCare app on your home screen for rapid eye checkup booking, your ₹10/month Care Plus pass, and offline prescription access."}
+              : "Install the native-feel OptiCare app on your home screen for rapid eye checkup booking, your ₹20/month Care Plus pass, and offline prescription access."}
           </p>
         </div>
 
@@ -91,10 +92,14 @@ export function InstallLandingPage() {
             </div>
             <h3 className="font-bold text-foreground text-lg">App is Installed & Ready</h3>
             <p className="mt-1 text-xs text-muted-foreground max-w-xs mx-auto">
-              You are currently viewing OptiCare in standalone app mode. Quick vision records and member benefits are active.
+              You are currently viewing OptiCare in standalone app mode. Quick vision records and
+              member benefits are active.
             </p>
             <div className="mt-5 flex flex-col sm:flex-row justify-center gap-3">
-              <Button asChild className="rounded-xl shadow-xs bg-primary text-primary-foreground hover:bg-primary/90 h-11">
+              <Button
+                asChild
+                className="rounded-xl shadow-xs bg-primary text-primary-foreground hover:bg-primary/90 h-11"
+              >
                 <Link to={portalLink}>
                   {portalLabel} <ArrowRight className="ml-1.5 size-4" />
                 </Link>
@@ -123,7 +128,9 @@ export function InstallLandingPage() {
               <Card className="rounded-2xl border border-border/70 bg-card p-5 shadow-xs">
                 <div className="flex items-center gap-2 mb-3">
                   <Smartphone className="size-5 text-primary" />
-                  <h3 className="text-sm font-bold text-foreground">How to Install on iPhone / iPad</h3>
+                  <h3 className="text-sm font-bold text-foreground">
+                    How to Install on iPhone / iPad
+                  </h3>
                 </div>
                 <div className="space-y-3.5 text-xs text-muted-foreground">
                   <div className="flex items-start gap-3 rounded-xl bg-secondary/50 p-3">
@@ -158,7 +165,9 @@ export function InstallLandingPage() {
                     </span>
                     <div>
                       <p className="font-semibold text-foreground">Confirm by tapping "Add"</p>
-                      <p className="mt-0.5">OptiCare will appear on your Home Screen as a native app icon.</p>
+                      <p className="mt-0.5">
+                        OptiCare will appear on your Home Screen as a native app icon.
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -172,7 +181,9 @@ export function InstallLandingPage() {
                   <h3 className="text-sm font-bold text-foreground">How to Install on Android</h3>
                 </div>
                 <p className="text-xs text-muted-foreground mb-3">
-                  Tap the three dots (⋮) in Chrome's top right corner, then select <strong className="text-foreground">"Install App"</strong> or <strong className="text-foreground">"Add to Home Screen"</strong>.
+                  Tap the three dots (⋮) in Chrome's top right corner, then select{" "}
+                  <strong className="text-foreground">"Install App"</strong> or{" "}
+                  <strong className="text-foreground">"Add to Home Screen"</strong>.
                 </p>
               </Card>
             )}
@@ -184,7 +195,9 @@ export function InstallLandingPage() {
                   <h3 className="text-sm font-bold text-foreground">Install on Desktop</h3>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  In Chrome or Edge, click the install icon in the URL address bar (<Download className="inline size-3.5" />) or open the browser menu and select <strong className="text-foreground">"Install OptiCare"</strong>.
+                  In Chrome or Edge, click the install icon in the URL address bar (
+                  <Download className="inline size-3.5" />) or open the browser menu and select{" "}
+                  <strong className="text-foreground">"Install OptiCare"</strong>.
                 </p>
               </Card>
             )}
@@ -197,7 +210,9 @@ export function InstallLandingPage() {
                 </div>
                 <div>
                   <h4 className="text-xs font-semibold text-foreground">Instant Offline Access</h4>
-                  <p className="text-[11px] text-muted-foreground">View your OD/OS prescriptions & frame measurements even without mobile signal.</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    View your OD/OS prescriptions & frame measurements even without mobile signal.
+                  </p>
                 </div>
               </div>
 
@@ -207,7 +222,9 @@ export function InstallLandingPage() {
                 </div>
                 <div>
                   <h4 className="text-xs font-semibold text-foreground">Care Plus Membership</h4>
-                  <p className="text-[11px] text-muted-foreground">Manage your ₹10/month Care Plus pass and get member-exclusive eyewear discounts.</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Manage your ₹20/month Care Plus pass and get member-exclusive eyewear discounts.
+                  </p>
                 </div>
               </div>
 
@@ -216,8 +233,12 @@ export function InstallLandingPage() {
                   <Sparkles className="size-4" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-semibold text-foreground">One-Tap Booking & Receipts</h4>
-                  <p className="text-[11px] text-muted-foreground">Request eye examinations and download GST optical tax invoices quickly.</p>
+                  <h4 className="text-xs font-semibold text-foreground">
+                    One-Tap Booking & Receipts
+                  </h4>
+                  <p className="text-[11px] text-muted-foreground">
+                    Request eye examinations and download GST optical tax invoices quickly.
+                  </p>
                 </div>
               </div>
             </div>

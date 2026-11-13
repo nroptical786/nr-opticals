@@ -3,8 +3,8 @@ import { nextMonthlyBilling, validPD, validateEye, youtubeId } from "./format";
 import { MEMBERSHIP_PRICE } from "./demo-data";
 
 describe("membership rules", () => {
-  it("default membership price is ₹10/month", () => {
-    expect(MEMBERSHIP_PRICE).toBe(10);
+  it("default membership price is ₹20/month", () => {
+    expect(MEMBERSHIP_PRICE).toBe(20);
   });
   it("next billing is one month later", () => {
     expect(nextMonthlyBilling("2026-10-05")).toBe("2026-11-05");

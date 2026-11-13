@@ -56,13 +56,13 @@
 
 :root {
   --radius: 0.5rem;
-  --background: #F8F7F4;
-  --foreground: #172B4D;
+  --background: #f8f7f4;
+  --foreground: #172b4d;
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.24 0.06 262);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.24 0.06 262);
-  --primary: #3977D5;
+  --primary: #3977d5;
   --primary-foreground: oklch(0.985 0.006 85);
   --secondary: oklch(0.955 0.012 85);
   --secondary-foreground: oklch(0.28 0.08 262);
@@ -70,7 +70,7 @@
   --muted-foreground: oklch(0.48 0.03 262);
   --accent: oklch(0.94 0.03 245);
   --accent-foreground: oklch(0.32 0.1 255);
-  --sky: #3977D5;
+  --sky: #3977d5;
   --sky-soft: oklch(0.95 0.03 245);
   --success: oklch(0.52 0.12 155);
   --success-foreground: oklch(0.98 0.01 155);
@@ -94,8 +94,10 @@
   --sidebar-accent-foreground: oklch(0.28 0.08 262);
   --sidebar-border: oklch(0.91 0.012 85);
   --sidebar-ring: oklch(0.55 0.14 250);
-  --shadow-card: 0 1px 2px oklch(0.24 0.06 262 / 0.04), 0 8px 24px -12px oklch(0.24 0.06 262 / 0.12);
-  --shadow-lift: 0 2px 4px oklch(0.24 0.06 262 / 0.05), 0 24px 48px -20px oklch(0.24 0.06 262 / 0.25);
+  --shadow-card:
+    0 1px 2px oklch(0.24 0.06 262 / 0.04), 0 8px 24px -12px oklch(0.24 0.06 262 / 0.12);
+  --shadow-lift:
+    0 2px 4px oklch(0.24 0.06 262 / 0.05), 0 24px 48px -20px oklch(0.24 0.06 262 / 0.25);
   --gradient-hero: linear-gradient(160deg, oklch(0.985 0.006 85) 0%, oklch(0.96 0.025 240) 100%);
 }
 
@@ -103,7 +105,8 @@
   * {
     border-color: var(--color-border);
   }
-  html, body {
+  html,
+  body {
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
@@ -111,7 +114,9 @@
     overflow-x: hidden;
     max-width: 100vw;
   }
-  h1, h2, h3 {
+  h1,
+  h2,
+  h3 {
     font-family: var(--font-display);
     letter-spacing: 0;
   }
@@ -137,22 +142,66 @@
 }
 
 @keyframes fade-up {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fade-up { animation: none; }
+  .fade-up {
+    animation: none;
+  }
 }
 
-.workspace-table { width: 100%; font-size: 0.875rem; text-align: left; }
-.workspace-table th { color: var(--muted-foreground); font-size: 0.75rem; padding: 0.85rem 1rem; background: var(--muted); white-space: nowrap; }
-.workspace-table td { padding: 1rem; border-bottom: 1px solid var(--border); }
-.workspace-table tbody tr:last-child td { border-bottom: 0; }
-.workspace-table tbody tr:hover { background: var(--sky-soft); }
-.hero-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; }
-.hero-shade { background: linear-gradient(90deg, var(--background) 0%, color-mix(in oklab, var(--background) 94%, transparent) 30%, color-mix(in oklab, var(--background) 55%, transparent) 55%, transparent 100%); }
-@media (max-width: 640px) { .hero-shade { background: color-mix(in oklab, var(--background) 88%, transparent); } }
+.workspace-table {
+  width: 100%;
+  font-size: 0.875rem;
+  text-align: left;
+}
+.workspace-table th {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  padding: 0.85rem 1rem;
+  background: var(--muted);
+  white-space: nowrap;
+}
+.workspace-table td {
+  padding: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.workspace-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.workspace-table tbody tr:hover {
+  background: var(--sky-soft);
+}
+.hero-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+.hero-shade {
+  background: linear-gradient(
+    90deg,
+    var(--background) 0%,
+    color-mix(in oklab, var(--background) 94%, transparent) 30%,
+    color-mix(in oklab, var(--background) 55%, transparent) 55%,
+    transparent 100%
+  );
+}
+@media (max-width: 640px) {
+  .hero-shade {
+    background: color-mix(in oklab, var(--background) 88%, transparent);
+  }
+}
 
 /* iOS Safe Areas & Native Mobile Polish */
 @utility safe-area-pb {

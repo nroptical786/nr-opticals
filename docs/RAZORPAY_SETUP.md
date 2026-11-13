@@ -1,4 +1,5 @@
 # Razorpay Subscriptions & Webhook Integration Guide
+
 **Product:** OptiCare — Care Plus Membership (₹10/Month Recurring)  
 **Engineering:** Built by Ibrahim Labs
 
@@ -9,6 +10,7 @@ This document details the live Razorpay recurring billing architecture, mandate 
 ## 1. Razorpay Account & Feature Readiness
 
 To offer automated recurring subscriptions in India:
+
 1. Ensure your Razorpay account is activated with **Subscriptions** enabled.
 2. Under RBI recurring payment mandates, UPI Autopay and recurring e-mandates on debit/credit cards require customer authorization on the first transaction.
 3. The initial plan price is **₹10 / month**.
@@ -83,23 +85,27 @@ sequenceDiagram
 Every webhook request from Razorpay includes a header `X-Razorpay-Signature`.
 
 OptiCare includes the official verification logic in [`src/lib/razorpay.ts`](../src/lib/razorpay.ts):
+
 ```ts
 import { verifyWebhookSignature } from "./razorpay";
 
 const isValid = await verifyWebhookSignature(
   rawBodyString,
   headers["x-razorpay-signature"],
-  process.env.RAZORPAY_WEBHOOK_SECRET
+  process.env.RAZORPAY_WEBHOOK_SECRET,
 );
 ```
 
 ### Idempotency Guarantee
+
 The database includes the `public.webhook_events` table with a unique constraint on `event_id`:
+
 ```sql
 INSERT INTO public.webhook_events (event_id, event_type, payload)
 VALUES (event.id, event.event, payload)
 ON CONFLICT (event_id) DO NOTHING;
 ```
+
 If an event was already processed, the duplicate webhook call returns `200 OK` immediately without applying redundant charges or audit events.
 
 ---
@@ -107,6 +113,7 @@ If an event was already processed, the duplicate webhook call returns `200 OK` i
 ## 6. Local Testing & Simulation Mode
 
 When `VITE_RAZORPAY_KEY_ID` is omitted or set to placeholder, OptiCare automatically runs in **Simulation Mode**:
+
 - Clicking **Authorize Mandate** simulates the mandate workflow safely.
 - No real card is debited.
 - Subscriptions transition through pending, active, and past-due states for testing UI workflows.

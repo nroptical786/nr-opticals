@@ -2,12 +2,24 @@ import { useState, useEffect, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Eye, Info, type LucideIcon } from "lucide-react";
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
-  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { formatPower } from "@/lib/format";
-import type { AppointmentStatus, PaymentStatus, Prescription, SubscriptionStatus } from "@/lib/types";
+import type {
+  AppointmentStatus,
+  PaymentStatus,
+  Prescription,
+  SubscriptionStatus,
+} from "@/lib/types";
 
 export function Logo({
   className,
@@ -31,7 +43,7 @@ export function Logo({
       className={cn(
         "inline-flex items-center gap-2.5 font-display font-bold tracking-tight select-none transition-opacity hover:opacity-95",
         sizeMap.text,
-        className
+        className,
       )}
     >
       <img
@@ -39,7 +51,7 @@ export function Logo({
         alt="OptiCare"
         className={cn(
           sizeMap.img,
-          "shrink-0 object-contain bg-white p-0.5 shadow-2xs ring-1 ring-black/5 dark:bg-card transition-transform hover:scale-105"
+          "shrink-0 object-contain bg-white p-0.5 shadow-2xs ring-1 ring-black/5 dark:bg-card transition-transform hover:scale-105",
         )}
         width={sizeMap.px}
         height={sizeMap.px}
@@ -53,24 +65,14 @@ export function Logo({
   );
 }
 
-export function FullBrandLogo({
-  className,
-  size = 112,
-}: {
-  className?: string;
-  size?: number;
-}) {
+export function FullBrandLogo({ className, size = 112 }: { className?: string; size?: number }) {
   return (
     <div className={cn("flex flex-col items-center justify-center text-center", className)}>
       <div
         className="relative flex items-center justify-center rounded-[28px] bg-white p-3.5 shadow-xl ring-1 ring-black/5 dark:bg-card"
         style={{ width: size, height: size }}
       >
-        <img
-          src="/opticare-logo.png"
-          alt="OptiCare"
-          className="size-full object-contain"
-        />
+        <img src="/opticare-logo.png" alt="OptiCare" className="size-full object-contain" />
       </div>
     </div>
   );
@@ -103,7 +105,10 @@ export function OfflineNotice() {
       className="sticky top-0 z-50 flex items-center justify-center gap-2 bg-warning px-4 py-2 text-center text-xs font-semibold text-warning-foreground shadow-sm"
     >
       <Info className="size-4 shrink-0" />
-      <span>You are currently browsing offline. Cached features remain accessible, but online actions require an active internet connection.</span>
+      <span>
+        You are currently browsing offline. Cached features remain accessible, but online actions
+        require an active internet connection.
+      </span>
     </aside>
   );
 }
@@ -112,7 +117,10 @@ export function DemoNotice({ children }: { children?: ReactNode }) {
   return (
     <div className="flex items-start gap-2 rounded-lg border border-sky/20 bg-sky-soft px-3 py-2 text-xs text-accent-foreground">
       <Info className="mt-0.5 size-3.5 shrink-0" />
-      <span>{children ?? "Demo mode: showing sample data. Changes are kept only until you refresh — nothing is saved to a database yet."}</span>
+      <span>
+        {children ??
+          "Demo mode: showing sample data. Changes are kept only until you refresh — nothing is saved to a database yet."}
+      </span>
     </div>
   );
 }
@@ -125,20 +133,43 @@ const tone = {
   info: "bg-sky-soft text-sky border-sky/20",
 };
 const map: Record<string, [keyof typeof tone, string]> = {
-  active: ["success", "Active"], past_due: ["warning", "Past due"], cancelled: ["danger", "Cancelled"],
-  expired: ["muted", "Expired"], paid: ["success", "Paid"], failed: ["danger", "Failed"],
-  pending: ["warning", "Pending"], scheduled: ["info", "Scheduled"], completed: ["success", "Completed"],
+  active: ["success", "Active"],
+  past_due: ["warning", "Past due"],
+  cancelled: ["danger", "Cancelled"],
+  expired: ["muted", "Expired"],
+  paid: ["success", "Paid"],
+  failed: ["danger", "Failed"],
+  pending: ["warning", "Pending"],
+  scheduled: ["info", "Scheduled"],
+  completed: ["success", "Completed"],
 };
-export function StatusBadge({ status }: { status: SubscriptionStatus | PaymentStatus | AppointmentStatus | "none" }) {
+export function StatusBadge({
+  status,
+}: {
+  status: SubscriptionStatus | PaymentStatus | AppointmentStatus | "none";
+}) {
   const [t, label] = map[status] ?? ["muted", "No membership"];
   return (
-    <span className={cn("inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold", tone[t])}>
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold",
+        tone[t],
+      )}
+    >
       {label}
     </span>
   );
 }
 
-export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
+export function PageHeader({
+  title,
+  description,
+  actions,
+}: {
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+}) {
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
@@ -150,7 +181,17 @@ export function PageHeader({ title, description, actions }: { title: string; des
   );
 }
 
-export function Panel({ title, action, children, className }: { title?: string; action?: ReactNode; children: ReactNode; className?: string }) {
+export function Panel({
+  title,
+  action,
+  children,
+  className,
+}: {
+  title?: string;
+  action?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <section className={cn("rounded-2xl border bg-card p-5 shadow-card", className)}>
       {(title || action) && (
@@ -164,7 +205,17 @@ export function Panel({ title, action, children, className }: { title?: string; 
   );
 }
 
-export function StatCard({ label, value, hint, icon: Icon }: { label: string; value: string; hint?: string; icon: LucideIcon }) {
+export function StatCard({
+  label,
+  value,
+  hint,
+  icon: Icon,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  icon: LucideIcon;
+}) {
   return (
     <div className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs transition-all">
       <div className="flex items-center justify-between text-xs sm:text-sm text-muted-foreground font-medium">
@@ -173,8 +224,12 @@ export function StatCard({ label, value, hint, icon: Icon }: { label: string; va
           <Icon className="size-3.5 sm:size-4" />
         </span>
       </div>
-      <div className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">{value}</div>
-      {hint && <div className="mt-1 text-[11px] sm:text-xs text-muted-foreground truncate">{hint}</div>}
+      <div className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+        {value}
+      </div>
+      {hint && (
+        <div className="mt-1 text-[11px] sm:text-xs text-muted-foreground truncate">{hint}</div>
+      )}
     </div>
   );
 }
@@ -204,15 +259,27 @@ export function EmptyState({
         </span>
       )}
       <p className="mt-2 font-semibold text-foreground text-sm">{title}</p>
-      {text && <p className="mt-1 max-w-sm text-xs text-muted-foreground leading-relaxed">{text}</p>}
+      {text && (
+        <p className="mt-1 max-w-sm text-xs text-muted-foreground leading-relaxed">{text}</p>
+      )}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }
 
 export function ConfirmAction({
-  trigger, title, description, confirmLabel = "Confirm", onConfirm,
-}: { trigger: ReactNode; title: string; description: string; confirmLabel?: string; onConfirm: () => void }) {
+  trigger,
+  title,
+  description,
+  confirmLabel = "Confirm",
+  onConfirm,
+}: {
+  trigger: ReactNode;
+  title: string;
+  description: string;
+  confirmLabel?: string;
+  onConfirm: () => void;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
@@ -226,7 +293,10 @@ export function ConfirmAction({
           <AlertDialogCancel>Keep it</AlertDialogCancel>
           <AlertDialogAction
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            onClick={() => { onConfirm(); setOpen(false); }}
+            onClick={() => {
+              onConfirm();
+              setOpen(false);
+            }}
           >
             {confirmLabel}
           </AlertDialogAction>
@@ -239,7 +309,11 @@ export function ConfirmAction({
 export function PrescriptionCard({ rx }: { rx: Prescription }) {
   const rows = [
     { label: "Right Eye (OD)", data: rx.right, color: "border-sky-500/20 bg-sky-soft/30" },
-    { label: "Left Eye (OS)", data: rx.left, color: "border-indigo-500/20 bg-indigo-50/30 dark:bg-indigo-950/20" },
+    {
+      label: "Left Eye (OS)",
+      data: rx.left,
+      color: "border-indigo-500/20 bg-indigo-50/30 dark:bg-indigo-950/20",
+    },
   ] as const;
 
   return (
@@ -250,20 +324,34 @@ export function PrescriptionCard({ rx }: { rx: Prescription }) {
           <div key={label} className={cn("rounded-xl border p-3", color)}>
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-bold text-foreground">{label}</span>
-              <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Refraction</span>
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+                Refraction
+              </span>
             </div>
             <div className="grid grid-cols-3 gap-2 text-center text-xs">
               <div className="rounded-lg bg-card/90 p-2 shadow-2xs border border-border/40">
-                <span className="text-[10px] text-muted-foreground uppercase font-semibold block">SPH</span>
-                <span className="font-bold text-foreground text-sm tabular-nums">{formatPower(data?.sph ?? 0)}</span>
+                <span className="text-[10px] text-muted-foreground uppercase font-semibold block">
+                  SPH
+                </span>
+                <span className="font-bold text-foreground text-sm tabular-nums">
+                  {formatPower(data?.sph ?? 0)}
+                </span>
               </div>
               <div className="rounded-lg bg-card/90 p-2 shadow-2xs border border-border/40">
-                <span className="text-[10px] text-muted-foreground uppercase font-semibold block">CYL</span>
-                <span className="font-bold text-foreground text-sm tabular-nums">{formatPower(data?.cyl ?? 0)}</span>
+                <span className="text-[10px] text-muted-foreground uppercase font-semibold block">
+                  CYL
+                </span>
+                <span className="font-bold text-foreground text-sm tabular-nums">
+                  {formatPower(data?.cyl ?? 0)}
+                </span>
               </div>
               <div className="rounded-lg bg-card/90 p-2 shadow-2xs border border-border/40">
-                <span className="text-[10px] text-muted-foreground uppercase font-semibold block">AXIS</span>
-                <span className="font-bold text-foreground text-sm tabular-nums">{data?.axis ?? 0}°</span>
+                <span className="text-[10px] text-muted-foreground uppercase font-semibold block">
+                  AXIS
+                </span>
+                <span className="font-bold text-foreground text-sm tabular-nums">
+                  {data?.axis ?? 0}°
+                </span>
               </div>
             </div>
           </div>
@@ -307,7 +395,8 @@ export function PrescriptionCard({ rx }: { rx: Prescription }) {
         )}
         {rx.followUpDate && (
           <p className="text-muted-foreground text-xs">
-            Recommended Follow-up: <span className="font-medium text-foreground">{rx.followUpDate}</span>
+            Recommended Follow-up:{" "}
+            <span className="font-medium text-foreground">{rx.followUpDate}</span>
           </p>
         )}
       </div>
@@ -327,6 +416,7 @@ export function PrescriptionCard({ rx }: { rx: Prescription }) {
 
 export const RecordsDisclaimer = () => (
   <p className="text-xs text-muted-foreground">
-    These are shop records of eye tests and lens powers, kept for reference. They are not a medical diagnosis — please consult an ophthalmologist for medical concerns.
+    These are shop records of eye tests and lens powers, kept for reference. They are not a medical
+    diagnosis — please consult an ophthalmologist for medical concerns.
   </p>
 );

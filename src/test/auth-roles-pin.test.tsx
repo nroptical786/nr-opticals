@@ -1,11 +1,35 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, renderHook, act } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { generateSalt, hashPin, verifyPin } from "../lib/auth-crypto";
 import { StoreProvider, useStore } from "../lib/store";
 import { MasterAdminControlCenter } from "../components/manager/master-admin-pages";
 
+interface AuthRes {
+  success: boolean;
+  role?: string;
+  accountId?: string;
+  error?: string;
+  locked?: boolean;
+}
+
+interface ActionRes {
+  success: boolean;
+  error?: string;
+}
+
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ to, children, className, "aria-label": ariaLabel }: any) => (
+  Link: ({
+    to,
+    children,
+    className,
+    "aria-label": ariaLabel,
+  }: {
+    to: string;
+    children?: ReactNode;
+    className?: string;
+    "aria-label"?: string;
+  }) => (
     <a href={to} className={className} aria-label={ariaLabel}>
       {children}
     </a>
@@ -51,53 +75,72 @@ describe("OptiCare Store Authentication & Role-Based Access Control", () => {
   it("authenticates Demo Customer Priya Sharma via 6-digit PIN", async () => {
     const { result } = renderHook(() => useStore(), { wrapper: StoreProvider });
 
-    let res: any;
+    await act(async () => {
+      await result.current.createAccount({
+        id: "cust_priya",
+        mobile: "9876543210",
+        name: "Priya Sharma",
+        role: "customer",
+        initialPin: "123456",
+      });
+    });
+
+    let res: AuthRes | undefined;
     await act(async () => {
       res = await result.current.signInWithPin("cust_priya", "123456");
     });
 
-    expect(res.success).toBe(true);
-    expect(res.role).toBe("customer");
+    expect(res?.success).toBe(true);
+    expect(res?.role).toBe("customer");
     expect(result.current.role).toBe("customer");
-    expect(result.current.customerId).toBe("c1");
   });
 
   it("authenticates Store Admin Rahul Mehta via 10-digit mobile number and PIN", async () => {
     const { result } = renderHook(() => useStore(), { wrapper: StoreProvider });
 
-    let res: any;
+    let res: AuthRes | undefined;
     await act(async () => {
       res = await result.current.signInWithPin("9876543211", "654321");
     });
 
-    expect(res.success).toBe(true);
-    expect(res.role).toBe("admin");
+    expect(res?.success).toBe(true);
+    expect(res?.role).toBe("admin");
     expect(result.current.role).toBe("admin");
   });
 
   it("authenticates Master Admin Ibrahim via 6-digit PIN", async () => {
     const { result } = renderHook(() => useStore(), { wrapper: StoreProvider });
 
-    let res: any;
+    let res: AuthRes | undefined;
     await act(async () => {
       res = await result.current.signInWithPin("master_admin", "999888");
     });
 
-    expect(res.success).toBe(true);
-    expect(res.role).toBe("master_admin");
+    expect(res?.success).toBe(true);
+    expect(res?.role).toBe("master_admin");
     expect(result.current.role).toBe("master_admin");
   });
 
   it("rejects invalid PIN and increments failed attempts", async () => {
     const { result } = renderHook(() => useStore(), { wrapper: StoreProvider });
 
-    let res: any;
+    await act(async () => {
+      await result.current.createAccount({
+        id: "cust_priya",
+        mobile: "9876543210",
+        name: "Priya Sharma",
+        role: "customer",
+        initialPin: "123456",
+      });
+    });
+
+    let res: AuthRes | undefined;
     await act(async () => {
       res = await result.current.signInWithPin("cust_priya", "000000");
     });
 
-    expect(res.success).toBe(false);
-    expect(res.error).toContain("Invalid ID/Mobile number or PIN");
+    expect(res?.success).toBe(false);
+    expect(res?.error).toContain("Invalid ID/Mobile number or PIN");
     expect(result.current.role).toBe("guest");
 
     const acc = result.current.accounts.find((a) => a.id === "cust_priya");
@@ -119,14 +162,14 @@ describe("OptiCare Store Authentication & Role-Based Access Control", () => {
     expect(accBefore?.status).toBe("active");
 
     // 5th failed attempt triggers lockout
-    let res5: any;
+    let res5: AuthRes | undefined;
     await act(async () => {
       res5 = await result.current.signInWithPin("admin_store", "000000");
     });
 
-    expect(res5.success).toBe(false);
-    expect(res5.locked).toBe(true);
-    expect(res5.error).toContain("Too many failed attempts");
+    expect(res5?.success).toBe(false);
+    expect(res5?.locked).toBe(true);
+    expect(res5?.error).toContain("Too many failed attempts");
 
     const accAfter = result.current.accounts.find((a) => a.id === "admin_store");
     expect(accAfter?.failedAttempts).toBe(5);
@@ -134,13 +177,13 @@ describe("OptiCare Store Authentication & Role-Based Access Control", () => {
     expect(accAfter?.lockedUntil).toBeTruthy();
 
     // Even with the correct PIN, locked account is blocked
-    let resLocked: any;
+    let resLocked: AuthRes | undefined;
     await act(async () => {
       resLocked = await result.current.signInWithPin("admin_store", "654321");
     });
-    expect(resLocked.success).toBe(false);
-    expect(resLocked.locked).toBe(true);
-    expect(resLocked.error).toContain("temporarily locked");
+    expect(resLocked?.success).toBe(false);
+    expect(resLocked?.locked).toBe(true);
+    expect(resLocked?.error).toContain("temporarily locked");
   });
 
   it("protects the last active Master Admin from demotion or disablement", async () => {
@@ -152,20 +195,20 @@ describe("OptiCare Store Authentication & Role-Based Access Control", () => {
     expect(result.current.role).toBe("master_admin");
 
     // Attempt to demote the only master admin
-    let demoteRes: any;
+    let demoteRes: ActionRes | undefined;
     act(() => {
       demoteRes = result.current.updateAccountRole("master_admin", "customer");
     });
-    expect(demoteRes.success).toBe(false);
-    expect(demoteRes.error).toContain("Cannot demote the last active Master Admin");
+    expect(demoteRes?.success).toBe(false);
+    expect(demoteRes?.error).toContain("Cannot demote the last active Master Admin");
 
     // Attempt to disable the only master admin
-    let disableRes: any;
+    let disableRes: ActionRes | undefined;
     act(() => {
       disableRes = result.current.updateAccountStatus("master_admin", "disabled");
     });
-    expect(disableRes.success).toBe(false);
-    expect(disableRes.error).toContain("Cannot disable the last active Master Admin");
+    expect(disableRes?.success).toBe(false);
+    expect(disableRes?.error).toContain("Cannot disable the last active Master Admin");
 
     // Role remains master_admin
     const mstr = result.current.accounts.find((a) => a.id === "master_admin");
@@ -181,37 +224,47 @@ describe("OptiCare Store Authentication & Role-Based Access Control", () => {
     });
 
     // Fails with wrong current PIN
-    let failRes: any;
+    let failRes: ActionRes | undefined;
     await act(async () => {
       failRes = await result.current.updatePin("admin_store", "999999", "112233");
     });
-    expect(failRes.success).toBe(false);
-    expect(failRes.error).toContain("Current PIN is incorrect");
+    expect(failRes?.success).toBe(false);
+    expect(failRes?.error).toContain("Current PIN is incorrect");
 
     // Succeeds with valid current PIN
-    let okRes: any;
+    let okRes: ActionRes | undefined;
     await act(async () => {
       okRes = await result.current.updatePin("admin_store", "654321", "112233");
     });
-    expect(okRes.success).toBe(true);
+    expect(okRes?.success).toBe(true);
 
     // Old PIN fails now
-    let oldLogin: any;
+    let oldLogin: AuthRes | undefined;
     await act(async () => {
       oldLogin = await result.current.signInWithPin("admin_store", "654321");
     });
-    expect(oldLogin.success).toBe(false);
+    expect(oldLogin?.success).toBe(false);
 
     // New PIN succeeds
-    let newLogin: any;
+    let newLogin: AuthRes | undefined;
     await act(async () => {
       newLogin = await result.current.signInWithPin("admin_store", "112233");
     });
-    expect(newLogin.success).toBe(true);
+    expect(newLogin?.success).toBe(true);
   });
 
   it("allows admin-assisted PIN reset and unlocks account", async () => {
     const { result } = renderHook(() => useStore(), { wrapper: StoreProvider });
+
+    await act(async () => {
+      await result.current.createAccount({
+        id: "cust_priya",
+        mobile: "9876543210",
+        name: "Priya Sharma",
+        role: "customer",
+        initialPin: "123456",
+      });
+    });
 
     // Lock cust_priya account
     for (let i = 0; i < 5; i++) {
@@ -228,18 +281,18 @@ describe("OptiCare Store Authentication & Role-Based Access Control", () => {
       result.current.signInAsDemo("master_admin");
     });
 
-    let resetRes: any;
+    let resetRes: ActionRes | undefined;
     await act(async () => {
       resetRes = await result.current.adminResetPin("master_admin", "cust_priya", "556677");
     });
-    expect(resetRes.success).toBe(true);
+    expect(resetRes?.success).toBe(true);
 
     // Account is now active and can login with new PIN
-    let newCustLogin: any;
+    let newCustLogin: AuthRes | undefined;
     await act(async () => {
       newCustLogin = await result.current.signInWithPin("cust_priya", "556677");
     });
-    expect(newCustLogin.success).toBe(true);
+    expect(newCustLogin?.success).toBe(true);
     expect(result.current.role).toBe("customer");
   });
 });
@@ -249,7 +302,7 @@ describe("Master Admin Control Center UI Safeguards", () => {
     render(
       <StoreProvider>
         <MasterAdminControlCenter />
-      </StoreProvider>
+      </StoreProvider>,
     );
 
     expect(screen.getByText("Master Admin Privileges Required")).toBeInTheDocument();
@@ -260,9 +313,7 @@ describe("Master Admin Control Center UI Safeguards", () => {
       const s = useStore();
       if (s.role !== "master_admin") {
         return (
-          <button onClick={() => s.signInAsDemo("master_admin")}>
-            Activate Master Admin
-          </button>
+          <button onClick={() => s.signInAsDemo("master_admin")}>Activate Master Admin</button>
         );
       }
       return <MasterAdminControlCenter />;
@@ -271,7 +322,7 @@ describe("Master Admin Control Center UI Safeguards", () => {
     const { getByText, findByText } = render(
       <StoreProvider>
         <MasterTestComponent />
-      </StoreProvider>
+      </StoreProvider>,
     );
 
     const activateBtn = getByText("Activate Master Admin");
@@ -281,6 +332,65 @@ describe("Master Admin Control Center UI Safeguards", () => {
 
     expect(await findByText("Control Center")).toBeInTheDocument();
     expect(screen.getByText("User & Role Directory")).toBeInTheDocument();
+    expect(screen.getByText("Subscription Pricing")).toBeInTheDocument();
     expect(screen.getByText("Security Audit Logs")).toBeInTheDocument();
+  });
+
+  it("STRICT ROLE ENFORCEMENT: Only Master Admin can modify subscription price", async () => {
+    const { result } = renderHook(() => useStore(), { wrapper: StoreProvider });
+
+    // 1. Customer role attempt -> REJECTED
+    act(() => {
+      result.current.signInAsDemo("cust_priya");
+    });
+    expect(result.current.role).toBe("customer");
+
+    let custRes: ActionRes | undefined;
+    await act(async () => {
+      custRes = await result.current.updateSubscriptionPrice(50, "Customer discount attempt");
+    });
+    expect(custRes?.success).toBe(false);
+    expect(custRes?.error).toContain("Only Master Admin can modify subscription pricing");
+    expect(result.current.settings.membershipPrice).toBe(20); // Price unchanged
+
+    // 2. Store Admin role attempt -> REJECTED
+    act(() => {
+      result.current.signInAsDemo("admin_store");
+    });
+    expect(result.current.role).toBe("admin");
+
+    let adminRes: ActionRes | undefined;
+    await act(async () => {
+      adminRes = await result.current.updateSubscriptionPrice(35, "Admin override attempt");
+    });
+    expect(adminRes?.success).toBe(false);
+    expect(adminRes?.error).toContain("Only Master Admin can modify subscription pricing");
+    expect(result.current.settings.membershipPrice).toBe(20); // Price unchanged
+
+    // 3. Store Admin updateSettings attempt -> membershipPrice preserved
+    act(() => {
+      result.current.updateSettings({
+        ...result.current.settings,
+        membershipPrice: 99,
+        shopName: "OptiCare Store",
+      });
+    });
+    expect(result.current.settings.membershipPrice).toBe(20); // Blocked from tampering
+
+    // 4. Master Admin role attempt -> AUTHORIZED
+    act(() => {
+      result.current.signInAsDemo("master_admin");
+    });
+    expect(result.current.role).toBe("master_admin");
+
+    let masterRes: ActionRes | undefined;
+    await act(async () => {
+      masterRes = await result.current.updateSubscriptionPrice(
+        20,
+        "Master Admin periodic rate verification",
+      );
+    });
+    expect(masterRes?.success).toBe(true);
+    expect(result.current.settings.membershipPrice).toBe(20);
   });
 });

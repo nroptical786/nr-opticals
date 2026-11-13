@@ -1,4 +1,5 @@
 # OptiCare Production-Readiness & Security Checklist
+
 **Client Brand:** OptiCare  
 **Engineering:** Built by Ibrahim Labs
 
@@ -43,11 +44,11 @@
 
 ## 5. Required Credentials for Live Production Deployment
 
-| Service | Environment Variable | Status / Action Needed |
-|---|---|---|
-| Supabase | `VITE_SUPABASE_URL` | Set when deploying cloud PostgreSQL |
-| Supabase | `VITE_SUPABASE_ANON_KEY` | Set when deploying cloud PostgreSQL |
-| Supabase | `SUPABASE_SERVICE_ROLE_KEY` | Set in cloud deployment environment only |
-| Razorpay | `VITE_RAZORPAY_KEY_ID` | Set when activating live Razorpay Subscriptions |
-| Razorpay | `RAZORPAY_KEY_SECRET` | Set in server-side webhook handler only |
-| Razorpay | `RAZORPAY_WEBHOOK_SECRET` | Set in webhook environment only |
+| Service  | Environment Variable        | Status / Action Needed                          |
+| -------- | --------------------------- | ----------------------------------------------- |
+| Supabase | `VITE_SUPABASE_URL`         | Set when deploying cloud PostgreSQL             |
+| Supabase | `VITE_SUPABASE_ANON_KEY`    | Set when deploying cloud PostgreSQL             |
+| Supabase | `SUPABASE_SERVICE_ROLE_KEY` | Set in cloud deployment environment only        |
+| Razorpay | `VITE_RAZORPAY_KEY_ID`      | Set when activating live Razorpay Subscriptions |
+| Razorpay | `RAZORPAY_KEY_SECRET`       | Set in server-side webhook handler only         |
+| Razorpay | `RAZORPAY_WEBHOOK_SECRET`   | Set in webhook environment only                 |

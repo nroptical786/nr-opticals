@@ -6,7 +6,11 @@ export const Route = createFileRoute("/_site/cancellation")({
   head: () => ({
     meta: [
       { title: "Membership Billing, Cancellation & Refund Policy — OptiCare" },
-      { name: "description", content: "Details on the ₹10/month membership billing, how to cancel anytime, and refund terms." },
+      {
+        name: "description",
+        content:
+          "Details on the ₹20/month membership billing, how to cancel anytime, and refund terms.",
+      },
     ],
   }),
   component: CancellationPage,
@@ -15,7 +19,12 @@ export const Route = createFileRoute("/_site/cancellation")({
 function CancellationPage() {
   return (
     <div className="container-page max-w-4xl py-12">
-      <Button variant="ghost" size="sm" asChild className="mb-6 -ml-2 text-muted-foreground hover:text-foreground">
+      <Button
+        variant="ghost"
+        size="sm"
+        asChild
+        className="mb-6 -ml-2 text-muted-foreground hover:text-foreground"
+      >
         <Link to="/">
           <ArrowLeft className="mr-1.5 size-4" /> Back to Home
         </Link>
@@ -27,7 +36,7 @@ function CancellationPage() {
         </span>
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Billing, Cancellation & Refunds</h1>
-          <p className="text-sm text-muted-foreground">OptiCare ₹10/Month Membership Plan</p>
+          <p className="text-sm text-muted-foreground">OptiCare ₹20/Month Membership Plan</p>
         </div>
       </div>
 
@@ -35,7 +44,8 @@ function CancellationPage() {
         <section className="space-y-3">
           <h2 className="text-lg font-semibold text-foreground">1. Membership Plan Overview</h2>
           <p className="text-muted-foreground">
-            The OptiCare Care Plus membership is billed at <strong>₹10 per month</strong> (inclusive of applicable taxes). It includes:
+            The OptiCare Care Plus membership is billed at <strong>₹20 per month</strong> (inclusive
+            of applicable taxes). It includes:
           </p>
           <ul className="space-y-2 text-muted-foreground">
             <li className="flex items-start gap-2">
@@ -48,40 +58,58 @@ function CancellationPage() {
             </li>
             <li className="flex items-start gap-2">
               <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
-              <span>Secure online access to your historical lens power records and appointment scheduling.</span>
+              <span>
+                Secure online access to your historical lens power records and appointment
+                scheduling.
+              </span>
             </li>
           </ul>
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold text-foreground">2. Transparent Cancellation Anytime</h2>
+          <h2 className="text-lg font-semibold text-foreground">
+            2. Transparent Cancellation Anytime
+          </h2>
           <p className="text-muted-foreground">
-            You may cancel your membership subscription at any time with no lock-in period or cancellation fees:
+            You may cancel your membership subscription at any time with no lock-in period or
+            cancellation fees:
           </p>
           <ol className="list-decimal space-y-1.5 pl-5 text-muted-foreground">
-            <li>Log into your customer portal at <strong>/portal/membership</strong>.</li>
+            <li>
+              Log into your customer portal at <strong>/portal/membership</strong>.
+            </li>
             <li>Click the "Cancel Membership" button.</li>
             <li>Confirm your cancellation in the dialog.</li>
           </ol>
           <p className="text-muted-foreground">
-            Upon cancellation, your subscription will remain active until the end of your current prepaid monthly billing cycle. No further automatic renewals will be initiated.
+            Upon cancellation, your subscription will remain active until the end of your current
+            prepaid monthly billing cycle. No further automatic renewals will be initiated.
           </p>
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold text-foreground">3. Failed Payments & Grace Period</h2>
+          <h2 className="text-lg font-semibold text-foreground">
+            3. Failed Payments & Grace Period
+          </h2>
           <p className="text-muted-foreground">
-            If an automatic monthly debit fails due to insufficient bank balance or card expiry, your account enters a <strong>Past Due</strong> state. You will have a 7-day grace period to renew or pay at the counter before membership benefits are paused.
+            If an automatic monthly debit fails due to insufficient bank balance or card expiry,
+            your account enters a <strong>Past Due</strong> state. You will have a 7-day grace
+            period to renew or pay at the counter before membership benefits are paused.
           </p>
         </section>
 
         <section className="space-y-3">
           <h2 className="text-lg font-semibold text-foreground">4. Refund Policy</h2>
           <p className="text-muted-foreground">
-            <strong>Membership Fees:</strong> The ₹10 monthly fee covers recurring maintenance of your portal records and eligibility for discounts. Due to the minimal fee, monthly subscription charges are non-refundable once billed, except in cases of accidental duplicate processing.
+            <strong>Membership Fees:</strong> The ₹20 monthly fee covers recurring maintenance of
+            your portal records and eligibility for discounts. Due to the minimal fee, monthly
+            subscription charges are non-refundable once billed, except in cases of accidental
+            duplicate processing.
           </p>
           <p className="text-muted-foreground">
-            <strong>Eyewear & Products:</strong> Customized prescription lenses cannot be refunded once cutting/edging has started. Uncut frames returned within 7 days in pristine, unused condition are eligible for exchange or store credit.
+            <strong>Eyewear & Products:</strong> Customized prescription lenses cannot be refunded
+            once cutting/edging has started. Uncut frames returned within 7 days in pristine, unused
+            condition are eligible for exchange or store credit.
           </p>
         </section>
 
@@ -90,7 +118,8 @@ function CancellationPage() {
             <HelpCircle className="size-4 text-primary" /> Questions & In-Store Support
           </h2>
           <p className="text-muted-foreground">
-            Need help with your subscription or payment history? Visit us at the shop counter or contact our team directly at +91 98765 43210.
+            Need help with your subscription or payment history? Visit us at the shop counter or
+            contact our team directly at +91 98765 43210.
           </p>
         </section>
       </div>

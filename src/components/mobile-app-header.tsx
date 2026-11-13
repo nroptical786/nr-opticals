@@ -6,11 +6,7 @@ import { usePwaInstall } from "@/lib/use-pwa-install";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export function MobileAppHeader({
-  className,
-}: {
-  className?: string;
-}) {
+export function MobileAppHeader({ className }: { className?: string }) {
   const { role } = useStore();
   const { isInstalled } = usePwaInstall();
   const accountLink = role === "admin" ? "/admin" : role === "customer" ? "/portal" : "/login";
@@ -21,7 +17,7 @@ export function MobileAppHeader({
         "sticky top-0 z-30 flex h-14 items-center justify-between px-4 md:hidden",
         "bg-background/90 backdrop-blur-md border-b border-border/70",
         "transition-colors duration-200 select-none",
-        className
+        className,
       )}
       style={{
         paddingTop: "max(0.5rem, env(safe-area-inset-top, 0px))",

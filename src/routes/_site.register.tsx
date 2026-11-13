@@ -16,7 +16,11 @@ export const Route = createFileRoute("/_site/register")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { title: "Create account — OptiCare" },
-      { name: "description", content: "Create an OptiCare account to view spectacle prescriptions and join the ₹10/month membership." },
+      {
+        name: "description",
+        content:
+          "Create an OptiCare account to view spectacle prescriptions and join the ₹20/month membership.",
+      },
       { property: "og:title", content: "Create account — OptiCare" },
       { property: "og:description", content: "Join OptiCare." },
     ],
@@ -26,11 +30,16 @@ export const Route = createFileRoute("/_site/register")({
 
 const schema = z.object({
   name: z.string().trim().min(2, "Please enter your full name (at least 2 characters)").max(80),
-  phone: z.string().trim().regex(/^[+\d][\d\s-]{8,15}$/, "Enter a valid phone number with country/area code"),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^[+\d][\d\s-]{8,15}$/, "Enter a valid phone number with country/area code"),
   email: z.string().trim().email("Enter a valid email address"),
   city: z.string().trim().optional(),
   password: z.string().min(8, "Use at least 8 characters with a mix of letters and numbers"),
-  agreeTerms: z.boolean().refine((val) => val === true, "You must agree to the Terms and Privacy Policy"),
+  agreeTerms: z
+    .boolean()
+    .refine((val) => val === true, "You must agree to the Terms and Privacy Policy"),
 });
 
 type FormData = z.infer<typeof schema>;
@@ -111,7 +120,7 @@ function RegisterPage() {
     });
     signIn("customer", id);
     toast.success("Welcome to OptiCare!", {
-      description: "Your customer account and ₹10/month membership have been initialized.",
+      description: "Your customer account and ₹20/month membership have been initialized.",
     });
     navigate({ to: "/portal" });
   };
@@ -134,7 +143,7 @@ function RegisterPage() {
           Create your Opti<span className="text-primary">Care</span> account
         </h1>
         <p className="mt-1.5 text-xs text-muted-foreground sm:text-sm">
-          Track your spectacle powers, checkup history, and access ₹10/month member perks.
+          Track your spectacle powers, checkup history, and access ₹20/month member perks.
         </p>
       </div>
 
@@ -174,7 +183,9 @@ function RegisterPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="city" className="text-xs font-semibold">City / Location</Label>
+            <Label htmlFor="city" className="text-xs font-semibold">
+              City / Location
+            </Label>
             <Input
               id="city"
               placeholder="e.g. Bengaluru"
@@ -234,7 +245,9 @@ function RegisterPage() {
               .
             </span>
           </label>
-          {errors.agreeTerms && <p className="mt-1 text-xs text-destructive">{errors.agreeTerms}</p>}
+          {errors.agreeTerms && (
+            <p className="mt-1 text-xs text-destructive">{errors.agreeTerms}</p>
+          )}
         </div>
 
         <Button
@@ -242,7 +255,7 @@ function RegisterPage() {
           className="w-full bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs"
           disabled={loading}
         >
-          {loading ? "Creating Account..." : "Create Account & Join ₹10 Plan"}
+          {loading ? "Creating Account..." : "Create Account & Join ₹20 Plan"}
         </Button>
 
         <p className="text-center text-xs text-muted-foreground pt-1">
@@ -255,7 +268,8 @@ function RegisterPage() {
 
       <div className="mt-6">
         <DemoNotice>
-          Public registration strictly creates customer accounts. Shop administration access requires backend authorization and cannot be self-registered.
+          Public registration strictly creates customer accounts. Shop administration access
+          requires backend authorization and cannot be self-registered.
         </DemoNotice>
       </div>
     </section>

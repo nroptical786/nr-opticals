@@ -9,7 +9,19 @@ import { StoreProvider } from "@/lib/store";
 import manifest from "../../public/manifest.json";
 
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ to, children, className, "aria-label": ariaLabel, "aria-current": ariaCurrent }: any) => (
+  Link: ({
+    to,
+    children,
+    className,
+    "aria-label": ariaLabel,
+    "aria-current": ariaCurrent,
+  }: {
+    to: string;
+    children?: React.ReactNode;
+    className?: string;
+    "aria-label"?: string;
+    "aria-current"?: React.AriaAttributes["aria-current"];
+  }) => (
     <a href={to} className={className} aria-label={ariaLabel} aria-current={ariaCurrent}>
       {children}
     </a>
@@ -22,7 +34,7 @@ describe("Mobile Floating Navigation & Touch Geometry", () => {
     const { container } = render(
       <StoreProvider>
         <MobileFloatingNav kind="public" />
-      </StoreProvider>
+      </StoreProvider>,
     );
     const links = container.querySelectorAll("nav a");
     expect(links.length).toBe(5);
@@ -31,21 +43,21 @@ describe("Mobile Floating Navigation & Touch Geometry", () => {
     expect(labels).toContain("Home");
     expect(labels).toContain("Services");
     expect(labels).toContain("Offers");
-    expect(labels).toContain("₹10 Plan");
+    expect(labels).toContain("₹20 Plan");
   });
 
   it("renders 5 primary customer portal items in customer workspace", () => {
     const { container } = render(
       <StoreProvider>
         <MobileFloatingNav kind="customer" />
-      </StoreProvider>
+      </StoreProvider>,
     );
     const links = container.querySelectorAll("nav a");
     expect(links.length).toBe(5);
 
     const labels = Array.from(links).map((l) => l.getAttribute("aria-label"));
     expect(labels).toContain("Overview");
-    expect(labels).toContain("₹10 Pass");
+    expect(labels).toContain("₹20 Pass");
     expect(labels).toContain("Records");
     expect(labels).toContain("Visits");
     expect(labels).toContain("Profile");
@@ -55,7 +67,7 @@ describe("Mobile Floating Navigation & Touch Geometry", () => {
     const { container } = render(
       <StoreProvider>
         <MobileFloatingNav kind="admin" />
-      </StoreProvider>
+      </StoreProvider>,
     );
     const links = container.querySelectorAll("nav a");
     expect(links.length).toBe(5);
@@ -72,7 +84,7 @@ describe("Mobile Floating Navigation & Touch Geometry", () => {
     const { container } = render(
       <StoreProvider>
         <MobileFloatingNav kind="public" />
-      </StoreProvider>
+      </StoreProvider>,
     );
     const nav = container.querySelector("nav");
     expect(nav?.className).toContain("h-[76px]");
@@ -81,23 +93,28 @@ describe("Mobile Floating Navigation & Touch Geometry", () => {
     links.forEach((link) => {
       // Must satisfy at least min 44px or min 48px touch target
       const cls = link.className;
-      expect(cls.includes("min-w-[44px]") || cls.includes("min-h-[48px]") || cls.includes("px-3")).toBe(true);
+      expect(
+        cls.includes("min-w-[44px]") || cls.includes("min-h-[48px]") || cls.includes("px-3"),
+      ).toBe(true);
     });
   });
 });
 
 describe("Smart PWA Install Visibility", () => {
   beforeEach(() => {
-    vi.stubGlobal("matchMedia", vi.fn().mockImplementation((query: string) => ({
-      matches: false,
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })));
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    );
   });
 
   afterEach(() => {
@@ -108,28 +125,31 @@ describe("Smart PWA Install Visibility", () => {
     const { container } = render(
       <StoreProvider>
         <MobileAppHeader />
-      </StoreProvider>
+      </StoreProvider>,
     );
     const installBtn = container.querySelector("a[href='/install']");
     expect(installBtn).not.toBeNull();
   });
 
   it("hides install button everywhere when standalone display-mode is active", () => {
-    vi.stubGlobal("matchMedia", vi.fn().mockImplementation((query: string) => ({
-      matches: query.includes("standalone"),
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })));
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation((query: string) => ({
+        matches: query.includes("standalone"),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    );
 
     const { container } = render(
       <StoreProvider>
         <MobileAppHeader />
-      </StoreProvider>
+      </StoreProvider>,
     );
     const installBtn = container.querySelector("a[href='/install']");
     expect(installBtn).toBeNull();

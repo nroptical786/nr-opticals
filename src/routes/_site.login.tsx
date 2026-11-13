@@ -1,12 +1,28 @@
 import { useState, useRef } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ShieldCheck, User, Lock, Eye, EyeOff, ShieldAlert, KeyRound, AlertTriangle, ArrowRight, CheckCircle2 } from "lucide-react";
+import {
+  ShieldCheck,
+  User,
+  Lock,
+  Eye,
+  EyeOff,
+  ShieldAlert,
+  KeyRound,
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { useStore } from "@/lib/store";
 import { isSupabaseConfigured } from "@/lib/supabase";
@@ -17,9 +33,15 @@ export const Route = createFileRoute("/_site/login")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { title: "Sign In — OptiCare" },
-      { name: "description", content: "Sign in with your OptiCare account ID or registered mobile and 6-digit PIN." },
+      {
+        name: "description",
+        content: "Sign in with your OptiCare account ID or registered mobile and 6-digit PIN.",
+      },
       { property: "og:title", content: "Sign In — OptiCare" },
-      { property: "og:description", content: "Secure 6-digit PIN mobile authentication for OptiCare." },
+      {
+        property: "og:description",
+        content: "Secure 6-digit PIN mobile authentication for OptiCare.",
+      },
     ],
   }),
   component: LoginPage,
@@ -36,7 +58,9 @@ function ForgotPinDialog() {
     const clean = ident.trim().toLowerCase();
     const cleanNum = ident.replace(/\D/g, "");
     const found = accounts.find(
-      (a) => a.id.toLowerCase() === clean || (cleanNum.length >= 10 && a.mobile.endsWith(cleanNum.slice(-10)))
+      (a) =>
+        a.id.toLowerCase() === clean ||
+        (cleanNum.length >= 10 && a.mobile.endsWith(cleanNum.slice(-10))),
     );
 
     setMatchedAccount(found ? `${found.name} (${found.role})` : null);
@@ -59,14 +83,17 @@ function ForgotPinDialog() {
             <KeyRound className="size-5 text-primary" /> PIN Recovery & Reset
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Six-digit PIN credentials are secure and hashed. Enter your registered ID or mobile number to check recovery options.
+            Six-digit PIN credentials are secure and hashed. Enter your registered ID or mobile
+            number to check recovery options.
           </DialogDescription>
         </DialogHeader>
 
         {!submitted ? (
           <form onSubmit={handleLookup} className="space-y-4 pt-2">
             <div className="space-y-1.5">
-              <Label htmlFor="recov-id" className="text-xs font-semibold">Registered ID or Mobile Number</Label>
+              <Label htmlFor="recov-id" className="text-xs font-semibold">
+                Registered ID or Mobile Number
+              </Label>
               <Input
                 id="recov-id"
                 type="text"
@@ -76,7 +103,10 @@ function ForgotPinDialog() {
                 required
               />
             </div>
-            <Button type="submit" className="w-full bg-primary text-primary-foreground hover:bg-primary/90">
+            <Button
+              type="submit"
+              className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+            >
               Lookup Account Options
             </Button>
           </form>
@@ -91,23 +121,31 @@ function ForgotPinDialog() {
                   Account matched: <strong>{matchedAccount}</strong>.
                 </p>
                 <p className="text-[11px] text-muted-foreground">
-                  To prevent unauthorized PIN takeover, SMS OTP provider integration or Store Admin authorization is required to establish a new PIN.
+                  To prevent unauthorized PIN takeover, SMS OTP provider integration or Store Admin
+                  authorization is required to establish a new PIN.
                 </p>
               </div>
             ) : (
               <div className="rounded-xl border border-warning/20 bg-warning/5 p-3.5 text-foreground space-y-1">
                 <p className="font-semibold text-warning">Account verification</p>
                 <p className="text-[11px] text-muted-foreground">
-                  If this account exists, recovery can be initiated by contacting your Shop Administrator or visiting OptiCare in person.
+                  If this account exists, recovery can be initiated by contacting your Shop
+                  Administrator or visiting OptiCare in person.
                 </p>
               </div>
             )}
 
             <div className="rounded-xl border border-border bg-secondary/50 p-3 space-y-1 text-[11px]">
               <p className="font-bold text-foreground">Testing / Demo Credentials:</p>
-              <p>• Customer: <strong>cust_priya</strong> / PIN: <strong>123456</strong></p>
-              <p>• Store Admin: <strong>admin_store</strong> / PIN: <strong>654321</strong></p>
-              <p>• Master Admin: <strong>master_admin</strong> / PIN: <strong>999888</strong></p>
+              <p>
+                • Customer: <strong>cust_priya</strong> / PIN: <strong>123456</strong>
+              </p>
+              <p>
+                • Store Admin: <strong>admin_store</strong> / PIN: <strong>654321</strong>
+              </p>
+              <p>
+                • Master Admin: <strong>master_admin</strong> / PIN: <strong>999888</strong>
+              </p>
             </div>
 
             <Button
@@ -187,7 +225,7 @@ function LoginPage() {
     toast.success(
       `Signed in as ${
         role === "master_admin" ? "Master Admin" : role === "admin" ? "Store Admin" : "Customer"
-      } (Demo Access)`
+      } (Demo Access)`,
     );
     if (role === "master_admin") {
       navigate({ to: "/admin/master" });
@@ -217,9 +255,7 @@ function LoginPage() {
           <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Welcome to Opti<span className="text-primary">Care</span>
           </h1>
-          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-            Sign in to continue.
-          </p>
+          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">Sign in to continue.</p>
         </div>
 
         {/* Dedicated Mobile Login Card */}
@@ -251,7 +287,10 @@ function LoginPage() {
             {/* 6-Digit PIN Field */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label htmlFor="pin-input" className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <Label
+                  htmlFor="pin-input"
+                  className="text-xs font-semibold text-foreground flex items-center gap-1.5"
+                >
                   <Lock className="size-3 text-muted-foreground" />
                   <span>Six-Digit PIN</span>
                 </Label>
@@ -278,10 +317,7 @@ function LoginPage() {
               </div>
 
               {/* Single accessible input overlaying 6 rounded visual cells */}
-              <div
-                className="relative cursor-text"
-                onClick={() => pinInputRef.current?.focus()}
-              >
+              <div className="relative cursor-text" onClick={() => pinInputRef.current?.focus()}>
                 <input
                   ref={pinInputRef}
                   id="pin-input"
@@ -310,8 +346,8 @@ function LoginPage() {
                           isCurrent
                             ? "border-primary ring-2 ring-primary/20 bg-background"
                             : isFilled
-                            ? "border-primary/40 bg-primary/5 text-foreground"
-                            : "border-border bg-background/50 text-muted-foreground"
+                              ? "border-primary/40 bg-primary/5 text-foreground"
+                              : "border-border bg-background/50 text-muted-foreground"
                         }`}
                       >
                         {isFilled ? (showPin ? digit : "•") : ""}
@@ -351,7 +387,7 @@ function LoginPage() {
             <p className="text-xs text-muted-foreground">
               Don't have an OptiCare account?{" "}
               <Link to="/register" className="font-semibold text-primary hover:underline">
-                Register for ₹10/mo
+                Register for ₹20/mo
               </Link>
             </p>
           </div>
@@ -380,7 +416,9 @@ function LoginPage() {
                 </div>
                 <div>
                   <p className="text-xs font-semibold text-foreground">Continue as Demo Customer</p>
-                  <p className="text-[11px] text-muted-foreground">Priya Sharma · ID: cust_priya (PIN: 123456)</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Priya Sharma · ID: cust_priya (PIN: 123456)
+                  </p>
                 </div>
               </div>
               <ArrowRight className="size-4 text-muted-foreground" />
@@ -396,8 +434,12 @@ function LoginPage() {
                   <ShieldCheck className="size-4" />
                 </div>
                 <div>
-                  <p className="text-xs font-semibold text-foreground">Continue as Demo Store Admin</p>
-                  <p className="text-[11px] text-muted-foreground">Rahul Mehta · ID: admin_store (PIN: 654321)</p>
+                  <p className="text-xs font-semibold text-foreground">
+                    Continue as Demo Store Admin
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Rahul Mehta · ID: admin_store (PIN: 654321)
+                  </p>
                 </div>
               </div>
               <ArrowRight className="size-4 text-muted-foreground" />
@@ -414,7 +456,9 @@ function LoginPage() {
                 </div>
                 <div>
                   <p className="text-xs font-semibold text-foreground">Continue as Master Admin</p>
-                  <p className="text-[11px] text-muted-foreground">Ibrahim Labs · ID: master_admin (PIN: 999888)</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Ibrahim Labs · ID: master_admin (PIN: 999888)
+                  </p>
                 </div>
               </div>
               <ArrowRight className="size-4 text-primary" />

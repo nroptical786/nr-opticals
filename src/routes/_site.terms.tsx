@@ -6,7 +6,11 @@ export const Route = createFileRoute("/_site/terms")({
   head: () => ({
     meta: [
       { title: "Terms of Service & Optical Care Disclaimer — OptiCare" },
-      { name: "description", content: "Terms governing use of OptiCare shop manager, services, and optical recordkeeping." },
+      {
+        name: "description",
+        content:
+          "Terms governing use of OptiCare shop manager, services, and optical recordkeeping.",
+      },
     ],
   }),
   component: TermsPage,
@@ -15,7 +19,12 @@ export const Route = createFileRoute("/_site/terms")({
 function TermsPage() {
   return (
     <div className="container-page max-w-4xl py-12">
-      <Button variant="ghost" size="sm" asChild className="mb-6 -ml-2 text-muted-foreground hover:text-foreground">
+      <Button
+        variant="ghost"
+        size="sm"
+        asChild
+        className="mb-6 -ml-2 text-muted-foreground hover:text-foreground"
+      >
         <Link to="/">
           <ArrowLeft className="mr-1.5 size-4" /> Back to Home
         </Link>
@@ -35,9 +44,16 @@ function TermsPage() {
         <div className="flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/10 p-4 text-warning-foreground">
           <AlertCircle className="size-5 shrink-0 text-warning" />
           <div className="space-y-1">
-            <p className="font-semibold text-foreground">Important Optical Care & Non-Diagnostic Disclaimer</p>
+            <p className="font-semibold text-foreground">
+              Important Optical Care & Non-Diagnostic Disclaimer
+            </p>
             <p className="text-xs text-muted-foreground">
-              OptiCare provides vision testing, refractive power measurements, and optical eyewear dispensing. Vision tests conducted in-store are non-invasive refractive checks to establish spectacle or contact lens powers. They are NOT a medical diagnosis of ocular pathology (such as glaucoma, macular degeneration, cataracts, or retinal detachments). If you experience sudden vision loss, severe eye pain, flashes of light, or symptoms of ocular disease, you must immediately consult a qualified medical ophthalmologist.
+              OptiCare provides vision testing, refractive power measurements, and optical eyewear
+              dispensing. Vision tests conducted in-store are non-invasive refractive checks to
+              establish spectacle or contact lens powers. They are NOT a medical diagnosis of ocular
+              pathology (such as glaucoma, macular degeneration, cataracts, or retinal detachments).
+              If you experience sudden vision loss, severe eye pain, flashes of light, or symptoms
+              of ocular disease, you must immediately consult a qualified medical ophthalmologist.
             </p>
           </div>
         </div>
@@ -45,28 +61,39 @@ function TermsPage() {
         <section className="space-y-3">
           <h2 className="text-lg font-semibold text-foreground">1. Services & Shop Operations</h2>
           <p className="text-muted-foreground">
-            OptiCare operates as a single physical optical shop offering spectacle frames, optical lenses, contact lenses, computerized vision screening, and maintenance services.
+            OptiCare operates as a single physical optical shop offering spectacle frames, optical
+            lenses, contact lenses, computerized vision screening, and maintenance services.
           </p>
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold text-foreground">2. Customer Account Responsibilities</h2>
+          <h2 className="text-lg font-semibold text-foreground">
+            2. Customer Account Responsibilities
+          </h2>
           <p className="text-muted-foreground">
-            When creating an account, you agree to provide accurate and truthful contact information. You are responsible for safeguarding your login credentials. If you detect unauthorized access to your account, please notify the shop immediately.
+            When creating an account, you agree to provide accurate and truthful contact
+            information. You are responsible for safeguarding your login credentials. If you detect
+            unauthorized access to your account, please notify the shop immediately.
           </p>
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold text-foreground">3. Eyewear Customization & Pickups</h2>
+          <h2 className="text-lg font-semibold text-foreground">
+            3. Eyewear Customization & Pickups
+          </h2>
           <p className="text-muted-foreground">
-            Custom prescription lenses are fabricated specifically according to the recorded optical parameters. Customers will be notified upon order completion and are requested to collect customized spectacles within 30 days of notification.
+            Custom prescription lenses are fabricated specifically according to the recorded optical
+            parameters. Customers will be notified upon order completion and are requested to
+            collect customized spectacles within 30 days of notification.
           </p>
         </section>
 
         <section className="space-y-3 border-t border-border pt-6">
           <h2 className="text-lg font-semibold text-foreground">4. Governing Law</h2>
           <p className="text-muted-foreground">
-            These terms are governed by and construed in accordance with the laws of India. Any disputes relating to shop purchases or services shall be subject to the exclusive jurisdiction of the local consumer and civil courts.
+            These terms are governed by and construed in accordance with the laws of India. Any
+            disputes relating to shop purchases or services shall be subject to the exclusive
+            jurisdiction of the local consumer and civil courts.
           </p>
         </section>
       </div>

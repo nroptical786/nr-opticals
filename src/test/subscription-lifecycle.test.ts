@@ -36,11 +36,51 @@ describe("OptiCare Business Logic & Optical Verification", () => {
 
   it("computes gross revenue, refunds, and net revenue correctly", () => {
     const samplePayments: Payment[] = [
-      { id: "1", customerId: "c1", amount: 10, date: "2026-10-01", status: "paid", purpose: "Membership", reference: "R1" },
-      { id: "2", customerId: "c2", amount: 10, date: "2026-10-02", status: "paid", purpose: "Membership", reference: "R2" },
-      { id: "3", customerId: "c3", amount: 1500, date: "2026-10-03", status: "paid", purpose: "Spectacles", reference: "R3" },
-      { id: "4", customerId: "c4", amount: 500, date: "2026-10-04", status: "refunded", purpose: "Frame Return", reference: "R4" },
-      { id: "5", customerId: "c5", amount: 10, date: "2026-10-05", status: "failed", purpose: "Membership", reference: "R5" },
+      {
+        id: "1",
+        customerId: "c1",
+        amount: 10,
+        date: "2026-10-01",
+        status: "paid",
+        purpose: "Membership",
+        reference: "R1",
+      },
+      {
+        id: "2",
+        customerId: "c2",
+        amount: 10,
+        date: "2026-10-02",
+        status: "paid",
+        purpose: "Membership",
+        reference: "R2",
+      },
+      {
+        id: "3",
+        customerId: "c3",
+        amount: 1500,
+        date: "2026-10-03",
+        status: "paid",
+        purpose: "Spectacles",
+        reference: "R3",
+      },
+      {
+        id: "4",
+        customerId: "c4",
+        amount: 500,
+        date: "2026-10-04",
+        status: "refunded",
+        purpose: "Frame Return",
+        reference: "R4",
+      },
+      {
+        id: "5",
+        customerId: "c5",
+        amount: 10,
+        date: "2026-10-05",
+        status: "failed",
+        purpose: "Membership",
+        reference: "R5",
+      },
     ];
 
     const gross = samplePayments

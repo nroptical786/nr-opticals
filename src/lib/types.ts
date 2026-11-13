@@ -11,18 +11,13 @@ export interface UserAccount {
   pinHash: string; // Salted SHA-256 hash of 6-digit PIN
   salt: string;
   failedAttempts: number;
-  lockedUntil?: string | null;
+  lockedUntil?: string | null | undefined;
   createdAt: string;
   updatedAt: string;
 }
 
 export type SubscriptionStatus =
-  | "active"
-  | "past_due"
-  | "cancelled"
-  | "expired"
-  | "pending_auth"
-  | "failed";
+  "active" | "past_due" | "cancelled" | "expired" | "pending_auth" | "failed";
 
 export type PaymentStatus = "paid" | "failed" | "pending" | "refunded";
 
@@ -34,9 +29,9 @@ export interface Customer {
   phone: string;
   email: string;
   city: string;
-  address?: string;
+  address?: string | undefined;
   joinedAt: string;
-  notes?: string;
+  notes?: string | undefined;
 }
 
 export interface Subscription {
@@ -46,10 +41,10 @@ export interface Subscription {
   startedAt: string;
   nextBillingAt: string | null;
   price: number;
-  planName?: string;
-  providerSubscriptionId?: string;
-  cancellationDate?: string;
-  cancellationReason?: string;
+  planName?: string | undefined;
+  providerSubscriptionId?: string | undefined;
+  cancellationDate?: string | undefined;
+  cancellationReason?: string | undefined;
 }
 
 export interface Payment {
@@ -60,9 +55,9 @@ export interface Payment {
   status: PaymentStatus;
   purpose: string;
   reference: string;
-  method?: string;
-  failureReason?: string;
-  receiptNumber?: string;
+  method?: string | undefined;
+  failureReason?: string | undefined;
+  receiptNumber?: string | undefined;
 }
 
 export interface Visit {
@@ -72,7 +67,7 @@ export interface Visit {
   type: string;
   notes: string;
   staff: string;
-  followUpRecommendation?: string;
+  followUpRecommendation?: string | undefined;
 }
 
 export interface EyeValues {
@@ -84,15 +79,15 @@ export interface EyeValues {
 export interface Prescription {
   id: string;
   customerId: string;
-  visitId?: string;
+  visitId?: string | undefined;
   date: string;
   right: EyeValues; // OD
-  left: EyeValues;  // OS
-  pd: number;       // Pupillary Distance in mm
-  nearAdd?: number; // Near addition (ADD)
-  notes?: string;
-  prescribingOptometrist?: string;
-  followUpDate?: string;
+  left: EyeValues; // OS
+  pd: number; // Pupillary Distance in mm
+  nearAdd?: number | undefined; // Near addition (ADD)
+  notes?: string | undefined;
+  prescribingOptometrist?: string | undefined;
+  followUpDate?: string | undefined;
 }
 
 export interface Purchase {
@@ -101,7 +96,7 @@ export interface Purchase {
   date: string;
   item: string;
   amount: number;
-  invoiceId?: string;
+  invoiceId?: string | undefined;
 }
 
 export interface Appointment {
@@ -111,7 +106,7 @@ export interface Appointment {
   time: string;
   purpose: string;
   status: AppointmentStatus;
-  staff?: string;
+  staff?: string | undefined;
 }
 
 export interface SubscriptionEvent {
@@ -119,7 +114,7 @@ export interface SubscriptionEvent {
   customerId: string;
   date: string;
   event: string;
-  actor?: "customer" | "admin" | "system" | "webhook";
+  actor?: "customer" | "admin" | "system" | "webhook" | undefined;
 }
 
 export interface Offer {
@@ -129,16 +124,16 @@ export interface Offer {
   validUntil: string;
   active: boolean;
   membersOnly: boolean;
-  discountPercentage?: number;
-  terms?: string;
+  discountPercentage?: number | undefined;
+  terms?: string | undefined;
 }
 
 export interface Video {
   id: string;
   title: string;
   url: string;
-  category?: string;
-  description?: string;
+  category?: string | undefined;
+  description?: string | undefined;
 }
 
 export interface ServiceItem {
@@ -170,8 +165,135 @@ export interface ShopSettings {
   hours: string;
   mapQuery: string;
   membershipPrice: number;
-  razorpayKeyId?: string;
-  membershipTerms?: string;
-  lockoutThreshold?: number;
-  lockoutDurationMinutes?: number;
+  razorpayKeyId?: string | undefined;
+  membershipTerms?: string | undefined;
+  lockoutThreshold?: number | undefined;
+  lockoutDurationMinutes?: number | undefined;
+}
+
+export interface PricingHistoryItem {
+  id: string;
+  planCode: string;
+  oldPrice: number;
+  newPrice: number;
+  effectiveFrom: string;
+  changedBy: string;
+  changedByRole: string;
+  reason?: string | undefined;
+  createdAt: string;
+}
+
+export interface CustomerActivation {
+  id: string;
+  customerId: string;
+  tokenHash: string;
+  rawTokenDisplay?: string;
+  status: "pending" | "activated" | "expired" | "revoked";
+  expiresAt: string;
+  activatedAt?: string | null;
+  deviceInfo?: string | null;
+  createdAt: string;
+}
+
+export interface LegalDocument {
+  id: string;
+  documentType: string;
+  title: string;
+  slug: string;
+  version: string;
+  content: string;
+  contentHash: string;
+  status: "published" | "draft" | "archived";
+  effectiveDate: string;
+  publishedAt: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CustomerConsentEvent {
+  id: string;
+  customerId: string;
+  documentId: string;
+  documentType: string;
+  documentVersion: string;
+  documentContentHash: string;
+  action: "accepted" | "acknowledged" | "withdrawn";
+  consentStatus: "active" | "withdrawn";
+  serverTimestamp: string;
+  acceptanceSource: string;
+  sessionReference?: string;
+  ipAddress?: string;
+  userAgent?: string;
+  createdAt: string;
+}
+
+export interface CustomerMarketingConsent {
+  id: string;
+  customerId: string;
+  channel: "whatsapp" | "sms" | "email";
+  isConsented: boolean;
+  consentSource: string;
+  consentedAt?: string | null;
+  withdrawnAt?: string | null;
+  updatedAt: string;
+}
+
+export interface CustomerPrivacyRequest {
+  id: string;
+  customerId: string;
+  requestType: "access" | "correction" | "deletion" | "grievance";
+  status: "pending" | "acknowledged" | "under_review" | "resolved" | "rejected";
+  description: string;
+  assignedAdmin?: string | null;
+  submittedAt: string;
+  acknowledgedAt?: string | null;
+  resolvedAt?: string | null;
+  resolutionDetails?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CustomerAutopayAuthorization {
+  id: string;
+  customerId: string;
+  razorpaySubscriptionId: string;
+  razorpayMandateId?: string | null;
+  status: "authorized" | "active" | "cancelled" | "failed";
+  authorizedAt: string;
+  cancelledAt?: string | null;
+  lastVerifiedAt: string;
+  createdAt: string;
+}
+
+export interface PartnerDistribution {
+  id: string;
+  paymentId?: string | null;
+  grossAmount: number; // 20.00
+  gatewayFee: number;
+  taxDeductions: number;
+  netDistributable: number;
+  developerShare: number; // 2.00
+  doctorShare: number; // 2.00
+  opticalOwnerShare: number;
+  status: "allocated" | "adjusted" | "reversed" | "paid_out";
+  payoutReference?: string | null;
+  settledAt?: string | null;
+  notes?: string | null;
+  createdAt: string;
+}
+
+export interface PartnershipAgreement {
+  id: string;
+  version: string;
+  developerName: string;
+  developerShareInr: number;
+  doctorName: string;
+  doctorShareInr: number;
+  opticalOwnerName: string;
+  calculationOrder: string;
+  status: string;
+  effectiveDate: string;
+  notes?: string | null;
+  createdAt: string;
 }

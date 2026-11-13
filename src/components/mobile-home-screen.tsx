@@ -29,11 +29,36 @@ export function MobileHomeScreen() {
   const featuredVideo = videos[0];
 
   const shortcuts = [
-    { label: "Book Checkup", to: "/contact", icon: CalendarCheck, color: "text-primary bg-primary/10" },
-    { label: "Our Services", to: "/services", icon: Glasses, color: "text-sky-600 bg-sky-50 dark:bg-sky-950/40" },
-    { label: "Special Offers", to: "/offers", icon: Tag, color: "text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40" },
-    { label: "₹10 Plan", to: "/membership", icon: ShieldCheck, color: "text-indigo-600 bg-indigo-50 dark:bg-indigo-950/40" },
-    { label: "My Account", to: accountLink, icon: UserRound, color: "text-amber-600 bg-amber-50 dark:bg-amber-950/40" },
+    {
+      label: "Book Checkup",
+      to: "/contact",
+      icon: CalendarCheck,
+      color: "text-primary bg-primary/10",
+    },
+    {
+      label: "Our Services",
+      to: "/services",
+      icon: Glasses,
+      color: "text-sky-600 bg-sky-50 dark:bg-sky-950/40",
+    },
+    {
+      label: "Special Offers",
+      to: "/offers",
+      icon: Tag,
+      color: "text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40",
+    },
+    {
+      label: "₹20 Plan",
+      to: "/membership",
+      icon: ShieldCheck,
+      color: "text-indigo-600 bg-indigo-50 dark:bg-indigo-950/40",
+    },
+    {
+      label: "My Account",
+      to: accountLink,
+      icon: UserRound,
+      color: "text-amber-600 bg-amber-50 dark:bg-amber-950/40",
+    },
   ];
 
   return (
@@ -54,7 +79,8 @@ export function MobileHomeScreen() {
           Welcome to <span className="text-primary font-extrabold">{settings.shopName}</span>
         </h1>
         <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-          {settings.tagline} Clear vision checkups, prescription frames, and ₹10/month Care Plus pass.
+          {settings.tagline} Clear vision checkups, prescription frames, and ₹20/month Care Plus
+          pass.
         </p>
 
         <div className="mt-4 grid grid-cols-2 gap-2.5">
@@ -74,7 +100,7 @@ export function MobileHomeScreen() {
             className="h-10 rounded-xl border-border bg-background hover:bg-secondary font-semibold text-xs"
           >
             <Link to="/membership">
-              <ShieldCheck className="mr-1.5 size-3.5 text-primary" /> View ₹10 Plan
+              <ShieldCheck className="mr-1.5 size-3.5 text-primary" /> View ₹20 Plan
             </Link>
           </Button>
         </div>
@@ -135,7 +161,8 @@ export function MobileHomeScreen() {
             <div className="flex-1 min-w-0">
               <h3 className="text-sm font-bold text-foreground">Computerised Eye Checkup</h3>
               <p className="mt-0.5 text-xs text-muted-foreground leading-relaxed line-clamp-2">
-                Fast refractive testing with digital Right Eye (OD) and Left Eye (OS) records saved to your account.
+                Fast refractive testing with digital Right Eye (OD) and Left Eye (OS) records saved
+                to your account.
               </p>
             </div>
             <ChevronRight className="size-4 text-muted-foreground shrink-0 self-center transition-transform group-hover:translate-x-0.5" />
@@ -218,7 +245,7 @@ export function MobileHomeScreen() {
               size="sm"
               className="h-8 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold px-3"
             >
-              <Link to="/membership">Join for ₹10</Link>
+              <Link to="/membership">Join for ₹20</Link>
             </Button>
           </div>
         </div>

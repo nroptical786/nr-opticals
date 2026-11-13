@@ -16,13 +16,14 @@ export interface PwaInstallState {
 
 function checkIsStandalone(): boolean {
   if (typeof window === "undefined") return false;
-  
+
   // 1. Standard W3C display-mode media query
   const isDisplayStandalone = window.matchMedia("(display-mode: standalone)").matches;
-  
+
   // 2. iOS Safari standalone property
-  const isIosStandalone = (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-  
+  const isIosStandalone =
+    (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+
   // 3. Android TWA / PWA referrer
   const isTwa = typeof document !== "undefined" && document.referrer.includes("android-app://");
 
@@ -56,7 +57,7 @@ export function usePwaInstall(): PwaInstallState {
     if (typeof window !== "undefined") {
       setIsDismissed(
         sessionStorage.getItem("opticare_install_dismissed") === "true" ||
-        localStorage.getItem("opticare_install_dismissed") === "true"
+          localStorage.getItem("opticare_install_dismissed") === "true",
       );
     }
   }, []);

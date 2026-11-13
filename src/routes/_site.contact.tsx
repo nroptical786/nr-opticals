@@ -1,7 +1,14 @@
-
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Clock, Mail, MapPin, Phone, MessageSquare, ExternalLink, CalendarCheck } from "lucide-react";
+import {
+  Clock,
+  Mail,
+  MapPin,
+  Phone,
+  MessageSquare,
+  ExternalLink,
+  CalendarCheck,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,37 +23,59 @@ export const Route = createFileRoute("/_site/contact")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { title: "Contact & Location — OptiCare Optical Shop" },
-      { name: "description", content: "Find OptiCare, opening hours, phone, WhatsApp and directions. Book an eye checkup." },
+      {
+        name: "description",
+        content:
+          "Find OptiCare, opening hours, phone, WhatsApp and directions. Book an eye checkup.",
+      },
       { property: "og:title", content: "Contact & Location — OptiCare" },
-      { property: "og:description", content: "Opening hours, address, WhatsApp, and contact details." },
+      {
+        property: "og:description",
+        content: "Opening hours, address, WhatsApp, and contact details.",
+      },
     ],
   }),
   component: ContactPage,
 });
 
+interface ContactFormErrors {
+  name?: string;
+  phone?: string;
+}
+
 function ContactPage() {
-  const { settings, addAppointment, customerId } = useStore();
+  const { settings, addAppointment, addCustomer, customerId } = useStore();
   const [form, setForm] = useState({ name: "", phone: "", preferredTime: "", notes: "" });
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<ContactFormErrors>({});
   const [submitted, setSubmitted] = useState(false);
 
   const cleanPhone = settings.phone.replace(/[^0-9]/g, "");
   const whatsappUrl = `https://wa.me/91${cleanPhone.slice(-10)}?text=${encodeURIComponent(
-    "Hi OptiCare, I would like to inquire about an eye checkup or eyewear."
+    "Hi OptiCare, I would like to inquire about an eye checkup or eyewear.",
   )}`;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const err: Record<string, string> = {};
+    const err: ContactFormErrors = {};
     if (form.name.trim().length < 2) err.name = "Please enter your name";
     if (!/^[+\d][\d\s-]{8,}$/.test(form.phone.trim())) err.phone = "Enter a valid phone number";
     setErrors(err);
     if (Object.keys(err).length) return;
 
-    // Save appointment request
+    // Save appointment request for registered customer or new visitor
     const today = new Date().toISOString().slice(0, 10);
+    const targetCid =
+      customerId ||
+      addCustomer({
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        email: `${form.phone.replace(/\D/g, "") || Date.now()}@inquiry.opticare`,
+        city: "Bengaluru",
+        notes: form.notes ? `Inquiry notes: ${form.notes}` : "Store appointment inquiry",
+      });
+
     addAppointment({
-      customerId: customerId || "demo-cust-1",
+      customerId: targetCid,
       date: today,
       time: form.preferredTime || "11:00 AM",
       purpose: `Vision Checkup Request (${form.name} · ${form.phone})`,
@@ -66,7 +95,11 @@ function ContactPage() {
 
       {/* Quick Mobile Action Bar */}
       <div className="mt-6 grid grid-cols-2 gap-3 sm:hidden">
-        <Button asChild size="lg" className="rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-xs">
+        <Button
+          asChild
+          size="lg"
+          className="rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-xs"
+        >
           <a href={whatsappUrl} target="_blank" rel="noopener noreferrer">
             <MessageSquare className="mr-1.5 size-4" /> WhatsApp
           </a>
@@ -87,9 +120,13 @@ function ContactPage() {
                 <MapPin className="size-4.5" />
               </span>
               <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Store Location</p>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Store Location
+                </p>
                 <p className="mt-1 font-semibold text-foreground text-sm">{settings.shopName}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground leading-relaxed">{settings.address}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground leading-relaxed">
+                  {settings.address}
+                </p>
                 <a
                   href={`https://maps.google.com/?q=${encodeURIComponent(settings.mapQuery)}`}
                   target="_blank"
@@ -106,8 +143,12 @@ function ContactPage() {
                 <Clock className="size-4.5" />
               </span>
               <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Opening Hours</p>
-                <p className="mt-1 text-xs text-foreground font-medium leading-relaxed">{settings.hours}</p>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Opening Hours
+                </p>
+                <p className="mt-1 text-xs text-foreground font-medium leading-relaxed">
+                  {settings.hours}
+                </p>
               </div>
             </div>
 
@@ -116,13 +157,23 @@ function ContactPage() {
                 <Phone className="size-4.5" />
               </span>
               <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Phone & WhatsApp</p>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Phone & WhatsApp
+                </p>
                 <div className="mt-1 flex flex-wrap gap-3 text-xs">
-                  <a href={`tel:${settings.phone.replace(/\s/g, "")}`} className="font-semibold text-primary hover:underline">
+                  <a
+                    href={`tel:${settings.phone.replace(/\s/g, "")}`}
+                    className="font-semibold text-primary hover:underline"
+                  >
                     {settings.phone}
                   </a>
                   <span className="text-muted-foreground">·</span>
-                  <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald-600 hover:underline">
+                  <a
+                    href={whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-emerald-600 hover:underline"
+                  >
                     Chat on WhatsApp
                   </a>
                 </div>
@@ -134,8 +185,13 @@ function ContactPage() {
                 <Mail className="size-4.5" />
               </span>
               <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Email Inquiry</p>
-                <a href={`mailto:${settings.email}`} className="mt-1 block text-xs font-medium text-foreground hover:underline">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Email Inquiry
+                </p>
+                <a
+                  href={`mailto:${settings.email}`}
+                  className="mt-1 block text-xs font-medium text-foreground hover:underline"
+                >
                   {settings.email}
                 </a>
               </div>
@@ -159,12 +215,15 @@ function ContactPage() {
             <h3 className="font-sans text-lg font-bold text-foreground">Request an Eye Checkup</h3>
           </div>
           <p className="text-xs text-muted-foreground mb-6">
-            Leave your contact details and preferred time. Our optometrist will hold a slot for your computerized vision examination.
+            Leave your contact details and preferred time. Our optometrist will hold a slot for your
+            computerized vision examination.
           </p>
 
           {submitted ? (
             <div className="rounded-2xl bg-emerald-50 p-6 text-center dark:bg-emerald-950/20">
-              <p className="font-bold text-emerald-800 dark:text-emerald-300">Appointment Request Sent!</p>
+              <p className="font-bold text-emerald-800 dark:text-emerald-300">
+                Appointment Request Sent!
+              </p>
               <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400">
                 We have registered your checkup request and will contact you shortly to confirm.
               </p>
@@ -180,7 +239,9 @@ function ContactPage() {
           ) : (
             <form onSubmit={submit} noValidate className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="name" className="text-xs font-semibold">Your Full Name *</Label>
+                <Label htmlFor="name" className="text-xs font-semibold">
+                  Your Full Name *
+                </Label>
                 <Input
                   id="name"
                   value={form.name}
@@ -193,7 +254,9 @@ function ContactPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="phone" className="text-xs font-semibold">Mobile Number *</Label>
+                <Label htmlFor="phone" className="text-xs font-semibold">
+                  Mobile Number *
+                </Label>
                 <Input
                   id="phone"
                   inputMode="tel"
@@ -207,7 +270,9 @@ function ContactPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="time" className="text-xs font-semibold">Preferred Date / Time Slot (optional)</Label>
+                <Label htmlFor="time" className="text-xs font-semibold">
+                  Preferred Date / Time Slot (optional)
+                </Label>
                 <Input
                   id="time"
                   value={form.preferredTime}
@@ -218,7 +283,9 @@ function ContactPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="notes" className="text-xs font-semibold">Special Notes / Frame Requirements</Label>
+                <Label htmlFor="notes" className="text-xs font-semibold">
+                  Special Notes / Frame Requirements
+                </Label>
                 <Textarea
                   id="notes"
                   value={form.notes}
@@ -228,12 +295,17 @@ function ContactPage() {
                 />
               </div>
 
-              <Button type="submit" size="lg" className="w-full rounded-xl font-semibold shadow-xs bg-primary hover:bg-primary/90 text-primary-foreground h-12">
+              <Button
+                type="submit"
+                size="lg"
+                className="w-full rounded-xl font-semibold shadow-xs bg-primary hover:bg-primary/90 text-primary-foreground h-12"
+              >
                 Submit Checkup Request
               </Button>
 
               <p className="text-[11px] text-center text-muted-foreground">
-                Free vision checkup for Care Plus ₹10/month members. Non-members charged standard ₹150 store rate.
+                Free vision checkup for Care Plus ₹20/month members. Non-members charged standard
+                ₹150 store rate.
               </p>
             </form>
           )}

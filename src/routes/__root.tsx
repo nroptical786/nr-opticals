@@ -85,9 +85,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { name: "apple-mobile-web-app-title", content: "OptiCare" },
       { title: "OptiCare — Eye checkups & eyewear" },
-      { name: "description", content: "OptiCare optical shop: eye checkups, frames, lenses and a ₹10/month membership." },
+      {
+        name: "description",
+        content: "OptiCare optical shop: eye checkups, frames, lenses and a ₹20/month membership.",
+      },
       { property: "og:title", content: "OptiCare — Eye checkups & eyewear" },
-      { property: "og:description", content: "Eye checkups, frames, lenses and a ₹10/month membership." },
+      {
+        property: "og:description",
+        content: "Eye checkups, frames, lenses and a ₹20/month membership.",
+      },
       { property: "og:type", content: "website" },
       { property: "og:image", content: "/opticare-logo.png" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -135,7 +141,7 @@ function RootComponent() {
 
   useEffect(() => {
     // Register PWA Service Worker in production/supporting browsers
-    if ("serviceWorker" in navigator && process.env.NODE_ENV !== "test") {
+    if ("serviceWorker" in navigator && process.env["NODE_ENV"] !== "test") {
       navigator.serviceWorker
         .register("/sw.js")
         .then((reg) => {

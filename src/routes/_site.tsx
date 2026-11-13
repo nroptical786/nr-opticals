@@ -23,7 +23,11 @@ function AccountButtons({ onNav }: { onNav?: () => void }) {
   const { role } = useStore();
   if (role === "master_admin") {
     return (
-      <Button asChild onClick={onNav} className="shadow-xs bg-indigo-600 hover:bg-indigo-700 text-white">
+      <Button
+        asChild
+        onClick={onNav}
+        className="shadow-xs bg-indigo-600 hover:bg-indigo-700 text-white"
+      >
         <Link to="/admin/master">
           <ShieldAlert className="mr-1.5 size-4" /> Master Admin
         </Link>
@@ -51,8 +55,12 @@ function AccountButtons({ onNav }: { onNav?: () => void }) {
       <Button variant="ghost" asChild onClick={onNav}>
         <Link to="/login">Log in</Link>
       </Button>
-      <Button asChild onClick={onNav} className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs">
-        <Link to="/register">Join for ₹10</Link>
+      <Button
+        asChild
+        onClick={onNav}
+        className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs"
+      >
+        <Link to="/register">Join for ₹20</Link>
       </Button>
     </div>
   );
@@ -172,8 +180,8 @@ function SiteLayout() {
 
         <div className="container-page flex flex-col items-center justify-between gap-3 border-t border-border/80 py-5 text-xs text-muted-foreground sm:flex-row">
           <span>
-            © {new Date().getFullYear()} {settings.shopName}. All rights reserved. Optical records are kept for
-            reference only and do not constitute medical diagnosis.
+            © {new Date().getFullYear()} {settings.shopName}. All rights reserved. Optical records
+            are kept for reference only and do not constitute medical diagnosis.
           </span>
           <span className="shrink-0 font-medium">Built by Ibrahim Labs</span>
         </div>

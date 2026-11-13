@@ -1,4 +1,5 @@
 # Supabase Backend & Database Setup Guide
+
 **Project:** OptiCare Optical Shop Manager  
 **Engineering:** Built by Ibrahim Labs
 
@@ -29,21 +30,21 @@ This guide explains how to connect OptiCare to a live Supabase PostgreSQL instan
 
 ## 3. Row Level Security (RLS) Policies Overview
 
-| Table | Public Access | Customer Access | Admin Access |
-|---|---|---|---|
-| `profiles` | Insert (on signup) | Select & Update own record | Full management |
-| `services` | Read active | Read active | Full management |
-| `offers` | Read active & published | Read active & published | Full management |
-| `videos` | Read active | Read active | Full management |
-| `membership_plans` | Read active | Read active | Full management |
-| `subscriptions` | None | Read own subscription | Full management |
-| `payments` | None | Read own payments | Full management |
-| `visits` | None | Read own visits | Full management |
-| `prescriptions` | None | Read own prescriptions | Full management |
-| `appointments` | None | Read, create & cancel own | Full management |
-| `purchases` | None | Read own purchases | Full management |
-| `audit_logs` | None | None | Read only |
-| `webhook_events` | None | None | Read only |
+| Table              | Public Access           | Customer Access            | Admin Access    |
+| ------------------ | ----------------------- | -------------------------- | --------------- |
+| `profiles`         | Insert (on signup)      | Select & Update own record | Full management |
+| `services`         | Read active             | Read active                | Full management |
+| `offers`           | Read active & published | Read active & published    | Full management |
+| `videos`           | Read active             | Read active                | Full management |
+| `membership_plans` | Read active             | Read active                | Full management |
+| `subscriptions`    | None                    | Read own subscription      | Full management |
+| `payments`         | None                    | Read own payments          | Full management |
+| `visits`           | None                    | Read own visits            | Full management |
+| `prescriptions`    | None                    | Read own prescriptions     | Full management |
+| `appointments`     | None                    | Read, create & cancel own  | Full management |
+| `purchases`        | None                    | Read own purchases         | Full management |
+| `audit_logs`       | None                    | None                       | Read only       |
+| `webhook_events`   | None                    | None                       | Read only       |
 
 ---
 
@@ -61,8 +62,10 @@ For security, **public self-registration never grants admin privileges**. To pro
 ## 5. Environment Variables Configuration
 
 Copy `.env.example` to `.env`:
+
 ```env
 VITE_SUPABASE_URL=https://your-project-id.supabase.co
 VITE_SUPABASE_ANON_KEY=eyJhbGciOi...
 ```
+
 Once configured, restart the dev server or rebuild. OptiCare will immediately switch from Local Demo Mode to Live Supabase Mode.

@@ -1,7 +1,19 @@
 import { Link, Outlet, useNavigate } from "@tanstack/react-router";
 import {
-  CalendarDays, CreditCard, LayoutDashboard, LogOut, Play, Settings, ShieldCheck, Tag, Users,
-  Eye, User, Home, Menu, ShieldAlert
+  CalendarDays,
+  CreditCard,
+  LayoutDashboard,
+  LogOut,
+  Play,
+  Settings,
+  ShieldCheck,
+  Tag,
+  Users,
+  Eye,
+  User,
+  Home,
+  Menu,
+  ShieldAlert,
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -76,7 +88,8 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
           {kind === "admin" ? "OptiCare Shop Manager" : "OptiCare Customer Portal"}
         </h1>
         <p className="max-w-md text-sm text-muted-foreground leading-relaxed">
-          You are currently in guest mode. Please sign in to access your {kind === "admin" ? "shop administration" : "customer vision records"}.
+          You are currently in guest mode. Please sign in to access your{" "}
+          {kind === "admin" ? "shop administration" : "customer vision records"}.
         </p>
         <div className="flex flex-wrap gap-2 pt-2">
           <Button asChild className="bg-primary text-primary-foreground hover:bg-primary/90">
@@ -94,10 +107,7 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
   const nav =
     kind === "admin"
       ? s.role === "master_admin"
-        ? [
-            ...baseAdminNav,
-            { to: "/admin/master", label: "Master Control", icon: ShieldAlert },
-          ]
+        ? [...baseAdminNav, { to: "/admin/master", label: "Master Control", icon: ShieldAlert }]
         : baseAdminNav
       : customerNav;
 
@@ -106,8 +116,8 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
     s.role === "master_admin"
       ? s.currentAccount?.name || "Master Admin"
       : kind === "admin"
-      ? s.currentAccount?.name || "Shop Admin"
-      : currentCustomer?.name ?? "Member";
+        ? s.currentAccount?.name || "Shop Admin"
+        : (currentCustomer?.name ?? "Member");
 
   const signOut = () => {
     s.signOut();
@@ -128,8 +138,8 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
           {s.role === "master_admin"
             ? "MASTER ADMIN"
             : kind === "admin"
-            ? "STORE MANAGER"
-            : "CUSTOMER PORTAL"}
+              ? "STORE MANAGER"
+              : "CUSTOMER PORTAL"}
         </span>
       </div>
 
@@ -150,7 +160,12 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
       </nav>
 
       <div className="mt-auto pt-8 border-t border-border flex flex-col gap-1">
-        <Button variant="ghost" size="sm" asChild className="w-full justify-start text-xs text-muted-foreground">
+        <Button
+          variant="ghost"
+          size="sm"
+          asChild
+          className="w-full justify-start text-xs text-muted-foreground"
+        >
           <Link to="/">
             <Home className="mr-2 size-4" /> Public Website
           </Link>
@@ -204,7 +219,12 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
                 {s.settings.shopName}
                 <span className="hidden font-normal text-muted-foreground sm:inline">
                   {" "}
-                  / {s.role === "master_admin" ? "Master Control" : kind === "admin" ? "Shop Administration" : "Customer Portal"}
+                  /{" "}
+                  {s.role === "master_admin"
+                    ? "Master Control"
+                    : kind === "admin"
+                      ? "Shop Administration"
+                      : "Customer Portal"}
                 </span>
               </span>
             </div>

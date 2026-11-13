@@ -32,7 +32,7 @@ describe("Razorpay Integration & Security", () => {
       keyData,
       { name: "HMAC", hash: "SHA-256" },
       false,
-      ["sign"]
+      ["sign"],
     );
     const signatureBuffer = await crypto.subtle.sign("HMAC", cryptoKey, encoder.encode(rawBody));
     const expectedHex = Array.from(new Uint8Array(signatureBuffer))
@@ -44,7 +44,11 @@ describe("Razorpay Integration & Security", () => {
     expect(isValid).toBe(true);
 
     // Tampered body or secret should fail
-    const isTampered = await verifyWebhookSignature(rawBody + "tampered", expectedHex, webhookSecret);
+    const isTampered = await verifyWebhookSignature(
+      rawBody + "tampered",
+      expectedHex,
+      webhookSecret,
+    );
     expect(isTampered).toBe(false);
 
     const isWrongSecret = await verifyWebhookSignature(rawBody, expectedHex, "wrong_secret");

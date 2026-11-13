@@ -57,7 +57,15 @@ export interface RazorpayWebhookEvent {
         id: string;
         plan_id: string;
         customer_id?: string;
-        status: "created" | "authenticated" | "active" | "pending" | "halted" | "cancelled" | "completed" | "expired";
+        status:
+          | "created"
+          | "authenticated"
+          | "active"
+          | "pending"
+          | "halted"
+          | "cancelled"
+          | "completed"
+          | "expired";
         current_start: number;
         current_end: number;
         charge_at: number;
@@ -82,13 +90,13 @@ export interface RazorpayWebhookEvent {
 }
 
 export const isRazorpayConfigured = Boolean(
-  typeof import.meta.env.VITE_RAZORPAY_KEY_ID === "string" &&
-    import.meta.env.VITE_RAZORPAY_KEY_ID.length > 5 &&
-    !import.meta.env.VITE_RAZORPAY_KEY_ID.includes("your-key")
+  typeof import.meta.env["VITE_RAZORPAY_KEY_ID"] === "string" &&
+  import.meta.env["VITE_RAZORPAY_KEY_ID"].length > 5 &&
+  !import.meta.env["VITE_RAZORPAY_KEY_ID"].includes("your-key"),
 );
 
 export function getRazorpayKey(): string | null {
-  return isRazorpayConfigured ? (import.meta.env.VITE_RAZORPAY_KEY_ID as string) : null;
+  return isRazorpayConfigured ? (import.meta.env["VITE_RAZORPAY_KEY_ID"] as string) : null;
 }
 
 /**
@@ -118,7 +126,7 @@ export function loadRazorpayScript(): Promise<boolean> {
 export async function verifyWebhookSignature(
   rawBody: string,
   signature: string,
-  webhookSecret: string
+  webhookSecret: string,
 ): Promise<boolean> {
   if (!rawBody || !signature || !webhookSecret) return false;
   try {
@@ -129,7 +137,7 @@ export async function verifyWebhookSignature(
       keyData,
       { name: "HMAC", hash: "SHA-256" },
       false,
-      ["sign"]
+      ["sign"],
     );
     const signatureBuffer = await crypto.subtle.sign("HMAC", cryptoKey, encoder.encode(rawBody));
     const computedSignature = Array.from(new Uint8Array(signatureBuffer))
@@ -147,7 +155,7 @@ export async function verifyWebhookSignature(
  * Maps Razorpay subscription status to OptiCare subscription status
  */
 export function mapRazorpayStatus(
-  rzpStatus: string
+  rzpStatus: string,
 ): "active" | "past_due" | "cancelled" | "expired" | "pending_auth" | "failed" {
   switch (rzpStatus) {
     case "active":

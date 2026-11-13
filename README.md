@@ -1,4 +1,5 @@
 # OptiCare — Optical Shop & Customer Manager
+
 > **Production-Oriented PWA | Built by Ibrahim Labs**
 
 OptiCare is a high-performance Progressive Web Application (PWA) designed for a single physical optical store and eye-care business. It combines a public storefront, a self-service customer portal, and a store administration manager with optical prescription tracking and a ₹10/month recurring membership.
@@ -8,6 +9,7 @@ OptiCare is a high-performance Progressive Web Application (PWA) designed for a 
 ## ✨ Features & Architecture
 
 ### 1. 🌐 Public Website & Storefront
+
 - **Branded Showcase:** Modern hero section with official OptiCare identity, computerized vision checkup highlights, and featured spectacle collections.
 - **₹10/Month Membership:** Clear pricing, member perks (free 6-month checkups, frame/lens discounts), and online signup.
 - **Promotional Offers:** Real-time published promotions with member-only discount indicators.
@@ -16,6 +18,7 @@ OptiCare is a high-performance Progressive Web Application (PWA) designed for a 
 - **Legal & Compliance:** Dedicated Privacy Policy, Terms of Service with optical non-diagnostic disclaimer, and Cancellation & Refund Policy.
 
 ### 2. 👤 Customer Portal (`/portal`)
+
 - **Self-Service Overview:** Quick statistics on checkup history, active appointments, and membership status.
 - **₹10/Month Membership Hub:** Active mandate status, renewal dates, payment method, auto-pay setup, and transparent cancellation.
 - **Optical Prescription History:** Structured Right Eye (OD) and Left Eye (OS) Sphere (SPH), Cylinder (CYL), AXIS, Pupillary Distance (PD in mm), Near Addition (ADD), and prescribing optometrist.
@@ -24,6 +27,7 @@ OptiCare is a high-performance Progressive Web Application (PWA) designed for a 
 - **Appointment Scheduling:** Book vision testing and frame fittings directly from the portal.
 
 ### 3. 🛡️ Store Administration Manager (`/admin`)
+
 - **Financial Analytics & KPIs:** Gross revenue, refunds, net collections, active/past-due subscriptions, and customizable date range filters (Today, Last 7 Days, This Month, Previous Month, All-Time).
 - **Customer Directory & Timeline:** Comprehensive customer profile with unified chronological timeline (account creation, checkups, prescriptions, purchases, payments, and audit logs).
 - **Subscription Management:** Status synchronization, past-due mandate tracking, and authorized cancellation workflows.
@@ -55,9 +59,11 @@ OptiCare is a high-performance Progressive Web Application (PWA) designed for a 
 ## 🚀 Quick Start
 
 ### Prerequisites
+
 - Node.js 20+ or Bun 1.2+
 
 ### 1. Install Dependencies
+
 ```bash
 bun install
 # or
@@ -65,21 +71,27 @@ npm install
 ```
 
 ### 2. Configure Environment (Optional)
+
 Copy `.env.example` to `.env`:
+
 ```bash
 cp .env.example .env
 ```
-*(If no environment keys are supplied, OptiCare automatically runs in zero-configuration Local Demo Mode with full browser persistence.)*
+
+_(If no environment keys are supplied, OptiCare automatically runs in zero-configuration Local Demo Mode with full browser persistence.)_
 
 ### 3. Start Development Server
+
 ```bash
 bun run dev
 # or
 npm run dev
 ```
+
 Open **[http://localhost:8080](http://localhost:8080)** in your browser.
 
 ### 4. Run Automated Tests
+
 ```bash
 bun run test
 # or
@@ -87,6 +99,7 @@ npm run test
 ```
 
 ### 5. Build for Production
+
 ```bash
 bun run build
 # or
