@@ -120,8 +120,8 @@ function SiteLayout() {
         </div>
       </header>
 
-      {/* Content Area with Bottom Padding for Floating Navigation Bar */}
-      <main className="flex-1 pb-32 md:pb-0">
+      {/* Content Area with Generous Bottom Padding for Floating iPhone Glass Navigation */}
+      <main className="flex-1 pb-36 md:pb-0">
         <Outlet />
       </main>
 

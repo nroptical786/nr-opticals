@@ -115,6 +115,48 @@ describe("Mobile Floating Navigation & Touch Geometry", () => {
       ).toBe(true);
     });
   });
+
+  it("features iOS Liquid Glass styling with backdrop blur and specular reflections", () => {
+    const { container } = render(
+      <StoreProvider>
+        <MobileFloatingNav kind="public" />
+      </StoreProvider>,
+    );
+    const nav = container.querySelector("nav");
+    expect(nav?.className).toContain("backdrop-blur-2xl");
+    expect(nav?.className).toContain("bg-white/85");
+    expect(nav?.className).toContain("border-white/60");
+    expect(nav?.className).toContain("rounded-[28px]");
+  });
+
+  it("renders an active rounded highlight capsule around both icon and label for the active route", () => {
+    const { container } = render(
+      <StoreProvider>
+        <MobileFloatingNav kind="public" />
+      </StoreProvider>,
+    );
+    const activeLink = container.querySelector('nav a[aria-current="page"]');
+    expect(activeLink).not.toBeNull();
+    expect(activeLink?.getAttribute("aria-label")).toBe("Home");
+
+    // Rounded highlight capsule must wrap both icon and label with luminous gradient
+    const highlightCapsule = activeLink?.querySelector("div");
+    expect(highlightCapsule?.className).toContain("rounded-[20px]");
+    expect(highlightCapsule?.className).toContain("bg-gradient-to-b");
+    expect(highlightCapsule?.className).toContain("from-primary");
+    expect(highlightCapsule?.className).toContain("text-white");
+  });
+
+  it("allocates equal 5-column grid layout for seamless responsiveness across 320px to 430px screen widths", () => {
+    const { container } = render(
+      <StoreProvider>
+        <MobileFloatingNav kind="customer" />
+      </StoreProvider>,
+    );
+    const grid = container.querySelector("nav > div");
+    expect(grid?.className).toContain("grid-cols-5");
+    expect(grid?.querySelectorAll("a").length).toBe(5);
+  });
 });
 
 describe("Smart PWA Install Visibility", () => {

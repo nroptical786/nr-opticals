@@ -257,7 +257,7 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
           </div>
         </header>
 
-        <main className="mx-auto max-w-7xl w-full flex-1 space-y-6 p-5 lg:p-8">
+        <main className="mx-auto max-w-7xl w-full flex-1 space-y-6 p-5 pb-36 md:p-6 md:pb-8 lg:p-8">
           <Outlet />
         </main>
       </div>
