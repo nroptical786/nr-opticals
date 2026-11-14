@@ -35,6 +35,38 @@ export function calculatePartnerShare(grossAmount: number, gatewayFee = 0.47, ta
   };
 }
 
+/**
+ * Resolves the canonical production or environment-aware URL for QR codes.
+ * Ensures scanning with Google Lens, Android/iOS camera never targets localhost.
+ */
+export function resolveCanonicalAppUrl(requestOrigin?: string): string {
+  let candidate =
+    process.env["VITE_APP_URL"] ||
+    process.env["NEXT_PUBLIC_APP_URL"] ||
+    process.env["VERCEL_PROJECT_PRODUCTION_URL"] ||
+    process.env["VERCEL_URL"] ||
+    "";
+
+  if (candidate.trim()) {
+    candidate = candidate.trim();
+    if (!candidate.startsWith("http://") && !candidate.startsWith("https://")) {
+      candidate = `https://${candidate}`;
+    }
+    return candidate.replace(/\/+$/, "");
+  }
+
+  if (
+    requestOrigin &&
+    !requestOrigin.includes("localhost") &&
+    !requestOrigin.includes("127.0.0.1") &&
+    !requestOrigin.includes("0.0.0.0")
+  ) {
+    return requestOrigin.replace(/\/+$/, "");
+  }
+
+  return "https://opticare-shop-manager.vercel.app";
+}
+
 export async function handleApiRequest(request: Request, _env: unknown): Promise<Response | null> {
   const url = new URL(request.url);
 
@@ -528,18 +560,21 @@ export async function handleApiRequest(request: Request, _env: unknown): Promise
       if (supabase) {
         const { data: currentSettings } = await supabase
           .from("shop_settings")
-          .select("membership_price")
-          .single();
+          .select("id, membership_price")
+          .limit(1)
+          .maybeSingle();
 
         const oldPrice = currentSettings?.membership_price || 20;
 
-        await supabase
-          .from("shop_settings")
-          .update({
-            membership_price: body.newPrice,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", "main_store");
+        if (currentSettings?.id) {
+          await supabase
+            .from("shop_settings")
+            .update({
+              membership_price: body.newPrice,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", currentSettings.id);
+        }
 
         await supabase.from("pricing_history").insert({
           plan_code: body.planCode || "opticare_monthly_20",
@@ -710,9 +745,9 @@ export async function handleApiRequest(request: Request, _env: unknown): Promise
 
       const rawToken = crypto.randomBytes(32).toString("hex");
       const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
-      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
 
-      const appBaseUrl = process.env["VITE_APP_URL"] || url.origin || "http://localhost:8080";
+      const appBaseUrl = resolveCanonicalAppUrl(url.origin);
       const activationUrl = `${appBaseUrl}/activate?token=${rawToken}`;
       const qrDataUrl = await QRCode.toDataURL(activationUrl, {
         width: 320,

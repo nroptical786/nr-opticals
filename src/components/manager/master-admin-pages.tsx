@@ -231,7 +231,7 @@ function MasterDashboardOverview() {
             <div className="flex items-center justify-between py-2.5">
               <span className="text-muted-foreground">PIN Cryptography</span>
               <span className="font-semibold text-emerald-600">
-                Salted SHA-256 Web Crypto (Active)
+                Hardened PBKDF2 (100k Iterations, Active)
               </span>
             </div>
             <div className="flex items-center justify-between py-2.5">

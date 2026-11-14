@@ -28,6 +28,7 @@ import {
   ShieldAlert,
   Lock,
   QrCode,
+  Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -1334,6 +1335,7 @@ export function AdminVideos() {
 export function AdminSettings() {
   const s = useStore();
   const [f, setF] = useState<ShopSettings>({ ...s.settings });
+  const [saving, setSaving] = useState(false);
 
   return (
     <>
@@ -1343,10 +1345,21 @@ export function AdminSettings() {
       />
 
       <form
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          s.updateSettings(f);
-          toast.success("Shop settings updated successfully");
+          setSaving(true);
+          try {
+            const res = await s.updateSettings(f);
+            if (res && !res.success) {
+              toast.error(`Unable to save shop settings: ${res.error || "Database error"}`);
+            } else {
+              toast.success("Shop settings updated successfully and persisted to database");
+            }
+          } catch {
+            toast.error("Unable to save changes. Please try again.");
+          } finally {
+            setSaving(false);
+          }
         }}
         className="max-w-3xl space-y-8"
       >
@@ -1431,19 +1444,26 @@ export function AdminSettings() {
         <div className="flex items-center gap-3">
           <Button
             type="submit"
+            disabled={saving}
             className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs"
           >
-            <Save className="mr-1.5 size-4" /> Save Shop Settings
+            {saving ? (
+              <Loader2 className="mr-1.5 size-4 animate-spin" />
+            ) : (
+              <Save className="mr-1.5 size-4" />
+            )}
+            {saving ? "Saving Changes…" : "Save Shop Settings"}
           </Button>
           <Button
             type="button"
             variant="outline"
+            disabled={saving}
             onClick={() => {
-              s.resetDemoData();
-              toast.success("Demo database reset to factory state");
+              setF({ ...s.settings });
+              toast.info("Reverted unsaved changes to active settings");
             }}
           >
-            <RotateCcw className="mr-1.5 size-4" /> Reset Demo Data
+            <RotateCcw className="mr-1.5 size-4" /> Revert Changes
           </Button>
         </div>
       </form>

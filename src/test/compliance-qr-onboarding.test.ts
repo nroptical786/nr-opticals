@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import crypto from "node:crypto";
 import { generateSalt, hashPin, verifyPin } from "@/lib/auth-crypto";
+import { resolveCanonicalAppUrl } from "@/lib/server-api";
 
 describe("Strict 3-Role Model & Access Governance", () => {
   const ALLOWED_ROLES = ["customer", "admin", "master_admin"] as const;
@@ -36,6 +37,24 @@ describe("QR Single-Use Activation Token & Crypto Hashing", () => {
     const h1 = crypto.createHash("sha256").update(t1).digest("hex");
     const h2 = crypto.createHash("sha256").update(t2).digest("hex");
     expect(h1).not.toBe(h2);
+  });
+
+  it("resolves canonical production Vercel URL and never generates localhost for phone scanners", () => {
+    // 1. When origin is localhost and no env, falls back to canonical Vercel production domain
+    const localFallback = resolveCanonicalAppUrl("http://localhost:8080");
+    expect(localFallback).toBe("https://opticare-shop-manager.vercel.app");
+    expect(localFallback).not.toContain("localhost");
+
+    // 2. When request comes from live Vercel domain, uses that domain
+    const vercelProd = resolveCanonicalAppUrl("https://opticare-shop-manager.vercel.app");
+    expect(vercelProd).toBe("https://opticare-shop-manager.vercel.app");
+
+    // 3. Normalizes domains without protocol
+    const originalEnv = process.env["VITE_APP_URL"];
+    process.env["VITE_APP_URL"] = "custom-optical.vercel.app";
+    const customResolved = resolveCanonicalAppUrl("http://localhost:8080");
+    expect(customResolved).toBe("https://custom-optical.vercel.app");
+    process.env["VITE_APP_URL"] = originalEnv;
   });
 });
 

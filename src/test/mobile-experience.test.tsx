@@ -80,6 +80,23 @@ describe("Mobile Floating Navigation & Touch Geometry", () => {
     expect(labels).toContain("Settings");
   });
 
+  it("renders 5 primary master admin portal items in master admin workspace", () => {
+    const { container } = render(
+      <StoreProvider>
+        <MobileFloatingNav kind="master_admin" />
+      </StoreProvider>,
+    );
+    const links = container.querySelectorAll("nav a");
+    expect(links.length).toBe(5);
+
+    const labels = Array.from(links).map((l) => l.getAttribute("aria-label"));
+    expect(labels).toContain("Dashboard");
+    expect(labels).toContain("Clients");
+    expect(labels).toContain("Members");
+    expect(labels).toContain("Control");
+    expect(labels).toContain("Settings");
+  });
+
   it("has enlarged capsule height (76-80px) and minimum 44px touch targets", () => {
     const { container } = render(
       <StoreProvider>

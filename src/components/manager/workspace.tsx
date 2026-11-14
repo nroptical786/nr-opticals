@@ -18,7 +18,7 @@ import {
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { DemoNotice, Logo, OfflineNotice } from "@/components/shared";
+import { Logo, OfflineNotice } from "@/components/shared";
 import { MobileFloatingNav } from "@/components/mobile-floating-nav";
 import { useStore } from "@/lib/store";
 
@@ -235,9 +235,13 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
               <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-2xs">
                 Master Admin
               </span>
+            ) : kind === "admin" ? (
+              <span className="rounded-full bg-primary/10 border border-primary/20 px-2.5 py-0.5 text-[10px] font-bold text-primary">
+                Store Admin
+              </span>
             ) : (
-              <span className="rounded-full border border-sky/25 bg-sky-soft px-2.5 py-0.5 text-[10px] font-bold text-sky">
-                {s.isSupabaseLive ? "Supabase Connected" : "Local Mode"}
+              <span className="rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                Care Member
               </span>
             )}
             <span className="hidden text-xs font-semibold text-foreground sm:block">{name}</span>
@@ -254,17 +258,14 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
         </header>
 
         <main className="mx-auto max-w-7xl w-full flex-1 space-y-6 p-5 lg:p-8">
-          <DemoNotice>
-            {s.isSupabaseLive
-              ? "Live Supabase backend connected. Changes persist to your cloud PostgreSQL database."
-              : "Local Demo Mode: Changes are preserved in browser storage across refreshes. Connect Supabase to persist in Postgres."}
-          </DemoNotice>
           <Outlet />
         </main>
       </div>
 
       {/* Floating Glass Bottom Navigation for Mobile App Workspaces */}
-      <MobileFloatingNav kind={kind} />
+      <MobileFloatingNav
+        kind={kind === "admin" && s.role === "master_admin" ? "master_admin" : kind}
+      />
     </div>
   );
 }

@@ -1088,7 +1088,7 @@ function useAppState() {
       return { data: {}, error: null };
     },
 
-    updateSettings: (s: ShopSettings) => {
+    updateSettings: async (s: ShopSettings): Promise<{ success: boolean; error?: string }> => {
       // SECURITY: If role is not master_admin and membershipPrice is being altered,
       // preserve the existing authorized membershipPrice.
       let effectiveSettings = s;
@@ -1105,9 +1105,14 @@ function useAppState() {
       logAuditEvent("Shop settings updated");
 
       if (isSupabaseConfigured && supabase) {
-        supabase
-          .from("shop_settings")
-          .update({
+        try {
+          const { data: existingRow } = await supabase
+            .from("shop_settings")
+            .select("id")
+            .limit(1)
+            .maybeSingle();
+
+          const payload = {
             shop_name: effectiveSettings.shopName,
             tagline: effectiveSettings.tagline,
             address: effectiveSettings.address,
@@ -1121,12 +1126,31 @@ function useAppState() {
             lockout_threshold: effectiveSettings.lockoutThreshold,
             lockout_duration_minutes: effectiveSettings.lockoutDurationMinutes,
             updated_at: new Date().toISOString(),
-          })
-          .eq("id", "main_store")
-          .then(({ error }) => {
-            if (error) console.warn("Supabase update settings error:", error);
-          });
+          };
+
+          if (existingRow?.id) {
+            const { error: updErr } = await supabase
+              .from("shop_settings")
+              .update(payload)
+              .eq("id", existingRow.id);
+            if (updErr) {
+              console.error("Supabase update settings error:", updErr);
+              return { success: false, error: updErr.message };
+            }
+          } else {
+            const { error: insErr } = await supabase.from("shop_settings").insert(payload);
+            if (insErr) {
+              console.error("Supabase insert settings error:", insErr);
+              return { success: false, error: insErr.message };
+            }
+          }
+          return { success: true };
+        } catch (err: unknown) {
+          console.error("Settings persistence error:", err);
+          return { success: false, error: (err as Error).message };
+        }
       }
+      return { success: true };
     },
 
     /**
@@ -1195,19 +1219,29 @@ function useAppState() {
         );
       }
 
-      if (isSupabaseConfigured && supabase) {
-        supabase
+      const client = supabase;
+      if (isSupabaseConfigured && client) {
+        client
           .from("shop_settings")
-          .update({
-            membership_price: newPrice,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", "main_store")
-          .then(({ error }) => {
-            if (error) console.warn("Supabase update price error:", error);
+          .select("id")
+          .limit(1)
+          .maybeSingle()
+          .then(({ data: row }) => {
+            if (row?.id) {
+              client
+                .from("shop_settings")
+                .update({
+                  membership_price: newPrice,
+                  updated_at: new Date().toISOString(),
+                })
+                .eq("id", row.id)
+                .then(({ error }) => {
+                  if (error) console.warn("Supabase update price error:", error);
+                });
+            }
           });
 
-        supabase
+        client
           .from("membership_plans")
           .update({
             amount_inr: newPrice,
@@ -1227,28 +1261,41 @@ function useAppState() {
       logAuditEvent(`Customer profile updated: ${c.name}`, c.id);
 
       if (isSupabaseConfigured && supabase && isUuid(c.id)) {
+        const sanitizedPhone = c.phone.replace(/\D/g, "");
+        const safeEmail =
+          c.email && c.email.includes("@")
+            ? c.email.trim()
+            : `${sanitizedPhone || "customer"}@opticare.local`;
+
         supabase
           .from("profiles")
           .update({
-            name: c.name,
-            phone: c.phone,
-            email: c.email || null,
-            city: c.city || null,
+            name: c.name.trim(),
+            phone: c.phone.trim(),
+            email: safeEmail,
+            city: c.city || "",
             notes: c.notes || null,
             updated_at: new Date().toISOString(),
           })
           .eq("id", c.id)
           .then(({ error }) => {
-            if (error) console.warn("Supabase update profile error:", error);
+            if (error) console.error("Supabase update profile error:", error);
           });
       }
     },
 
     addCustomer: (c: Omit<Customer, "id" | "joinedAt">) => {
-      const id = uid("c");
+      const id =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : uid("c");
       const newCustomer: Customer = { ...c, id, joinedAt: today() };
+      const subId =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : uid("s");
       const newSub: Subscription = {
-        id: uid("s"),
+        id: subId,
         customerId: id,
         status: "active",
         startedAt: today(),
@@ -1269,19 +1316,24 @@ function useAppState() {
       logAuditEvent(`Customer registered: ${newCustomer.name}`, id);
 
       if (isSupabaseConfigured && supabase) {
+        const sanitizedPhone = c.phone.replace(/\D/g, "");
+        const safeEmail =
+          c.email && c.email.includes("@")
+            ? c.email.trim()
+            : `${sanitizedPhone || "customer"}@opticare.local`;
+
         supabase
           .from("profiles")
           .insert({
             id,
-            name: c.name,
-            phone: c.phone,
-            email: c.email || null,
-            city: c.city || null,
-            status: "active",
+            name: c.name.trim(),
+            phone: c.phone.trim(),
+            email: safeEmail,
+            city: c.city || "",
             notes: c.notes || null,
           })
           .then(({ error }) => {
-            if (error) console.warn("Supabase insert profile error:", error);
+            if (error) console.error("Supabase insert profile error:", error);
           });
 
         supabase
@@ -1295,7 +1347,7 @@ function useAppState() {
             price_inr: newSub.price,
           })
           .then(({ error }) => {
-            if (error) console.warn("Supabase insert subscription error:", error);
+            if (error) console.error("Supabase insert subscription error:", error);
           });
       }
 

@@ -28,7 +28,7 @@ export function MobileFloatingNav({
   kind = "public",
   className,
 }: {
-  kind?: "public" | "customer" | "admin";
+  kind?: "public" | "customer" | "admin" | "master_admin";
   className?: string;
 }) {
   const location = useLocation();
@@ -51,6 +51,7 @@ export function MobileFloatingNav({
           ? "Account"
           : "Sign In";
 
+  // 1. PUBLIC WEBSITE: Exactly 5 items (Home, Services, Offers, Care Plus, Account)
   const publicItems: NavItem[] = [
     { to: "/", label: "Home", icon: Home, exact: true },
     { to: "/services", label: "Services", icon: Glasses },
@@ -59,6 +60,8 @@ export function MobileFloatingNav({
     { to: accountLink, label: accountLabel, icon: UserRound },
   ];
 
+  // 2. CUSTOMER DASHBOARD: Exactly 5 items (Overview, Pass, Records, Visits, Profile)
+  // Secondary features (Payments, Benefits) remain accessible in sidebar/menu and overview cards
   const customerItems: NavItem[] = [
     { to: "/portal", label: "Overview", icon: LayoutDashboard, exact: true },
     { to: "/portal/membership", label: "₹20 Pass", shortLabel: "Pass", icon: ShieldCheck },
@@ -67,36 +70,46 @@ export function MobileFloatingNav({
     { to: "/portal/profile", label: "Profile", icon: UserRound },
   ];
 
-  const adminItems: NavItem[] =
-    role === "master_admin"
-      ? [
-          {
-            to: "/admin",
-            label: "Dashboard",
-            shortLabel: "Dash",
-            icon: LayoutDashboard,
-            exact: true,
-          },
-          { to: "/admin/customers", label: "Clients", icon: Users },
-          { to: "/admin/subscriptions", label: "Members", icon: ShieldCheck },
-          { to: "/admin/payments", label: "Billing", icon: CreditCard },
-          { to: "/admin/master", label: "Control", shortLabel: "Master", icon: ShieldCheck },
-        ]
-      : [
-          {
-            to: "/admin",
-            label: "Dashboard",
-            shortLabel: "Dash",
-            icon: LayoutDashboard,
-            exact: true,
-          },
-          { to: "/admin/customers", label: "Clients", icon: Users },
-          { to: "/admin/subscriptions", label: "Members", icon: ShieldCheck },
-          { to: "/admin/payments", label: "Billing", icon: CreditCard },
-          { to: "/admin/settings", label: "Settings", icon: Settings },
-        ];
+  // 3. STORE ADMIN DASHBOARD: Exactly 5 items (Dashboard, Clients, Members, Billing, Settings)
+  // Secondary features (Offers, Videos) remain accessible in sidebar/menu
+  const adminItems: NavItem[] = [
+    {
+      to: "/admin",
+      label: "Dashboard",
+      shortLabel: "Dash",
+      icon: LayoutDashboard,
+      exact: true,
+    },
+    { to: "/admin/customers", label: "Clients", shortLabel: "Clients", icon: Users },
+    { to: "/admin/subscriptions", label: "Members", shortLabel: "Members", icon: ShieldCheck },
+    { to: "/admin/payments", label: "Billing", shortLabel: "Billing", icon: CreditCard },
+    { to: "/admin/settings", label: "Settings", icon: Settings },
+  ];
 
-  const items = kind === "admin" ? adminItems : kind === "customer" ? customerItems : publicItems;
+  // 4. MASTER ADMIN DASHBOARD: Exactly 5 items (Dashboard, Clients, Members, Master, Settings)
+  // Secondary features (Payments, Offers, Videos, Audit) remain accessible in sidebar/menu
+  const masterAdminItems: NavItem[] = [
+    {
+      to: "/admin",
+      label: "Dashboard",
+      shortLabel: "Dash",
+      icon: LayoutDashboard,
+      exact: true,
+    },
+    { to: "/admin/customers", label: "Clients", shortLabel: "Clients", icon: Users },
+    { to: "/admin/subscriptions", label: "Members", shortLabel: "Members", icon: ShieldCheck },
+    { to: "/admin/master", label: "Control", shortLabel: "Master", icon: ShieldCheck },
+    { to: "/admin/settings", label: "Settings", icon: Settings },
+  ];
+
+  const items =
+    kind === "master_admin" || (kind === "admin" && role === "master_admin")
+      ? masterAdminItems
+      : kind === "admin"
+        ? adminItems
+        : kind === "customer"
+          ? customerItems
+          : publicItems;
 
   return (
     <nav
@@ -106,9 +119,9 @@ export function MobileFloatingNav({
         "flex items-center justify-between",
         // Prominent 76-80px tall capsule with ample padding & touch targets
         "h-[76px] sm:h-[80px] px-2 sm:px-3 rounded-full",
-        "gap-1 sm:gap-2",
+        "gap-0.5 sm:gap-1.5",
         // Translucent glass capsule geometry & styling with gentle blue-tinted border & glow
-        "bg-white/92 dark:bg-[#172B4D]/95 backdrop-blur-2xl",
+        "bg-white/94 dark:bg-[#172B4D]/95 backdrop-blur-2xl",
         "border border-primary/25 dark:border-white/20",
         "shadow-[0_12px_45px_rgba(57,119,213,0.28),0_4px_16px_rgba(0,0,0,0.08)]",
         "transition-all duration-300 ease-out select-none",
@@ -133,26 +146,33 @@ export function MobileFloatingNav({
             aria-label={item.label}
             aria-current={isActive ? "page" : undefined}
             className={cn(
-              "relative flex items-center justify-center font-medium outline-hidden",
-              "transition-all duration-300 ease-out",
+              "group relative flex flex-col items-center justify-center outline-hidden",
+              "min-w-[56px] sm:min-w-[64px] min-h-[48px] py-1 px-1",
+              "rounded-2xl transition-all duration-200 select-none",
               "focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
-              isActive
-                ? "bg-primary text-primary-foreground font-semibold px-3 py-2 sm:px-4 sm:py-2.5 rounded-full shadow-md gap-1.5 sm:gap-2 min-h-[48px]"
-                : "text-muted-foreground hover:text-foreground hover:bg-secondary/70 rounded-full min-w-[44px] min-h-[44px] sm:min-w-[48px] sm:min-h-[48px] p-2",
             )}
           >
-            <Icon
+            <div
               className={cn(
-                "shrink-0 transition-transform duration-200",
-                isActive ? "size-6 text-primary-foreground" : "size-[23px] sm:size-[25px]",
+                "flex items-center justify-center rounded-xl transition-all duration-200",
+                "px-2 py-1",
+                isActive
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground group-hover:text-foreground group-hover:bg-secondary/60",
               )}
-              aria-hidden="true"
-            />
-            {isActive && (
-              <span className="text-xs sm:text-[13px] font-bold tracking-tight whitespace-nowrap animate-in fade-in zoom-in-95 duration-200 max-w-[80px] sm:max-w-none truncate">
-                {item.shortLabel ?? item.label}
-              </span>
-            )}
+            >
+              <Icon className="size-[20px] sm:size-[22px] shrink-0" aria-hidden="true" />
+            </div>
+            <span
+              className={cn(
+                "text-[10px] sm:text-[11px] leading-tight mt-0.5 tracking-tight text-center truncate max-w-[58px] sm:max-w-[66px]",
+                isActive
+                  ? "font-bold text-primary dark:text-sky-300"
+                  : "font-medium text-muted-foreground group-hover:text-foreground",
+              )}
+            >
+              {item.shortLabel ?? item.label}
+            </span>
           </Link>
         );
       })}

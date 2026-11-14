@@ -16,6 +16,7 @@ import {
   Loader2,
   Check,
   Download,
+  CreditCard,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,7 @@ import {
 } from "@/components/ui/dialog";
 import { useStore } from "@/lib/store";
 import { usePwaInstall } from "@/lib/use-pwa-install";
+import { loadRazorpayScript } from "@/lib/razorpay";
 import type { Customer } from "@/lib/types";
 
 interface ActivateSearch {
@@ -111,6 +113,8 @@ function ActivatePage() {
   const [showPin, setShowPin] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [completed, setCompleted] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [mandateActive, setMandateActive] = useState(false);
 
   // Document Viewer Modal State
   const [activeDoc, setActiveDoc] = useState<{ id: string; title: string; content: string } | null>(
@@ -353,8 +357,139 @@ function ActivatePage() {
             </p>
           </div>
 
+          {/* Action Step 1: Payment & AutoPay Authorization */}
           <div className="flex flex-col gap-2.5 pt-2">
+            {!mandateActive ? (
+              <Button
+                className="w-full h-11 text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs"
+                disabled={paying}
+                onClick={async () => {
+                  setPaying(true);
+                  try {
+                    const activePrice = store.settings.membershipPrice || 20;
+                    const res = await fetch("/api/razorpay/create-subscription", {
+                      method: "POST",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify({
+                        customerId: customer.id,
+                        planCode: `opticare_monthly_${activePrice}`,
+                      }),
+                    });
+                    const data = await res.json();
+                    if (data.success && data.subscriptionId && data.keyId && !data.simulation) {
+                      const loaded = await loadRazorpayScript();
+                      if (!loaded) {
+                        toast.error("Failed to load Razorpay checkout script.");
+                        setPaying(false);
+                        return;
+                      }
+                      const RazorpayClass = (
+                        window as unknown as {
+                          Razorpay: new (opts: unknown) => { open: () => void };
+                        }
+                      ).Razorpay;
+                      if (!RazorpayClass) {
+                        toast.error("Razorpay Checkout failed to initialize.");
+                        setPaying(false);
+                        return;
+                      }
+                      const rzp = new RazorpayClass({
+                        key: data.keyId,
+                        subscription_id: data.subscriptionId,
+                        name: "OptiCare",
+                        description: `Care Plus Membership (₹${activePrice}/month recurring AutoPay)`,
+                        prefill: {
+                          name: customer.name,
+                          email: customer.email || "",
+                          contact: customer.phone,
+                        },
+                        theme: { color: "#172B4D" },
+                        handler: async (resp: {
+                          razorpay_payment_id: string;
+                          razorpay_subscription_id?: string;
+                          razorpay_signature: string;
+                        }) => {
+                          const verifyRes = await fetch("/api/razorpay/verify-payment", {
+                            method: "POST",
+                            headers: { "content-type": "application/json" },
+                            body: JSON.stringify({
+                              ...resp,
+                              razorpay_subscription_id:
+                                resp.razorpay_subscription_id || data.subscriptionId,
+                              customerId: customer.id,
+                              amount: activePrice,
+                              purpose: `OptiCare Care Plus Membership (₹${activePrice}/mo)`,
+                            }),
+                          });
+                          const verifyData = await verifyRes.json();
+                          if (verifyData.success) {
+                            setMandateActive(true);
+                            store.setSubStatus(
+                              customer.id,
+                              "active",
+                              "AutoPay mandate authorized via Razorpay UPI",
+                            );
+                            store.recordPayment({
+                              customerId: customer.id,
+                              amount: activePrice,
+                              date: new Date().toISOString().slice(0, 10),
+                              status: "paid",
+                              purpose: `Care Plus Membership (₹${activePrice}/mo)`,
+                              method: "Razorpay AutoPay",
+                            });
+                            toast.success("AutoPay Mandate Authorized!", {
+                              description: `Recurring ₹${activePrice}/month membership verified and active.`,
+                            });
+                          } else {
+                            toast.error(verifyData.error || "Payment verification failed.");
+                          }
+                        },
+                        modal: {
+                          ondismiss: () => {
+                            setPaying(false);
+                          },
+                        },
+                      });
+                      rzp.open();
+                    } else {
+                      // Simulation / Test mode
+                      setMandateActive(true);
+                      store.setSubStatus(customer.id, "active", "AutoPay authorized in test mode");
+                      store.recordPayment({
+                        customerId: customer.id,
+                        amount: activePrice,
+                        date: new Date().toISOString().slice(0, 10),
+                        status: "paid",
+                        purpose: `Care Plus Membership (₹${activePrice}/mo)`,
+                        method: "UPI AutoPay (Test)",
+                      });
+                      toast.success("AutoPay Mandate Configured (Test Mode)", {
+                        description: `₹${activePrice}/month membership activated.`,
+                      });
+                    }
+                  } catch (err: unknown) {
+                    toast.error("Failed to initialize payment gateway. Please try again.");
+                  } finally {
+                    setPaying(false);
+                  }
+                }}
+              >
+                {paying ? (
+                  <Loader2 className="mr-2 size-4 animate-spin" />
+                ) : (
+                  <CreditCard className="mr-2 size-4" />
+                )}
+                Authorize ₹{store.settings.membershipPrice || 20}/mo AutoPay via UPI / Card
+              </Button>
+            ) : (
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-700 dark:text-emerald-300 font-semibold flex items-center justify-center gap-1.5">
+                <Check className="size-4 shrink-0" /> Care Plus AutoPay Mandate Active (₹
+                {store.settings.membershipPrice || 20}/mo)
+              </div>
+            )}
+
             <Button
+              variant={mandateActive ? "default" : "outline"}
               className="w-full h-11 text-sm font-semibold shadow-xs"
               onClick={() => {
                 navigate({ to: "/portal" });

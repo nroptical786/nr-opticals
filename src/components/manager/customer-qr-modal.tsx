@@ -26,6 +26,26 @@ interface CustomerQrModalProps {
   onOpenChange: (open: boolean) => void;
 }
 
+function getClientCanonicalUrl(): string {
+  const envUrl = (import.meta.env as Record<string, string | undefined>)["VITE_APP_URL"];
+  if (envUrl && envUrl.trim()) {
+    let clean = envUrl.trim();
+    if (!clean.startsWith("http://") && !clean.startsWith("https://")) {
+      clean = `https://${clean}`;
+    }
+    return clean.replace(/\/+$/, "");
+  }
+
+  if (typeof window !== "undefined") {
+    const hostname = window.location.hostname;
+    if (hostname !== "localhost" && hostname !== "127.0.0.1" && hostname !== "0.0.0.0") {
+      return window.location.origin.replace(/\/+$/, "");
+    }
+  }
+
+  return "https://opticare-shop-manager.vercel.app";
+}
+
 export function CustomerQrModal({ customer, open, onOpenChange }: CustomerQrModalProps) {
   const [qrUrl, setQrUrl] = useState<string>("");
   const [activationUrl, setActivationUrl] = useState<string>("");
@@ -60,10 +80,9 @@ export function CustomerQrModal({ customer, open, onOpenChange }: CustomerQrModa
         console.warn("Server QR endpoint failed, falling back to local generation:", e);
       }
 
-      // Fallback local QR generation
+      // Fallback local QR generation with canonical production URL
       try {
-        const origin =
-          typeof window !== "undefined" ? window.location.origin : "http://localhost:8080";
+        const origin = getClientCanonicalUrl();
         const fallbackUrl = `${origin}/activate?token=${targetCustomer.id}`;
         const localQr = await QRCode.toDataURL(fallbackUrl, {
           width: 320,
