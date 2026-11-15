@@ -144,7 +144,15 @@ export async function verifyWebhookSignature(
       .map((b) => b.toString(16).padStart(2, "0"))
       .join("");
 
-    return computedSignature.toLowerCase() === signature.toLowerCase();
+    // Constant-time comparison to prevent timing attacks
+    const a = computedSignature.toLowerCase();
+    const b = signature.toLowerCase();
+    if (a.length !== b.length) return false;
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) {
+      diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    }
+    return diff === 0;
   } catch (err) {
     console.error("Signature verification error:", err);
     return false;

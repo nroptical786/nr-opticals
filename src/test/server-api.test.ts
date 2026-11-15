@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import crypto from "node:crypto";
 import { handleApiRequest } from "@/lib/server-api";
 
 describe("Server-Side API & Payment Verification", () => {
@@ -244,5 +245,94 @@ describe("Server-Side API & Payment Verification", () => {
     expect(validData.received).toBe(true);
 
     process.env["RAZORPAY_WEBHOOK_SECRET"] = originalSecret;
+  });
+
+  it("CRITICAL SECURITY: Razorpay Webhook fails closed (500) if RAZORPAY_WEBHOOK_SECRET is missing", async () => {
+    const originalSecret = process.env["RAZORPAY_WEBHOOK_SECRET"];
+    delete process.env["RAZORPAY_WEBHOOK_SECRET"];
+
+    const req = new Request("http://localhost:8080/api/webhooks/razorpay", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-razorpay-signature": "some_arbitrary_signature",
+      },
+      body: JSON.stringify({ event: "payment.captured" }),
+    });
+
+    const res = await handleApiRequest(req, {});
+    expect(res).not.toBeNull();
+    expect(res!.status).toBe(500);
+
+    const data = (await res!.json()) as { error: string };
+    expect(data.error).toContain("Webhook endpoint not configured");
+
+    process.env["RAZORPAY_WEBHOOK_SECRET"] = originalSecret;
+  });
+
+  it("IDEMPOTENCY: Payment verification handles re-submission gracefully without duplicate rows", async () => {
+    const secret = "test_razorpay_secret_idempotency_123";
+    const originalSecret = process.env["RAZORPAY_KEY_SECRET"];
+    process.env["RAZORPAY_KEY_SECRET"] = secret;
+
+    const paymentId = `pay_idem_${Date.now()}`;
+    const orderId = `order_idem_${Date.now()}`;
+    const signature = crypto
+      .createHmac("sha256", secret)
+      .update(`${orderId}|${paymentId}`)
+      .digest("hex");
+
+    const payload = {
+      razorpay_payment_id: paymentId,
+      razorpay_order_id: orderId,
+      razorpay_signature: signature,
+      customerId: "test_customer",
+      amount: 20,
+    };
+
+    // First verification call
+    const firstReq = new Request("http://localhost:8080/api/razorpay/verify-payment", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const firstRes = await handleApiRequest(firstReq, {});
+    expect(firstRes).not.toBeNull();
+    expect(firstRes!.status).toBe(200);
+
+    // Second (duplicate/idempotent) verification call
+    const secondReq = new Request("http://localhost:8080/api/razorpay/verify-payment", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const secondRes = await handleApiRequest(secondReq, {});
+    expect(secondRes).not.toBeNull();
+    expect(secondRes!.status).toBe(200);
+    const secondData = (await secondRes!.json()) as { success: boolean; idempotent?: boolean };
+    expect(secondData.success).toBe(true);
+
+    process.env["RAZORPAY_KEY_SECRET"] = originalSecret;
+  });
+
+  it("PRIVACY & LEGAL RBAC: Blocks unauthorized access to privacy requests", async () => {
+    // 1. Unprivileged user attempting to list all requests without admin privileges
+    const unauthReq = new Request("http://localhost:8080/api/legal/privacy-request", {
+      method: "GET",
+      headers: { "x-user-role": "customer" },
+    });
+    const unauthRes = await handleApiRequest(unauthReq, {});
+    expect(unauthRes).not.toBeNull();
+    expect(unauthRes!.status).toBe(403);
+
+    // 2. Customer attempting to PATCH a privacy request status
+    const unauthPatch = new Request("http://localhost:8080/api/legal/privacy-request", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-user-role": "customer" },
+      body: JSON.stringify({ requestId: "req_test", status: "completed" }),
+    });
+    const patchRes = await handleApiRequest(unauthPatch, {});
+    expect(patchRes).not.toBeNull();
+    expect(patchRes!.status).toBe(403);
   });
 });
