@@ -3,13 +3,14 @@ export type Role = "guest" | "customer" | "admin" | "master_admin";
 export type AccountStatus = "active" | "disabled" | "locked";
 
 export interface UserAccount {
-  id: string; // login identifier / stable ID (e.g. cust_priya, admin_store, master_admin)
+  id: string; // login identifier / stable ID (e.g. admin_store, master_admin)
   mobile: string; // 10-digit registered mobile number
   name: string;
   role: "customer" | "admin" | "master_admin";
   status: AccountStatus;
-  pinHash: string; // Salted SHA-256 hash of 6-digit PIN
+  pinHash: string; // Salted hash of 6-digit PIN
   salt: string;
+  mustChangePin?: boolean;
   failedAttempts: number;
   lockedUntil?: string | null | undefined;
   createdAt: string;

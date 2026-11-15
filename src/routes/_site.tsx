@@ -52,15 +52,12 @@ function AccountButtons({ onNav }: { onNav?: () => void }) {
   }
   return (
     <div className="flex items-center gap-2">
-      <Button variant="ghost" asChild onClick={onNav}>
-        <Link to="/login">Log in</Link>
-      </Button>
       <Button
         asChild
         onClick={onNav}
         className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs"
       >
-        <Link to="/register">Join for ₹20</Link>
+        <Link to="/login">Sign In</Link>
       </Button>
     </div>
   );

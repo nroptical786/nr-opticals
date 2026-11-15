@@ -105,28 +105,30 @@ export const demoVideos: Video[] = [
 export const demoAccounts: UserAccount[] = [
   {
     id: "admin_store",
-    mobile: "9876543211",
-    name: "Rahul Mehta (Store Manager)",
+    mobile: "7093772238",
+    name: "OptiCare Store Admin",
     role: "admin",
     status: "active",
-    pinHash: "55ae7f2df3edc346277d5ec9a999d22c6af63fd48619541826e27b5800da8df3", // PIN: 654321
-    salt: "opti_salt_adm_2",
+    pinHash: "9023af1428dbeb18abe8958bd3e21a038716e23d72ff7781b58dee15845bee83", // Initial PIN: 123456
+    salt: "opti_salt_admin_7093772238",
+    mustChangePin: true,
     failedAttempts: 0,
     lockedUntil: null,
-    createdAt: "2025-10-01",
-    updatedAt: "2026-10-25",
+    createdAt: "2026-11-15",
+    updatedAt: "2026-11-15",
   },
   {
     id: "master_admin",
-    mobile: "9876543212",
-    name: "Ibrahim Labs (Chief Admin)",
+    mobile: "9505349618",
+    name: "Md Ibrahim (Master Admin)",
     role: "master_admin",
     status: "active",
-    pinHash: "46e2aa8ad0ef5faf17baa41b271029a0d8fdd37d1a7aeeca807ec435a6052405", // PIN: 999888
-    salt: "opti_salt_mstr_3",
+    pinHash: "82da2d61cc66fef42c68393a86125cb8ab7ed65215366d5f503bb14150894ce4", // Initial PIN: 123456
+    salt: "opti_salt_master_9505349618",
+    mustChangePin: true,
     failedAttempts: 0,
     lockedUntil: null,
-    createdAt: "2025-09-01",
-    updatedAt: "2026-10-25",
+    createdAt: "2026-11-15",
+    updatedAt: "2026-11-15",
   },
 ];

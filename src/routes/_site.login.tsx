@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { useStore } from "@/lib/store";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import type { Role } from "@/lib/types";
 
 export const Route = createFileRoute("/_site/login")({
   head: () => ({
@@ -97,7 +98,7 @@ function ForgotPinDialog() {
               <Input
                 id="recov-id"
                 type="text"
-                placeholder="e.g. 9876543210 or cust_priya"
+                placeholder="e.g. 9505349618 or 7093772238"
                 value={ident}
                 onChange={(e) => setIdent(e.target.value)}
                 required
@@ -136,15 +137,11 @@ function ForgotPinDialog() {
             )}
 
             <div className="rounded-xl border border-border bg-secondary/50 p-3 space-y-1 text-[11px]">
-              <p className="font-bold text-foreground">Testing / Demo Credentials:</p>
+              <p className="font-bold text-foreground">In-Store Reset Support:</p>
               <p>
-                • Customer: <strong>cust_priya</strong> / PIN: <strong>123456</strong>
-              </p>
-              <p>
-                • Store Admin: <strong>admin_store</strong> / PIN: <strong>654321</strong>
-              </p>
-              <p>
-                • Master Admin: <strong>master_admin</strong> / PIN: <strong>999888</strong>
+                Visit the OptiCare shop counter with your registered mobile phone. Your store
+                administrator will verify your optical record and issue a secure single-use PIN
+                reset.
               </p>
             </div>
 
@@ -167,7 +164,7 @@ function ForgotPinDialog() {
 }
 
 function LoginPage() {
-  const { signInWithPin, signInAsDemo } = useStore();
+  const { signInWithPin, updatePin } = useStore();
   const navigate = useNavigate();
 
   const [identifier, setIdentifier] = useState("");
@@ -175,6 +172,18 @@ function LoginPage() {
   const [showPin, setShowPin] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Mandatory First-Login PIN Change State (for temporary PINs like 123456)
+  const [mustChangePinAccount, setMustChangePinAccount] = useState<{
+    accountId: string;
+    role: Role;
+    currentPin: string;
+  } | null>(null);
+  const [newPin, setNewPin] = useState("");
+  const [confirmNewPin, setConfirmNewPin] = useState("");
+  const [showNewPin, setShowNewPin] = useState(false);
+  const [changePinError, setChangePinError] = useState("");
+  const [changePinLoading, setChangePinLoading] = useState(false);
 
   const pinInputRef = useRef<HTMLInputElement>(null);
 
@@ -189,7 +198,7 @@ function LoginPage() {
     e.preventDefault();
 
     if (!identifier.trim()) {
-      return setError("Please enter your ID or registered mobile number");
+      return setError("Please enter your 10-digit mobile number or account ID");
     }
     if (pin.length !== 6) {
       return setError("PIN must be exactly 6 numeric digits");
@@ -202,6 +211,17 @@ function LoginPage() {
       const res = await signInWithPin(identifier, pin);
       if (!res.success) {
         setError(res.error || "Authentication failed");
+        setLoading(false);
+        return;
+      }
+
+      // Mandatory first-login PIN update enforcement
+      if (res.mustChangePin) {
+        setMustChangePinAccount({
+          accountId: res.accountId || identifier,
+          role: res.role || "admin",
+          currentPin: pin,
+        });
         setLoading(false);
         return;
       }
@@ -220,19 +240,56 @@ function LoginPage() {
     }
   };
 
-  const handleDemoSignIn = (role: "customer" | "admin" | "master_admin") => {
-    signInAsDemo(role);
-    toast.success(
-      `Signed in as ${
-        role === "master_admin" ? "Master Admin" : role === "admin" ? "Store Admin" : "Customer"
-      } (Demo Access)`,
-    );
-    if (role === "master_admin") {
-      navigate({ to: "/admin/master" });
-    } else if (role === "admin") {
-      navigate({ to: "/admin" });
-    } else {
-      navigate({ to: "/portal" });
+  const handleMandatoryPinChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mustChangePinAccount) return;
+
+    if (!/^\d{6}$/.test(newPin)) {
+      setChangePinError("New PIN must be exactly 6 numeric digits (0-9).");
+      return;
+    }
+    if (newPin !== confirmNewPin) {
+      setChangePinError("The two PIN entries do not match.");
+      return;
+    }
+    const trivialPins = ["000000", "111111", "123456", "654321", "999999", "121212"];
+    if (trivialPins.includes(newPin)) {
+      setChangePinError(
+        "Please choose a more secure PIN. Avoid simple patterns like 123456 or 000000.",
+      );
+      return;
+    }
+
+    setChangePinError("");
+    setChangePinLoading(true);
+
+    try {
+      const updateRes = await updatePin(
+        mustChangePinAccount.accountId,
+        mustChangePinAccount.currentPin,
+        newPin,
+      );
+
+      if (!updateRes.success) {
+        setChangePinError(updateRes.error || "Failed to update PIN. Please retry.");
+        setChangePinLoading(false);
+        return;
+      }
+
+      toast.success("New PIN established successfully! Welcome to OptiCare.");
+      const role = mustChangePinAccount.role;
+      setMustChangePinAccount(null);
+
+      if (role === "master_admin") {
+        navigate({ to: "/admin/master" });
+      } else if (role === "admin") {
+        navigate({ to: "/admin" });
+      } else {
+        navigate({ to: "/portal" });
+      }
+    } catch (err: unknown) {
+      setChangePinError((err as Error).message || "An error occurred while setting your new PIN.");
+      setChangePinLoading(false);
     }
   };
 
@@ -264,7 +321,7 @@ function LoginPage() {
             {/* Identifier Field */}
             <div className="space-y-1.5">
               <Label htmlFor="ident" className="text-xs font-semibold text-foreground">
-                ID or Mobile Number
+                10-Digit Mobile Number (or Account ID)
               </Label>
               <div className="relative">
                 <Input
@@ -273,7 +330,7 @@ function LoginPage() {
                   inputMode="text"
                   autoComplete="username"
                   autoCapitalize="none"
-                  placeholder="e.g. 9876543210 or cust_priya"
+                  placeholder="e.g. 9505349618 or 7093772238"
                   value={identifier}
                   onChange={(e) => {
                     setIdentifier(e.target.value);
@@ -382,89 +439,104 @@ function LoginPage() {
             </Button>
           </form>
 
-          {/* New Customer Registration Link */}
+          {/* Secure Optical Provisioning Notice */}
           <div className="mt-5 border-t border-border/70 pt-4 text-center">
-            <p className="text-xs text-muted-foreground">
-              Don't have an OptiCare account?{" "}
-              <Link to="/register" className="font-semibold text-primary hover:underline">
-                Register for ₹20/mo
-              </Link>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              New customer? OptiCare accounts are provisioned exclusively at the shop counter with
+              your optical pass QR code.
             </p>
           </div>
         </div>
 
-        {/* Separated Demo Access Section */}
-        <div className="mt-6 rounded-2xl border border-border/70 bg-card/60 p-4 shadow-2xs space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              Demo Access (Development)
-            </span>
-            <span className="rounded-full bg-sky-soft px-2 py-0.5 text-[10px] font-semibold text-sky">
-              {isSupabaseConfigured ? "Supabase Live" : "Local Mock Mode"}
-            </span>
-          </div>
+        {/* Mandatory First-Login PIN Change Modal */}
+        <Dialog
+          open={Boolean(mustChangePinAccount)}
+          onOpenChange={(open) => {
+            if (!open && !changePinLoading) {
+              setMustChangePinAccount(null);
+              setNewPin("");
+              setConfirmNewPin("");
+              setChangePinError("");
+            }
+          }}
+        >
+          <DialogContent className="sm:max-w-md bg-card text-foreground">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-base font-bold">
+                <KeyRound className="size-5 text-primary" /> Mandatory PIN Change Required
+              </DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground">
+                Your account was initialized with a temporary access PIN. You must establish a new,
+                confidential 6-digit PIN before proceeding to your dashboard.
+              </DialogDescription>
+            </DialogHeader>
 
-          <div className="grid gap-2">
-            <button
-              type="button"
-              onClick={() => handleDemoSignIn("customer")}
-              className="flex items-center justify-between rounded-xl border border-border bg-background px-3.5 py-2.5 text-left transition-all hover:bg-secondary active:scale-[0.99]"
-            >
-              <div className="flex items-center gap-2.5">
-                <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <User className="size-4" />
+            <form onSubmit={handleMandatoryPinChange} className="space-y-4 pt-2">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="new-pin" className="text-xs font-semibold">
+                    New 6-Digit PIN
+                  </Label>
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPin(!showNewPin)}
+                    className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
+                  >
+                    {showNewPin ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
+                    <span>{showNewPin ? "Hide" : "Show"}</span>
+                  </button>
                 </div>
-                <div>
-                  <p className="text-xs font-semibold text-foreground">Continue as Demo Customer</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Priya Sharma · ID: cust_priya (PIN: 123456)
-                  </p>
-                </div>
+                <Input
+                  id="new-pin"
+                  type={showNewPin ? "text" : "password"}
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="Enter 6 digits"
+                  value={newPin}
+                  onChange={(e) => setNewPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  required
+                />
               </div>
-              <ArrowRight className="size-4 text-muted-foreground" />
-            </button>
 
-            <button
-              type="button"
-              onClick={() => handleDemoSignIn("admin")}
-              className="flex items-center justify-between rounded-xl border border-border bg-background px-3.5 py-2.5 text-left transition-all hover:bg-secondary active:scale-[0.99]"
-            >
-              <div className="flex items-center gap-2.5">
-                <div className="flex size-7 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600">
-                  <ShieldCheck className="size-4" />
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-foreground">
-                    Continue as Demo Store Admin
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Rahul Mehta · ID: admin_store (PIN: 654321)
-                  </p>
-                </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="confirm-new-pin" className="text-xs font-semibold">
+                  Confirm New 6-Digit PIN
+                </Label>
+                <Input
+                  id="confirm-new-pin"
+                  type={showNewPin ? "text" : "password"}
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="Re-enter 6 digits"
+                  value={confirmNewPin}
+                  onChange={(e) => setConfirmNewPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  required
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Avoid simple patterns such as 123456 or 000000.
+                </p>
               </div>
-              <ArrowRight className="size-4 text-muted-foreground" />
-            </button>
 
-            <button
-              type="button"
-              onClick={() => handleDemoSignIn("master_admin")}
-              className="flex items-center justify-between rounded-xl border border-primary/20 bg-primary/5 px-3.5 py-2.5 text-left transition-all hover:bg-primary/10 active:scale-[0.99]"
-            >
-              <div className="flex items-center gap-2.5">
-                <div className="flex size-7 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-600">
-                  <ShieldAlert className="size-4" />
+              {changePinError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs font-medium text-destructive"
+                >
+                  <AlertTriangle className="size-4 shrink-0 mt-0.5" />
+                  <span>{changePinError}</span>
                 </div>
-                <div>
-                  <p className="text-xs font-semibold text-foreground">Continue as Master Admin</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Ibrahim Labs · ID: master_admin (PIN: 999888)
-                  </p>
-                </div>
-              </div>
-              <ArrowRight className="size-4 text-primary" />
-            </button>
-          </div>
-        </div>
+              )}
+
+              <Button
+                type="submit"
+                disabled={changePinLoading || newPin.length !== 6 || confirmNewPin.length !== 6}
+                className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                {changePinLoading ? "Updating Credentials..." : "Set New PIN & Access Dashboard"}
+              </Button>
+            </form>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );

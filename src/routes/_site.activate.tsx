@@ -93,17 +93,17 @@ function ActivatePage() {
   const [error, setError] = useState<string | null>(null);
   const [customer, setCustomer] = useState<Customer | null>(null);
 
-  // Consents State
+  // Consents State (DPDP Compliant - strictly unchecked by default)
   const [consents, setConsents] = useState({
-    terms: true,
-    privacy: true,
-    membership: true,
-    autopay: true,
+    terms: false,
+    privacy: false,
+    membership: false,
+    autopay: false,
   });
 
   const [marketingConsents, setMarketingConsents] = useState({
-    whatsapp: true,
-    sms: true,
+    whatsapp: false,
+    sms: false,
     email: false,
   });
 

@@ -69,7 +69,8 @@ describe("OptiCare PIN Cryptography & Security", () => {
 
 describe("OptiCare Store Authentication & Role-Based Access Control", () => {
   beforeEach(() => {
-    localStorage.clear();
+    if (typeof localStorage !== "undefined") localStorage.clear();
+    if (typeof sessionStorage !== "undefined") sessionStorage.clear();
   });
 
   it("authenticates Demo Customer Priya Sharma via 6-digit PIN", async () => {
@@ -95,12 +96,12 @@ describe("OptiCare Store Authentication & Role-Based Access Control", () => {
     expect(result.current.role).toBe("customer");
   });
 
-  it("authenticates Store Admin Rahul Mehta via 10-digit mobile number and PIN", async () => {
+  it("authenticates Store Admin OptiCare via 10-digit mobile number and PIN", async () => {
     const { result } = renderHook(() => useStore(), { wrapper: StoreProvider });
 
     let res: AuthRes | undefined;
     await act(async () => {
-      res = await result.current.signInWithPin("9876543211", "654321");
+      res = await result.current.signInWithPin("7093772238", "123456");
     });
 
     expect(res?.success).toBe(true);
@@ -113,7 +114,7 @@ describe("OptiCare Store Authentication & Role-Based Access Control", () => {
 
     let res: AuthRes | undefined;
     await act(async () => {
-      res = await result.current.signInWithPin("master_admin", "999888");
+      res = await result.current.signInWithPin("9505349618", "123456");
     });
 
     expect(res?.success).toBe(true);
@@ -123,6 +124,10 @@ describe("OptiCare Store Authentication & Role-Based Access Control", () => {
 
   it("rejects invalid PIN and increments failed attempts", async () => {
     const { result } = renderHook(() => useStore(), { wrapper: StoreProvider });
+
+    act(() => {
+      result.current.signOut();
+    });
 
     await act(async () => {
       await result.current.createAccount({
@@ -234,14 +239,14 @@ describe("OptiCare Store Authentication & Role-Based Access Control", () => {
     // Succeeds with valid current PIN
     let okRes: ActionRes | undefined;
     await act(async () => {
-      okRes = await result.current.updatePin("admin_store", "654321", "112233");
+      okRes = await result.current.updatePin("admin_store", "123456", "112233");
     });
     expect(okRes?.success).toBe(true);
 
     // Old PIN fails now
     let oldLogin: AuthRes | undefined;
     await act(async () => {
-      oldLogin = await result.current.signInWithPin("admin_store", "654321");
+      oldLogin = await result.current.signInWithPin("admin_store", "123456");
     });
     expect(oldLogin?.success).toBe(false);
 

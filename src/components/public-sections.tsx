@@ -223,7 +223,7 @@ export function MembershipCard() {
             asChild
             className="rounded-xl shadow-xs bg-primary text-primary-foreground hover:bg-primary/90"
           >
-            <Link to="/register">Join Care Plus for {formatINR(settings.membershipPrice)}</Link>
+            <Link to="/login">Sign In with Mobile PIN</Link>
           </Button>
         ) : (
           <AutoPayDialog

@@ -24,6 +24,7 @@ import { isSupabaseConfigured, supabase } from "./supabase";
 const STORAGE_KEY = "opticare_store_v3_clean";
 const LEGACY_STORAGE_KEY_V1 = "opticare_store_v1";
 const LEGACY_STORAGE_KEY_V2 = "opticare_store_v2";
+const SESSION_STORAGE_KEY = "opticare_auth_session";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const uid = (p: string) => {
@@ -75,57 +76,73 @@ function loadInitialData(): StoredData {
     offers: demo.demoOffers,
     videos: demo.demoVideos,
     auditLogs: [
-      { id: "log1", date: today(), actor: "System", action: "OptiCare initialized in Local Mode" },
+      {
+        id: "log1",
+        date: today(),
+        actor: "System",
+        action: "OptiCare cloud-backed state initialized",
+      },
     ],
   };
 
+  let initialRole: Role = "guest";
+  let initialAccountId: string | null = null;
+  let initialCustomerId = demo.DEMO_CUSTOMER_ID;
+
   if (typeof window !== "undefined") {
     try {
+      // Purge any legacy browser storage to ensure Supabase PostgreSQL is the single source of truth
       localStorage.removeItem(LEGACY_STORAGE_KEY_V1);
       localStorage.removeItem(LEGACY_STORAGE_KEY_V2);
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        const accounts =
-          Array.isArray(parsed.accounts) && parsed.accounts.length > 0
-            ? parsed.accounts
-            : demo.demoAccounts;
+      localStorage.removeItem(STORAGE_KEY);
 
-        return {
-          ...fallback,
-          ...parsed,
-          accounts,
-          settings: { ...fallback.settings, ...(parsed.settings || {}) },
-          customers: Array.isArray(parsed.customers) ? parsed.customers : [],
-          subscriptions: Array.isArray(parsed.subscriptions) ? parsed.subscriptions : [],
-          payments: Array.isArray(parsed.payments) ? parsed.payments : [],
-          visits: Array.isArray(parsed.visits) ? parsed.visits : [],
-          prescriptions: Array.isArray(parsed.prescriptions) ? parsed.prescriptions : [],
-          purchases: Array.isArray(parsed.purchases) ? parsed.purchases : [],
-          appointments: Array.isArray(parsed.appointments) ? parsed.appointments : [],
-        };
+      // Restore active user session across browser refreshes from sessionStorage
+      const savedSession = sessionStorage.getItem(SESSION_STORAGE_KEY);
+      if (savedSession) {
+        const parsed = JSON.parse(savedSession);
+        if (parsed && typeof parsed.role === "string") {
+          initialRole = parsed.role as Role;
+          initialAccountId = parsed.currentAccountId || null;
+          initialCustomerId = parsed.customerId || demo.DEMO_CUSTOMER_ID;
+        }
       }
     } catch (e) {
-      console.warn("Failed to read from localStorage:", e);
+      console.warn("Storage cleanup/session initialization warning:", e);
     }
   }
 
-  return fallback;
+  return {
+    ...fallback,
+    role: initialRole,
+    currentAccountId: initialAccountId,
+    customerId: initialCustomerId,
+  };
 }
 
 function useAppState() {
   const [data, setData] = useState<StoredData>(loadInitialData);
 
-  // Sync to localStorage
+  // Sync session authentication state to sessionStorage (strict cloud database model: no customer records in localStorage)
   useEffect(() => {
     if (typeof window !== "undefined") {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        if (data.role === "guest") {
+          sessionStorage.removeItem(SESSION_STORAGE_KEY);
+        } else {
+          sessionStorage.setItem(
+            SESSION_STORAGE_KEY,
+            JSON.stringify({
+              role: data.role,
+              currentAccountId: data.currentAccountId,
+              customerId: data.customerId,
+            }),
+          );
+        }
       } catch (e) {
-        console.warn("Failed to persist to localStorage:", e);
+        console.warn("Failed to persist session to sessionStorage:", e);
       }
     }
-  }, [data]);
+  }, [data.role, data.currentAccountId, data.customerId]);
 
   // Hydrate from live Supabase if configured
   useEffect(() => {
@@ -200,6 +217,7 @@ function useAppState() {
                   status: a.status as AccountStatus,
                   pinHash: a.pin_hash,
                   salt: a.salt,
+                  mustChangePin: Boolean(a.must_change_pin),
                   failedAttempts: a.failed_attempts || 0,
                   lockedUntil: a.locked_until || null,
                   createdAt: a.created_at ? a.created_at.slice(0, 10) : today(),
@@ -510,6 +528,7 @@ function useAppState() {
       error?: string;
       locked?: boolean;
       accountId?: string;
+      mustChangePin?: boolean;
     }> => {
       const cleanIdent = identifier.trim().toLowerCase();
       const cleanMobile = identifier.replace(/\D/g, "");
@@ -657,7 +676,12 @@ function useAppState() {
           });
       }
 
-      return { success: true, role: account.role, accountId: account.id };
+      return {
+        success: true,
+        role: account.role,
+        accountId: account.id,
+        mustChangePin: Boolean(account.mustChangePin),
+      };
     },
 
     /**
@@ -711,6 +735,13 @@ function useAppState() {
     },
 
     signOut: () => {
+      if (typeof window !== "undefined") {
+        try {
+          sessionStorage.removeItem(SESSION_STORAGE_KEY);
+        } catch (e) {
+          console.warn("Failed to clear session storage:", e);
+        }
+      }
       setData((d) => ({ ...d, role: "guest", currentAccountId: null }));
       logAuditEvent("User signed out");
     },
@@ -746,6 +777,7 @@ function useAppState() {
                 ...a,
                 pinHash: newHash,
                 salt: newSalt,
+                mustChangePin: false,
                 failedAttempts: 0,
                 lockedUntil: null,
                 updatedAt: today(),
@@ -766,6 +798,7 @@ function useAppState() {
           .update({
             pin_hash: newHash,
             salt: newSalt,
+            must_change_pin: false,
             failed_attempts: 0,
             locked_until: null,
             updated_at: new Date().toISOString(),
@@ -1297,7 +1330,7 @@ function useAppState() {
       const newSub: Subscription = {
         id: subId,
         customerId: id,
-        status: "active",
+        status: "pending_auth",
         startedAt: today(),
         nextBillingAt: nextMonthlyBilling(today()),
         price: data.settings.membershipPrice,
@@ -1311,7 +1344,7 @@ function useAppState() {
 
       logEvent(
         id,
-        `Account registered & ₹${data.settings.membershipPrice}/month membership activated`,
+        `Customer profile registered. Membership pending ₹${data.settings.membershipPrice} payment verification`,
       );
       logAuditEvent(`Customer registered: ${newCustomer.name}`, id);
 
@@ -1341,7 +1374,7 @@ function useAppState() {
           .insert({
             id: newSub.id,
             customer_id: id,
-            status: "active",
+            status: "pending_auth",
             started_at: newSub.startedAt,
             next_billing_at: newSub.nextBillingAt,
             price_inr: newSub.price,
