@@ -7,15 +7,16 @@ import { MasterAdminControlCenter } from "../components/manager/master-admin-pag
 
 interface AuthRes {
   success: boolean;
-  role?: string;
-  accountId?: string;
-  error?: string;
-  locked?: boolean;
+  role?: string | undefined;
+  accountId?: string | undefined;
+  error?: string | undefined;
+  locked?: boolean | undefined;
+  mustChangePin?: boolean | undefined;
 }
 
 interface ActionRes {
   success: boolean;
-  error?: string;
+  error?: string | undefined;
 }
 
 vi.mock("@tanstack/react-router", () => ({
@@ -99,6 +100,16 @@ describe("OptiCare Store Authentication & Role-Based Access Control", () => {
   it("authenticates Store Admin OptiCare via 10-digit mobile number and PIN", async () => {
     const { result } = renderHook(() => useStore(), { wrapper: StoreProvider });
 
+    await act(async () => {
+      await result.current.createAccount({
+        id: "admin_store",
+        mobile: "7093772238",
+        name: "OptiCare Store Admin",
+        role: "admin",
+        initialPin: "123456",
+      });
+    });
+
     let res: AuthRes | undefined;
     await act(async () => {
       res = await result.current.signInWithPin("7093772238", "123456");
@@ -111,6 +122,16 @@ describe("OptiCare Store Authentication & Role-Based Access Control", () => {
 
   it("authenticates Master Admin Ibrahim via 6-digit PIN", async () => {
     const { result } = renderHook(() => useStore(), { wrapper: StoreProvider });
+
+    await act(async () => {
+      await result.current.createAccount({
+        id: "master_admin",
+        mobile: "9505349618",
+        name: "Ibrahim (Master Admin)",
+        role: "master_admin",
+        initialPin: "123456",
+      });
+    });
 
     let res: AuthRes | undefined;
     await act(async () => {
@@ -155,6 +176,16 @@ describe("OptiCare Store Authentication & Role-Based Access Control", () => {
   it("locks account after 5 consecutive failed attempts (brute-force defense)", async () => {
     const { result } = renderHook(() => useStore(), { wrapper: StoreProvider });
 
+    await act(async () => {
+      await result.current.createAccount({
+        id: "admin_store",
+        mobile: "7093772238",
+        name: "OptiCare Store Admin",
+        role: "admin",
+        initialPin: "654321",
+      });
+    });
+
     // 4 failed attempts
     for (let i = 0; i < 4; i++) {
       await act(async () => {
@@ -194,8 +225,21 @@ describe("OptiCare Store Authentication & Role-Based Access Control", () => {
   it("protects the last active Master Admin from demotion or disablement", async () => {
     const { result } = renderHook(() => useStore(), { wrapper: StoreProvider });
 
+    await act(async () => {
+      await result.current.createAccount({
+        id: "master_admin",
+        mobile: "9505349618",
+        name: "Ibrahim (Master Admin)",
+        role: "master_admin",
+        initialPin: "123456",
+      });
+    });
+
     act(() => {
-      result.current.signInAsDemo("master_admin");
+      result.current.setAuthenticatedSession({
+        role: "master_admin",
+        accountId: "master_admin",
+      });
     });
     expect(result.current.role).toBe("master_admin");
 
@@ -224,8 +268,21 @@ describe("OptiCare Store Authentication & Role-Based Access Control", () => {
   it("allows self-service PIN update after verifying current PIN", async () => {
     const { result } = renderHook(() => useStore(), { wrapper: StoreProvider });
 
+    await act(async () => {
+      await result.current.createAccount({
+        id: "admin_store",
+        mobile: "7093772238",
+        name: "OptiCare Store Admin",
+        role: "admin",
+        initialPin: "123456",
+      });
+    });
+
     act(() => {
-      result.current.signInAsDemo("admin_store");
+      result.current.setAuthenticatedSession({
+        role: "admin",
+        accountId: "admin_store",
+      });
     });
 
     // Fails with wrong current PIN
@@ -283,7 +340,10 @@ describe("OptiCare Store Authentication & Role-Based Access Control", () => {
 
     // Master Admin performs assisted reset
     act(() => {
-      result.current.signInAsDemo("master_admin");
+      result.current.setAuthenticatedSession({
+        role: "master_admin",
+        accountId: "master_admin",
+      });
     });
 
     let resetRes: ActionRes | undefined;
@@ -318,7 +378,16 @@ describe("Master Admin Control Center UI Safeguards", () => {
       const s = useStore();
       if (s.role !== "master_admin") {
         return (
-          <button onClick={() => s.signInAsDemo("master_admin")}>Activate Master Admin</button>
+          <button
+            onClick={() =>
+              s.setAuthenticatedSession({
+                role: "master_admin",
+                accountId: "master_admin",
+              })
+            }
+          >
+            Activate Master Admin
+          </button>
         );
       }
       return <MasterAdminControlCenter />;
@@ -346,7 +415,10 @@ describe("Master Admin Control Center UI Safeguards", () => {
 
     // 1. Customer role attempt -> REJECTED
     act(() => {
-      result.current.signInAsDemo("cust_priya");
+      result.current.setAuthenticatedSession({
+        role: "customer",
+        accountId: "cust_priya",
+      });
     });
     expect(result.current.role).toBe("customer");
 
@@ -360,7 +432,10 @@ describe("Master Admin Control Center UI Safeguards", () => {
 
     // 2. Store Admin role attempt -> REJECTED
     act(() => {
-      result.current.signInAsDemo("admin_store");
+      result.current.setAuthenticatedSession({
+        role: "admin",
+        accountId: "admin_store",
+      });
     });
     expect(result.current.role).toBe("admin");
 
@@ -384,7 +459,10 @@ describe("Master Admin Control Center UI Safeguards", () => {
 
     // 4. Master Admin role attempt -> AUTHORIZED
     act(() => {
-      result.current.signInAsDemo("master_admin");
+      result.current.setAuthenticatedSession({
+        role: "master_admin",
+        accountId: "master_admin",
+      });
     });
     expect(result.current.role).toBe("master_admin");
 

@@ -62,8 +62,8 @@ export function rowToAccount(row: Record<string, unknown>): UserAccount {
     role: (role === "admin" || role === "master_admin" ? role : "customer") as
       "customer" | "admin" | "master_admin",
     status: (row["status"] || "active") as AccountStatus,
-    pinHash: String(row["pin_hash"] ?? ""),
-    salt: String(row["salt"] ?? ""),
+    ...(row["pin_hash"] ? { pinHash: String(row["pin_hash"]) } : {}),
+    ...(row["salt"] ? { salt: String(row["salt"]) } : {}),
     mustChangePin: Boolean(row["must_change_pin"]),
     failedAttempts: Number(row["failed_attempts"] || 0),
     lockedUntil: row["locked_until"] ? String(row["locked_until"]) : null,

@@ -69,25 +69,5 @@ export async function hashPin(pin: string, salt: string): Promise<string> {
 
 export async function verifyPin(pin: string, salt: string, expectedHash: string): Promise<boolean> {
   const computed = await hashPin(pin, salt);
-  if (computed === expectedHash) {
-    return true;
-  }
-
-  // Backwards compatibility for legacy single-round salted SHA-256 hashes
-  try {
-    const data = new TextEncoder().encode(`${salt}:${pin.trim()}`);
-    if (typeof crypto !== "undefined" && crypto.subtle) {
-      const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-      const legacy = Array.from(new Uint8Array(hashBuffer))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
-      if (legacy === expectedHash) {
-        return true;
-      }
-    }
-  } catch {
-    // ignore
-  }
-
-  return false;
+  return computed === expectedHash;
 }

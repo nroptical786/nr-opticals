@@ -26,10 +26,10 @@ describe("Live Supabase Integration & RLS Verification", { timeout: 45000 }, () 
     }
   }
 
-  it("allows public access to active services, offers, and shop settings", async () => {
+  it("allows public access to active services, offers, and shop settings", async (ctx) => {
     if (!(await checkConnectivity())) {
       console.warn("Supabase network endpoint unreachable. Skipping live network assertions.");
-      expect(true).toBe(true);
+      ctx.skip();
       return;
     }
 
@@ -52,13 +52,15 @@ describe("Live Supabase Integration & RLS Verification", { timeout: 45000 }, () 
     expect(settings![0].shop_name).toBe("OptiCare");
   }, 45000);
 
-  it("fetches seeded accounts via admin / authorized client", async () => {
+  it("fetches seeded accounts via admin / authorized client", async (ctx) => {
     if (!(await checkConnectivity())) {
-      expect(true).toBe(true);
+      ctx.skip();
       return;
     }
 
-    const { data: accounts, error: aErr } = await adminClient!.from("accounts").select("*");
+    const { data: accounts, error: aErr } = await adminClient!
+      .from("accounts")
+      .select("id, mobile, name, role, status");
     expect(aErr).toBeNull();
     expect(accounts).toBeDefined();
     expect(accounts!.length).toBeGreaterThanOrEqual(2);
@@ -69,9 +71,9 @@ describe("Live Supabase Integration & RLS Verification", { timeout: 45000 }, () 
     expect(master!.status).toBe("active");
   }, 45000);
 
-  it("performs verified CRUD operations on profiles and prescriptions", async () => {
+  it("performs verified CRUD operations on profiles and prescriptions", async (ctx) => {
     if (!(await checkConnectivity())) {
-      expect(true).toBe(true);
+      ctx.skip();
       return;
     }
     const testEmail = `test_optometrist_${Date.now()}@example.com`;

@@ -249,28 +249,18 @@ function ActivatePage() {
       if (res.ok && data.success) {
         toast.success("Account activated successfully!");
         if (customer) {
-          store.signIn("customer", customer.id);
+          store.setAuthenticatedSession({
+            role: "customer",
+            accountId: customer.id,
+            customerId: customer.id,
+          });
         }
         setCompleted(true);
       } else {
-        // Local state fallback activation
-        if (customer) {
-          store.signIn("customer", customer.id);
-          toast.success("Account activated!");
-          setCompleted(true);
-        } else {
-          toast.error(data.error || "Activation failed. Please contact store support.");
-        }
+        toast.error(data?.error || "Activation failed. Please contact store support.");
       }
-    } catch (e) {
-      // Local fallback
-      if (customer) {
-        store.signIn("customer", customer.id);
-        toast.success("Account activated in offline mode!");
-        setCompleted(true);
-      } else {
-        toast.error("Failed to complete activation. Please try again.");
-      }
+    } catch {
+      toast.error("Failed to complete activation. Please try again.");
     } finally {
       setSubmitting(false);
     }

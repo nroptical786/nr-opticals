@@ -101,34 +101,5 @@ export const demoVideos: Video[] = [
   },
 ];
 
-// Authoritative Administrative Accounts (Zero demo customers)
-export const demoAccounts: UserAccount[] = [
-  {
-    id: "admin_store",
-    mobile: "7093772238",
-    name: "OptiCare Store Admin",
-    role: "admin",
-    status: "active",
-    pinHash: "9023af1428dbeb18abe8958bd3e21a038716e23d72ff7781b58dee15845bee83", // Initial PIN: 123456
-    salt: "opti_salt_admin_7093772238",
-    mustChangePin: true,
-    failedAttempts: 0,
-    lockedUntil: null,
-    createdAt: "2026-11-15",
-    updatedAt: "2026-11-15",
-  },
-  {
-    id: "master_admin",
-    mobile: "9505349618",
-    name: "Md Ibrahim (Master Admin)",
-    role: "master_admin",
-    status: "active",
-    pinHash: "82da2d61cc66fef42c68393a86125cb8ab7ed65215366d5f503bb14150894ce4", // Initial PIN: 123456
-    salt: "opti_salt_master_9505349618",
-    mustChangePin: true,
-    failedAttempts: 0,
-    lockedUntil: null,
-    createdAt: "2026-11-15",
-    updatedAt: "2026-11-15",
-  },
-];
+// Authoritative accounts are stored and queried strictly from Supabase PostgreSQL public.accounts.
+// Zero demo credentials or PIN hashes are exposed in frontend bundles.

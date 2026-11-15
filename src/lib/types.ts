@@ -8,9 +8,9 @@ export interface UserAccount {
   name: string;
   role: "customer" | "admin" | "master_admin";
   status: AccountStatus;
-  pinHash: string; // Salted hash of 6-digit PIN
-  salt: string;
-  mustChangePin?: boolean;
+  pinHash?: string | undefined; // Sensitive credential hash - preserved server-side only
+  salt?: string | undefined; // Sensitive salt - preserved server-side only
+  mustChangePin?: boolean | undefined;
   failedAttempts: number;
   lockedUntil?: string | null | undefined;
   createdAt: string;

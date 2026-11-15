@@ -1,4 +1,4 @@
-const CACHE_NAME = "opticare-v3";
+const CACHE_NAME = "opticare-v4";
 const STATIC_ASSETS = [
   "/",
   "/manifest.json",
