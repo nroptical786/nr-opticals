@@ -28,21 +28,29 @@ export function ProfileForm({
   return (
     <form
       className="space-y-4"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         if (f.name.trim().length < 2 || !/^[+\d][\d\s-]{8,}$/.test(f.phone.trim())) {
           setError("Enter a full name and a valid phone number.");
           return;
         }
         if (customer) {
-          s.updateCustomer({ ...customer, ...f });
+          const res = await s.updateCustomer({ ...customer, ...f });
+          if (!res.success) {
+            toast.error(res.error || "Failed to update customer profile");
+            return;
+          }
           toast.success("Customer profile updated");
           close();
         } else {
-          const newId = s.addCustomer(f);
+          const res = await s.addCustomer(f);
+          if (!res.success) {
+            toast.error(res.error || "Failed to register customer");
+            return;
+          }
           const newCust: Customer = {
             ...f,
-            id: newId,
+            id: res.id,
             joinedAt: new Date().toISOString().slice(0, 10),
           };
           toast.success("Customer profile registered successfully");
@@ -103,9 +111,13 @@ function AppointmentForm({ customerId, close }: { customerId: string; close: () 
   return (
     <form
       className="space-y-4"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        s.requestAppointment({ customerId, ...f });
+        const res = await s.requestAppointment({ customerId, ...f });
+        if (!res.success) {
+          toast.error(res.error || "Failed to schedule appointment");
+          return;
+        }
         toast.success("Appointment scheduled successfully");
         close();
       }}

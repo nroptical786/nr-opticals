@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 
-const supabaseUrl = "https://mofgohnpnnlstfddemme.supabase.co";
-const serviceRoleKey =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1vZmdvaG5wbm5sc3RmZGRlbW1lIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5NDQwODc2NSwiZXhwIjoyMTA5OTg0NzY1fQ.m_X92PDuV02tg8DmlS81gDPeEtC3MFT-kDZ_TLej5t8";
-const publishableKey = "sb_publishable_ujje5oNLeBuvc1fWBtJyBw_2KZ6vmf-";
+const supabaseUrl = process.env["VITE_SUPABASE_URL"] || "https://mofgohnpnnlstfddemme.supabase.co";
+const serviceRoleKey = process.env["SUPABASE_SERVICE_ROLE_KEY"] || "";
+const publishableKey =
+  process.env["VITE_SUPABASE_ANON_KEY"] || process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] || "";
 
 describe("Live Supabase Integration & RLS Verification", { timeout: 45000 }, () => {
-  const adminClient = createClient(supabaseUrl, serviceRoleKey);
-  const publicClient = createClient(supabaseUrl, publishableKey);
+  const adminClient =
+    supabaseUrl && serviceRoleKey ? createClient(supabaseUrl, serviceRoleKey) : null;
+  const publicClient =
+    supabaseUrl && publishableKey ? createClient(supabaseUrl, publishableKey) : null;
 
   async function checkConnectivity(): Promise<boolean> {
+    if (!adminClient || !publicClient || !publishableKey) return false;
     try {
       const res = await fetch(`${supabaseUrl}/rest/v1/`, {
         method: "HEAD",
@@ -30,17 +33,19 @@ describe("Live Supabase Integration & RLS Verification", { timeout: 45000 }, () 
       return;
     }
 
-    const { data: services, error: sErr } = await publicClient.from("services").select("*");
+    const { data: services, error: sErr } = await publicClient!.from("services").select("*");
     expect(sErr).toBeNull();
     expect(services).toBeDefined();
     expect(services!.length).toBeGreaterThan(0);
 
-    const { data: offers, error: oErr } = await publicClient.from("offers").select("*");
+    const { data: offers, error: oErr } = await publicClient!.from("offers").select("*");
     expect(oErr).toBeNull();
     expect(offers).toBeDefined();
     expect(offers!.length).toBeGreaterThan(0);
 
-    const { data: settings, error: settErr } = await publicClient.from("shop_settings").select("*");
+    const { data: settings, error: settErr } = await publicClient!
+      .from("shop_settings")
+      .select("*");
     expect(settErr).toBeNull();
     expect(settings).toBeDefined();
     expect(settings!.length).toBeGreaterThan(0);
@@ -53,7 +58,7 @@ describe("Live Supabase Integration & RLS Verification", { timeout: 45000 }, () 
       return;
     }
 
-    const { data: accounts, error: aErr } = await adminClient.from("accounts").select("*");
+    const { data: accounts, error: aErr } = await adminClient!.from("accounts").select("*");
     expect(aErr).toBeNull();
     expect(accounts).toBeDefined();
     expect(accounts!.length).toBeGreaterThanOrEqual(2);
@@ -73,7 +78,7 @@ describe("Live Supabase Integration & RLS Verification", { timeout: 45000 }, () 
     const testPhone = `99${Date.now().toString().slice(-8)}`;
 
     // 1. Create a customer profile
-    const { data: profile, error: pErr } = await adminClient
+    const { data: profile, error: pErr } = await adminClient!
       .from("profiles")
       .insert({
         name: "Test Customer Profile",
@@ -90,7 +95,7 @@ describe("Live Supabase Integration & RLS Verification", { timeout: 45000 }, () 
     expect(profile!.id).toBeDefined();
 
     // 2. Insert a prescription for this customer
-    const { data: rx, error: rxErr } = await adminClient
+    const { data: rx, error: rxErr } = await adminClient!
       .from("prescriptions")
       .insert({
         customer_id: profile!.id,
@@ -113,7 +118,7 @@ describe("Live Supabase Integration & RLS Verification", { timeout: 45000 }, () 
     expect(Number(rx!.pd_mm)).toBe(62.5);
 
     // 3. Clean up test records
-    const { error: delErr } = await adminClient.from("profiles").delete().eq("id", profile!.id);
+    const { error: delErr } = await adminClient!.from("profiles").delete().eq("id", profile!.id);
     expect(delErr).toBeNull();
   }, 45000);
 });

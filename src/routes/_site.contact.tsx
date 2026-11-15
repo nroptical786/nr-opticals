@@ -54,7 +54,7 @@ function ContactPage() {
     "Hi OptiCare, I would like to inquire about an eye checkup or eyewear.",
   )}`;
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const err: ContactFormErrors = {};
     if (form.name.trim().length < 2) err.name = "Please enter your name";
@@ -64,17 +64,19 @@ function ContactPage() {
 
     // Save appointment request for registered customer or new visitor
     const today = new Date().toISOString().slice(0, 10);
-    const targetCid =
-      customerId ||
-      addCustomer({
+    let targetCid = customerId;
+    if (!targetCid) {
+      const custRes = await addCustomer({
         name: form.name.trim(),
         phone: form.phone.trim(),
         email: `${form.phone.replace(/\D/g, "") || Date.now()}@inquiry.opticare`,
         city: "Bengaluru",
         notes: form.notes ? `Inquiry notes: ${form.notes}` : "Store appointment inquiry",
       });
+      targetCid = custRes.id;
+    }
 
-    addAppointment({
+    await addAppointment({
       customerId: targetCid,
       date: today,
       time: form.preferredTime || "11:00 AM",

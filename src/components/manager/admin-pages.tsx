@@ -293,8 +293,12 @@ export function AdminOverview() {
                     variant="outline"
                     size="sm"
                     className="h-7 text-xs border-border shrink-0"
-                    onClick={() => {
-                      s.completeAppointment(a.id);
+                    onClick={async () => {
+                      const res = await s.completeAppointment(a.id);
+                      if (!res.success) {
+                        toast.error(res.error || "Failed to complete appointment");
+                        return;
+                      }
                       toast.success("Appointment completed");
                     }}
                   >
@@ -469,8 +473,12 @@ export function AdminOverview() {
                       variant="outline"
                       size="sm"
                       className="h-8 text-xs border-border"
-                      onClick={() => {
-                        s.completeAppointment(a.id);
+                      onClick={async () => {
+                        const res = await s.completeAppointment(a.id);
+                        if (!res.success) {
+                          toast.error(res.error || "Failed to mark appointment completed");
+                          return;
+                        }
                         toast.success("Appointment marked as completed");
                       }}
                     >
@@ -954,8 +962,12 @@ export function AdminCustomerDetail({ customerId }: { customerId: string }) {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => {
-                        s.completeAppointment(a.id);
+                      onClick={async () => {
+                        const res = await s.completeAppointment(a.id);
+                        if (!res.success) {
+                          toast.error(res.error || "Failed to complete appointment");
+                          return;
+                        }
                         toast.success("Appointment completed");
                       }}
                     >
@@ -999,8 +1011,12 @@ export function AdminCustomerDetail({ customerId }: { customerId: string }) {
           title={`Permanently delete ${r.customer.name}?`}
           description="This will remove the customer profile, subscriptions, visits, and prescriptions."
           confirmLabel="Delete Customer"
-          onConfirm={() => {
-            s.deleteCustomer(customerId);
+          onConfirm={async () => {
+            const res = await s.deleteCustomer(customerId);
+            if (!res.success) {
+              toast.error(res.error || "Failed to remove customer");
+              return;
+            }
             toast.success("Customer removed");
             navigate({ to: "/admin/customers" });
           }}
@@ -1254,8 +1270,12 @@ export function AdminOffers() {
                     title="Delete this promotional offer?"
                     description="It will be removed from the public website."
                     confirmLabel="Delete Offer"
-                    onConfirm={() => {
-                      s.deleteOffer(o.id);
+                    onConfirm={async () => {
+                      const res = await s.deleteOffer(o.id);
+                      if (!res.success) {
+                        toast.error(res.error || "Failed to delete offer");
+                        return;
+                      }
                       toast.success("Offer deleted");
                     }}
                   />
@@ -1316,8 +1336,12 @@ export function AdminVideos() {
                   title="Remove this video link?"
                   description="It will be removed from the public gallery."
                   confirmLabel="Remove Video"
-                  onConfirm={() => {
-                    s.deleteVideo(v.id);
+                  onConfirm={async () => {
+                    const res = await s.deleteVideo(v.id);
+                    if (!res.success) {
+                      toast.error(res.error || "Failed to remove video");
+                      return;
+                    }
                     toast.success("Video link removed");
                   }}
                 />

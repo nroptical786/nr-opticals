@@ -786,8 +786,12 @@ export function CustomerAppointments() {
                       title="Cancel Appointment?"
                       description="This will remove your scheduled time slot from our calendar."
                       confirmLabel="Yes, Cancel"
-                      onConfirm={() => {
-                        s.cancelAppointment(a.id);
+                      onConfirm={async () => {
+                        const res = await s.cancelAppointment(a.id);
+                        if (!res.success) {
+                          toast.error(res.error || "Failed to cancel appointment");
+                          return;
+                        }
                         toast.success("Appointment cancelled");
                       }}
                     />
@@ -843,8 +847,12 @@ export function CustomerAppointments() {
                       title="Cancel Appointment?"
                       description="This will remove the scheduled time slot from our calendar."
                       confirmLabel="Yes, Cancel"
-                      onConfirm={() => {
-                        s.cancelAppointment(a.id);
+                      onConfirm={async () => {
+                        const res = await s.cancelAppointment(a.id);
+                        if (!res.success) {
+                          toast.error(res.error || "Failed to cancel appointment");
+                          return;
+                        }
                         toast.success("Appointment cancelled");
                       }}
                     />

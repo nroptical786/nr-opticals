@@ -975,7 +975,15 @@ function MasterAuditLogsView() {
 }
 
 function MasterPricingManagement() {
-  const { settings, subscriptions, payments, auditLogs, updateSubscriptionPrice } = useStore();
+  const {
+    settings,
+    subscriptions,
+    payments,
+    auditLogs,
+    updateSubscriptionPrice,
+    role,
+    currentAccountId,
+  } = useStore();
   const [newPrice, setNewPrice] = useState<string>(String(settings.membershipPrice || 20));
   const [effectiveDate, setEffectiveDate] = useState<string>(new Date().toISOString().slice(0, 10));
   const [reason, setReason] = useState<string>("");
@@ -994,7 +1002,9 @@ function MasterPricingManagement() {
   >([]);
 
   useEffect(() => {
-    fetch("/api/admin/subscription-stats")
+    fetch("/api/admin/subscription-stats", {
+      headers: { "x-user-role": role, "x-user-id": currentAccountId || "master_admin" },
+    })
       .then((r) => r.json())
       .then((data) => {
         if (data.pricingHistory && Array.isArray(data.pricingHistory)) {
@@ -1016,7 +1026,7 @@ function MasterPricingManagement() {
           }));
         setHistory(priceLogs);
       });
-  }, [settings.membershipPrice, auditLogs]);
+  }, [settings.membershipPrice, auditLogs, role, currentAccountId]);
 
   const activeSubs = subscriptions.filter((s) => s.status === "active").length;
   const pastDueSubs = subscriptions.filter((s) => s.status === "past_due").length;
@@ -1053,7 +1063,9 @@ function MasterPricingManagement() {
       if (res.success) {
         toast.success(`Subscription pricing successfully updated to ${formatINR(val)}/month!`);
         setReason("");
-        const statsRes = await fetch("/api/admin/subscription-stats");
+        const statsRes = await fetch("/api/admin/subscription-stats", {
+          headers: { "x-user-role": role, "x-user-id": currentAccountId || "master_admin" },
+        });
         if (statsRes.ok) {
           const stats = await statsRes.json();
           if (stats.pricingHistory) setHistory(stats.pricingHistory);
@@ -1329,7 +1341,7 @@ interface PrivacyReqItem {
 }
 
 function MasterPartnershipRevenueView() {
-  const { subscriptions, payments } = useStore();
+  const { subscriptions, payments, role } = useStore();
   const [stats, setStats] = useState({
     totalSubscriptions: 0,
     grossCollections: 0,
@@ -1346,7 +1358,9 @@ function MasterPartnershipRevenueView() {
     let isMounted = true;
     async function loadStats() {
       try {
-        const res = await fetch("/api/admin/partnership-stats");
+        const res = await fetch("/api/admin/partnership-stats", {
+          headers: { "x-user-role": role || "master_admin" },
+        });
         if (res.ok) {
           const data = await res.json();
           if (isMounted && data.success) {
@@ -1387,7 +1401,7 @@ function MasterPartnershipRevenueView() {
     return () => {
       isMounted = false;
     };
-  }, [subscriptions, payments]);
+  }, [subscriptions, payments, role]);
 
   return (
     <div className="space-y-6">

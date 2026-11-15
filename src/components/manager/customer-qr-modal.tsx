@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { Customer } from "@/lib/types";
+import { useStore } from "@/lib/store";
 
 interface CustomerQrModalProps {
   customer: Customer | null;
@@ -47,6 +48,7 @@ function getClientCanonicalUrl(): string {
 }
 
 export function CustomerQrModal({ customer, open, onOpenChange }: CustomerQrModalProps) {
+  const s = useStore();
   const [qrUrl, setQrUrl] = useState<string>("");
   const [activationUrl, setActivationUrl] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
@@ -63,7 +65,11 @@ export function CustomerQrModal({ customer, open, onOpenChange }: CustomerQrModa
       try {
         const res = await fetch("/api/customer/generate-activation-qr", {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: {
+            "content-type": "application/json",
+            "x-user-role": s.role || "admin",
+            "x-user-id": s.currentAccountId || "admin_store",
+          },
           body: JSON.stringify({ customerId: targetCustomer.id }),
         });
 
@@ -105,7 +111,7 @@ export function CustomerQrModal({ customer, open, onOpenChange }: CustomerQrModa
     return () => {
       isMounted = false;
     };
-  }, [open, customer]);
+  }, [open, customer, s.role, s.currentAccountId]);
 
   if (!customer) return null;
 

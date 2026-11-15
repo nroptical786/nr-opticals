@@ -20,6 +20,30 @@ import type {
   Visit,
 } from "./types";
 import { isSupabaseConfigured, supabase } from "./supabase";
+import {
+  rowToCustomer,
+  customerToRow,
+  rowToAccount,
+  accountToRow,
+  rowToSubscription,
+  subscriptionToRow,
+  rowToPayment,
+  paymentToRow,
+  rowToVisit,
+  visitToRow,
+  rowToPrescription,
+  prescriptionToRow,
+  rowToAppointment,
+  appointmentToRow,
+  rowToPurchase,
+  purchaseToRow,
+  rowToOffer,
+  offerToRow,
+  rowToVideo,
+  videoToRow,
+  rowToShopSettings,
+  shopSettingsToRow,
+} from "./db-mappers";
 
 const STORAGE_KEY = "opticare_store_v3_clean";
 const LEGACY_STORAGE_KEY_V1 = "opticare_store_v1";
@@ -144,7 +168,7 @@ function useAppState() {
     }
   }, [data.role, data.currentAccountId, data.customerId]);
 
-  // Hydrate from live Supabase if configured
+  // Hydrate from live Supabase if configured (Role-aware & performance optimized)
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
 
@@ -152,218 +176,183 @@ function useAppState() {
 
     async function hydrateFromSupabase() {
       try {
-        const [
-          { data: profs },
-          { data: accs },
-          { data: subs },
-          { data: pays },
-          { data: vsts },
-          { data: rxs },
-          { data: appts },
-          { data: purchs },
-          { data: offs },
-          { data: vids },
-          { data: sett },
-          { data: logs },
-        ] = await Promise.all([
-          supabase!.from("profiles").select("*").order("created_at", { ascending: false }),
-          supabase!.from("accounts").select("*"),
-          supabase!.from("subscriptions").select("*").order("created_at", { ascending: false }),
-          supabase!.from("payments").select("*").order("created_at", { ascending: false }),
-          supabase!.from("visits").select("*").order("visit_date", { ascending: false }),
-          supabase!
-            .from("prescriptions")
-            .select("*")
-            .order("prescription_date", { ascending: false }),
-          supabase!
-            .from("appointments")
-            .select("*")
-            .order("appointment_date", { ascending: false }),
-          supabase!.from("purchases").select("*").order("purchase_date", { ascending: false }),
+        // Base public records: shop_settings, offers, videos
+        const [{ data: sett }, { data: offs }, { data: vids }] = await Promise.all([
+          supabase!.from("shop_settings").select("*").limit(1).maybeSingle(),
           supabase!.from("offers").select("*").order("created_at", { ascending: false }),
           supabase!.from("videos").select("*").order("display_order", { ascending: true }),
-          supabase!.from("shop_settings").select("*").limit(1).maybeSingle(),
-          supabase!
-            .from("audit_logs")
-            .select("*")
-            .order("created_at", { ascending: false })
-            .limit(50),
         ]);
 
         if (!isMounted) return;
 
+        let profs: Record<string, unknown>[] | null = null;
+        let accs: Record<string, unknown>[] | null = null;
+        let subs: Record<string, unknown>[] | null = null;
+        let pays: Record<string, unknown>[] | null = null;
+        let vsts: Record<string, unknown>[] | null = null;
+        let rxs: Record<string, unknown>[] | null = null;
+        let appts: Record<string, unknown>[] | null = null;
+        let purchs: Record<string, unknown>[] | null = null;
+        let logs: Record<string, unknown>[] | null = null;
+
+        if (data.role === "admin" || data.role === "master_admin") {
+          const [
+            resProfs,
+            resAccs,
+            resSubs,
+            resPays,
+            resVsts,
+            resRxs,
+            resAppts,
+            resPurchs,
+            resLogs,
+          ] = await Promise.all([
+            supabase!
+              .from("profiles")
+              .select("*")
+              .order("created_at", { ascending: false })
+              .limit(200),
+            supabase!.from("accounts").select("*"),
+            supabase!
+              .from("subscriptions")
+              .select("*")
+              .order("created_at", { ascending: false })
+              .limit(200),
+            supabase!
+              .from("payments")
+              .select("*")
+              .order("created_at", { ascending: false })
+              .limit(200),
+            supabase!
+              .from("visits")
+              .select("*")
+              .order("visit_date", { ascending: false })
+              .limit(200),
+            supabase!
+              .from("prescriptions")
+              .select("*")
+              .order("prescription_date", { ascending: false })
+              .limit(200),
+            supabase!
+              .from("appointments")
+              .select("*")
+              .order("appointment_date", { ascending: false })
+              .limit(200),
+            supabase!
+              .from("purchases")
+              .select("*")
+              .order("purchase_date", { ascending: false })
+              .limit(200),
+            supabase!
+              .from("audit_logs")
+              .select("*")
+              .order("created_at", { ascending: false })
+              .limit(50),
+          ]);
+          profs = resProfs.data;
+          accs = resAccs.data;
+          subs = resSubs.data;
+          pays = resPays.data;
+          vsts = resVsts.data;
+          rxs = resRxs.data;
+          appts = resAppts.data;
+          purchs = resPurchs.data;
+          logs = resLogs.data;
+        } else if (data.role === "customer" && data.customerId) {
+          const [resProfs, resSubs, resPays, resVsts, resRxs, resAppts, resPurchs] =
+            await Promise.all([
+              supabase!.from("profiles").select("*").eq("id", data.customerId).maybeSingle(),
+              supabase!.from("subscriptions").select("*").eq("customer_id", data.customerId),
+              supabase!
+                .from("payments")
+                .select("*")
+                .eq("customer_id", data.customerId)
+                .order("created_at", { ascending: false }),
+              supabase!
+                .from("visits")
+                .select("*")
+                .eq("customer_id", data.customerId)
+                .order("visit_date", { ascending: false }),
+              supabase!
+                .from("prescriptions")
+                .select("*")
+                .eq("customer_id", data.customerId)
+                .order("prescription_date", { ascending: false }),
+              supabase!
+                .from("appointments")
+                .select("*")
+                .eq("customer_id", data.customerId)
+                .order("appointment_date", { ascending: false }),
+              supabase!
+                .from("purchases")
+                .select("*")
+                .eq("customer_id", data.customerId)
+                .order("purchase_date", { ascending: false }),
+            ]);
+          profs = resProfs.data ? [resProfs.data] : null;
+          subs = resSubs.data;
+          pays = resPays.data;
+          vsts = resVsts.data;
+          rxs = resRxs.data;
+          appts = resAppts.data;
+          purchs = resPurchs.data;
+        }
+
+        if (!isMounted) return;
+
         setData((prev) => {
-          const nextCustomers: Customer[] = Array.isArray(profs)
-            ? profs.map((p) => ({
-                id: p.id,
-                name: p.name,
-                phone: p.phone,
-                email: p.email || "",
-                city: p.city || "Mumbai",
-                address: p.address || "",
-                joinedAt: p.created_at ? p.created_at.slice(0, 10) : today(),
-                notes: p.notes || "",
-              }))
+          const nextSettings = sett ? rowToShopSettings(sett, prev.settings) : prev.settings;
+          const nextOffers = offs && offs.length > 0 ? offs.map(rowToOffer) : prev.offers;
+          const nextVideos = vids && vids.length > 0 ? vids.map(rowToVideo) : prev.videos;
+
+          const firstProf = Array.isArray(profs) && profs.length > 0 ? profs[0] : null;
+          const nextCustomers = firstProf
+            ? data.role === "customer"
+              ? [
+                  rowToCustomer(firstProf),
+                  ...prev.customers.filter((c) => c.id !== String(firstProf["id"])),
+                ]
+              : (profs || []).map(rowToCustomer)
             : prev.customers;
 
-          const nextAccounts: UserAccount[] =
-            accs && accs.length > 0
-              ? accs.map((a) => ({
-                  id: a.id,
-                  mobile: a.mobile,
-                  name: a.name,
-                  role: (a.role === "admin" || a.role === "master_admin" ? a.role : "customer") as
-                    "customer" | "admin" | "master_admin",
-                  status: a.status as AccountStatus,
-                  pinHash: a.pin_hash,
-                  salt: a.salt,
-                  mustChangePin: Boolean(a.must_change_pin),
-                  failedAttempts: a.failed_attempts || 0,
-                  lockedUntil: a.locked_until || null,
-                  createdAt: a.created_at ? a.created_at.slice(0, 10) : today(),
-                  updatedAt: a.updated_at ? a.updated_at.slice(0, 10) : today(),
-                }))
-              : prev.accounts;
+          const nextAccounts = accs && accs.length > 0 ? accs.map(rowToAccount) : prev.accounts;
 
-          const nextSubscriptions: Subscription[] = Array.isArray(subs)
-            ? subs.map((s) => ({
-                id: s.id,
-                customerId: s.customer_id,
-                status: s.status as Subscription["status"],
-                startedAt: s.started_at ? s.started_at.slice(0, 10) : today(),
-                nextBillingAt: s.next_billing_at
-                  ? s.next_billing_at.slice(0, 10)
-                  : nextMonthlyBilling(today()),
-                price: Number(s.price_inr || prev.settings.membershipPrice),
-                cancellationDate: s.cancelled_at ? s.cancelled_at.slice(0, 10) : undefined,
-              }))
+          const nextSubscriptions = Array.isArray(subs)
+            ? subs.map((s) => rowToSubscription(s, nextSettings.membershipPrice))
             : prev.subscriptions;
 
-          const nextPayments: Payment[] = Array.isArray(pays)
-            ? pays.map((p) => ({
-                id: p.id,
-                customerId: p.customer_id,
-                date: p.payment_date ? p.payment_date.slice(0, 10) : today(),
-                amount: Number(p.amount_inr),
-                purpose: p.purpose,
-                status: p.status as Payment["status"],
-                method: p.method as Payment["method"],
-                reference: p.reference,
-              }))
-            : prev.payments;
+          const nextPayments = Array.isArray(pays) ? pays.map(rowToPayment) : prev.payments;
+          const nextVisits = Array.isArray(vsts) ? vsts.map(rowToVisit) : prev.visits;
 
-          const nextVisits: Visit[] = Array.isArray(vsts)
-            ? vsts.map((v) => ({
-                id: v.id,
-                customerId: v.customer_id,
-                date: v.visit_date ? v.visit_date.slice(0, 10) : today(),
-                type: v.visit_type,
-                notes: v.summary || "",
-                staff: v.optometrist || "Staff Optometrist",
-              }))
-            : prev.visits;
-
-          const nextPrescriptions: Prescription[] = Array.isArray(rxs)
-            ? rxs.map((r) => ({
-                id: r.id,
-                customerId: r.customer_id,
-                date: r.prescription_date ? r.prescription_date.slice(0, 10) : today(),
-                prescribingOptometrist: r.optometrist,
-                right: {
-                  sph: Number(r.right_sph || 0),
-                  cyl: Number(r.right_cyl || 0),
-                  axis: Number(r.right_axis || 0),
-                },
-                left: {
-                  sph: Number(r.left_sph || 0),
-                  cyl: Number(r.left_cyl || 0),
-                  axis: Number(r.left_axis || 0),
-                },
-                nearAdd: Number(r.right_add || r.left_add || 0),
-                pd: Number(r.pd || 63),
-                notes: r.notes || "",
-              }))
+          const nextPrescriptions = Array.isArray(rxs)
+            ? rxs.map(rowToPrescription)
             : prev.prescriptions;
-
-          const nextAppointments: Appointment[] = Array.isArray(appts)
-            ? appts.map((a) => ({
-                id: a.id,
-                customerId: a.customer_id,
-                date: a.appointment_date,
-                time: a.appointment_time,
-                purpose: a.purpose,
-                status: a.status as Appointment["status"],
-                staff: a.staff,
-              }))
+          const nextAppointments = Array.isArray(appts)
+            ? appts.map(rowToAppointment)
             : prev.appointments;
 
-          const nextPurchases: Purchase[] = Array.isArray(purchs)
-            ? purchs.map((p) => ({
-                id: p.id,
-                customerId: p.customer_id,
-                date: p.purchase_date,
-                item: p.item,
-                amount: Number(p.amount_inr),
-              }))
-            : prev.purchases;
-
-          const nextOffers: Offer[] =
-            offs && offs.length > 0
-              ? offs.map((o) => ({
-                  id: o.id,
-                  title: o.title,
-                  description: o.description,
-                  validUntil: o.valid_until,
-                  active: o.is_active,
-                  membersOnly: o.is_members_only,
-                  discountPercentage: Number(o.discount_percentage || 0),
-                  terms: o.terms || undefined,
-                }))
-              : prev.offers;
-
-          const nextVideos: Video[] =
-            vids && vids.length > 0
-              ? vids.map((v) => ({
-                  id: v.id,
-                  title: v.title,
-                  url: v.youtube_url,
-                  category: v.category,
-                  description: v.description || undefined,
-                }))
-              : prev.videos;
-
-          const nextSettings: ShopSettings = sett
-            ? {
-                shopName: sett.shop_name,
-                tagline: sett.tagline,
-                address: sett.address,
-                phone: sett.phone,
-                email: sett.email,
-                hours: sett.hours,
-                mapQuery: sett.map_query,
-                membershipPrice: Number(sett.membership_price),
-                razorpayKeyId: sett.razorpay_key_id,
-                membershipTerms: sett.membership_terms,
-                lockoutThreshold: sett.lockout_threshold,
-                lockoutDurationMinutes: sett.lockout_duration_minutes,
-              }
-            : prev.settings;
+          const nextPurchases = Array.isArray(purchs) ? purchs.map(rowToPurchase) : prev.purchases;
 
           const nextAuditLogs: AuditLog[] =
             logs && logs.length > 0
-              ? logs.map((l) => ({
-                  id: l.id,
-                  date: l.created_at ? l.created_at.slice(0, 10) : today(),
-                  actor: l.actor,
-                  actorRole: l.actor_role as Role,
-                  action: l.action,
-                  targetCustomerId: l.target_customer_id || undefined,
-                  details: l.details || undefined,
+              ? logs.map((l: Record<string, unknown>) => ({
+                  id: String(l["id"] ?? ""),
+                  date: l["created_at"] ? String(l["created_at"]).slice(0, 10) : today(),
+                  actor: String(l["actor"] ?? ""),
+                  actorRole: (l["actor_role"] as Role) || "admin",
+                  action: String(l["action"] ?? ""),
+                  targetCustomerId: l["target_customer_id"]
+                    ? String(l["target_customer_id"])
+                    : undefined,
+                  details: l["details"] ? String(l["details"]) : undefined,
                 }))
               : prev.auditLogs;
 
           return {
             ...prev,
+            settings: nextSettings,
+            offers: nextOffers,
+            videos: nextVideos,
             customers: nextCustomers,
             accounts: nextAccounts,
             subscriptions: nextSubscriptions,
@@ -372,9 +361,6 @@ function useAppState() {
             prescriptions: nextPrescriptions,
             appointments: nextAppointments,
             purchases: nextPurchases,
-            offers: nextOffers,
-            videos: nextVideos,
-            settings: nextSettings,
             auditLogs: nextAuditLogs,
           };
         });
@@ -386,6 +372,145 @@ function useAppState() {
     hydrateFromSupabase();
     return () => {
       isMounted = false;
+    };
+  }, [data.role, data.customerId]);
+
+  // Real-time synchronization across devices and browser sessions
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
+
+    const channel = supabase
+      .channel("opticare_realtime_sync")
+      .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, (payload) => {
+        if (payload.eventType === "INSERT") {
+          const row = rowToCustomer(payload.new);
+          setData((d) => ({
+            ...d,
+            customers: [row, ...d.customers.filter((c) => c.id !== row.id)],
+          }));
+        } else if (payload.eventType === "UPDATE") {
+          const row = rowToCustomer(payload.new);
+          setData((d) => ({
+            ...d,
+            customers: d.customers.map((c) => (c.id === row.id ? row : c)),
+          }));
+        } else if (payload.eventType === "DELETE") {
+          setData((d) => ({
+            ...d,
+            customers: d.customers.filter((c) => c.id !== String(payload.old?.["id"])),
+          }));
+        }
+      })
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "subscriptions" },
+        (payload) => {
+          if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
+            const row = rowToSubscription(payload.new);
+            setData((d) => ({
+              ...d,
+              subscriptions: [row, ...d.subscriptions.filter((s) => s.id !== row.id)],
+            }));
+          } else if (payload.eventType === "DELETE") {
+            setData((d) => ({
+              ...d,
+              subscriptions: d.subscriptions.filter((s) => s.id !== String(payload.old?.["id"])),
+            }));
+          }
+        },
+      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "payments" }, (payload) => {
+        if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
+          const row = rowToPayment(payload.new);
+          setData((d) => ({
+            ...d,
+            payments: [row, ...d.payments.filter((p) => p.id !== row.id)],
+          }));
+        } else if (payload.eventType === "DELETE") {
+          setData((d) => ({
+            ...d,
+            payments: d.payments.filter((p) => p.id !== String(payload.old?.["id"])),
+          }));
+        }
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "visits" }, (payload) => {
+        if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
+          const row = rowToVisit(payload.new);
+          setData((d) => ({
+            ...d,
+            visits: [row, ...d.visits.filter((v) => v.id !== row.id)],
+          }));
+        } else if (payload.eventType === "DELETE") {
+          setData((d) => ({
+            ...d,
+            visits: d.visits.filter((v) => v.id !== String(payload.old?.["id"])),
+          }));
+        }
+      })
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "prescriptions" },
+        (payload) => {
+          if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
+            const row = rowToPrescription(payload.new);
+            setData((d) => ({
+              ...d,
+              prescriptions: [row, ...d.prescriptions.filter((p) => p.id !== row.id)],
+            }));
+          } else if (payload.eventType === "DELETE") {
+            setData((d) => ({
+              ...d,
+              prescriptions: d.prescriptions.filter((p) => p.id !== String(payload.old?.["id"])),
+            }));
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "appointments" },
+        (payload) => {
+          if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
+            const row = rowToAppointment(payload.new);
+            setData((d) => ({
+              ...d,
+              appointments: [row, ...d.appointments.filter((a) => a.id !== row.id)],
+            }));
+          } else if (payload.eventType === "DELETE") {
+            setData((d) => ({
+              ...d,
+              appointments: d.appointments.filter((a) => a.id !== String(payload.old?.["id"])),
+            }));
+          }
+        },
+      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "offers" }, (payload) => {
+        if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
+          const row = rowToOffer(payload.new);
+          setData((d) => ({
+            ...d,
+            offers: [row, ...d.offers.filter((o) => o.id !== row.id)],
+          }));
+        } else if (payload.eventType === "DELETE") {
+          setData((d) => ({
+            ...d,
+            offers: d.offers.filter((o) => o.id !== String(payload.old?.["id"])),
+          }));
+        }
+      })
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "shop_settings" },
+        (payload) => {
+          setData((d) => ({
+            ...d,
+            settings: rowToShopSettings(payload.new, d.settings),
+          }));
+        },
+      )
+      .subscribe();
+
+    return () => {
+      supabase?.removeChannel(channel);
     };
   }, []);
 
@@ -452,7 +577,12 @@ function useAppState() {
     }));
   };
 
-  const setSubStatus = (cid: string, status: Subscription["status"], note: string) => {
+  const setSubStatus = async (
+    cid: string,
+    status: Subscription["status"],
+    note: string,
+  ): Promise<{ success: boolean; error?: string }> => {
+    const prevSub = data.subscriptions.find((s) => s.customerId === cid);
     setData((d) => ({
       ...d,
       subscriptions: d.subscriptions.map((s) =>
@@ -474,7 +604,7 @@ function useAppState() {
     logAuditEvent(`Subscription status updated to ${status} for customer ${cid}`, cid, note);
 
     if (isSupabaseConfigured && supabase && isUuid(cid)) {
-      supabase
+      const { error } = await supabase
         .from("subscriptions")
         .update({
           status,
@@ -483,11 +613,20 @@ function useAppState() {
           cancellation_reason: status === "cancelled" ? note : null,
           updated_at: new Date().toISOString(),
         })
-        .eq("customer_id", cid)
-        .then(({ error }) => {
-          if (error) console.warn("Supabase update subscription error:", error);
-        });
+        .eq("customer_id", cid);
+
+      if (error) {
+        console.warn("Supabase update subscription error:", error);
+        if (prevSub) {
+          setData((d) => ({
+            ...d,
+            subscriptions: d.subscriptions.map((s) => (s.customerId === cid ? prevSub : s)),
+          }));
+        }
+        return { success: false, error: error.message };
+      }
     }
+    return { success: true };
   };
 
   const currentAccount = useMemo(() => {
@@ -1289,35 +1428,31 @@ function useAppState() {
       return { success: true };
     },
 
-    updateCustomer: (c: Customer) => {
+    updateCustomer: async (c: Customer): Promise<{ success: boolean; error?: string }> => {
+      const prevCustomer = data.customers.find((x) => x.id === c.id);
       setData((d) => ({ ...d, customers: d.customers.map((x) => (x.id === c.id ? c : x)) }));
       logAuditEvent(`Customer profile updated: ${c.name}`, c.id);
 
       if (isSupabaseConfigured && supabase && isUuid(c.id)) {
-        const sanitizedPhone = c.phone.replace(/\D/g, "");
-        const safeEmail =
-          c.email && c.email.includes("@")
-            ? c.email.trim()
-            : `${sanitizedPhone || "customer"}@opticare.local`;
-
-        supabase
-          .from("profiles")
-          .update({
-            name: c.name.trim(),
-            phone: c.phone.trim(),
-            email: safeEmail,
-            city: c.city || "",
-            notes: c.notes || null,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", c.id)
-          .then(({ error }) => {
-            if (error) console.error("Supabase update profile error:", error);
-          });
+        const row = customerToRow(c);
+        const { error } = await supabase.from("profiles").update(row).eq("id", c.id);
+        if (error) {
+          console.error("Supabase update profile error:", error);
+          if (prevCustomer) {
+            setData((d) => ({
+              ...d,
+              customers: d.customers.map((x) => (x.id === c.id ? prevCustomer : x)),
+            }));
+          }
+          return { success: false, error: error.message };
+        }
       }
+      return { success: true };
     },
 
-    addCustomer: (c: Omit<Customer, "id" | "joinedAt">) => {
+    addCustomer: async (
+      c: Omit<Customer, "id" | "joinedAt">,
+    ): Promise<{ success: boolean; id: string; error?: string }> => {
       const id =
         typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
           ? crypto.randomUUID()
@@ -1349,45 +1484,30 @@ function useAppState() {
       logAuditEvent(`Customer registered: ${newCustomer.name}`, id);
 
       if (isSupabaseConfigured && supabase) {
-        const sanitizedPhone = c.phone.replace(/\D/g, "");
-        const safeEmail =
-          c.email && c.email.includes("@")
-            ? c.email.trim()
-            : `${sanitizedPhone || "customer"}@opticare.local`;
+        const profRow = customerToRow(newCustomer);
+        const { error: profErr } = await supabase.from("profiles").insert(profRow);
+        if (profErr) {
+          console.error("Supabase insert profile error:", profErr);
+          setData((d) => ({
+            ...d,
+            customers: d.customers.filter((x) => x.id !== id),
+            subscriptions: d.subscriptions.filter((x) => x.customerId !== id),
+          }));
+          return { success: false, id, error: profErr.message };
+        }
 
-        supabase
-          .from("profiles")
-          .insert({
-            id,
-            name: c.name.trim(),
-            phone: c.phone.trim(),
-            email: safeEmail,
-            city: c.city || "",
-            notes: c.notes || null,
-          })
-          .then(({ error }) => {
-            if (error) console.error("Supabase insert profile error:", error);
-          });
-
-        supabase
-          .from("subscriptions")
-          .insert({
-            id: newSub.id,
-            customer_id: id,
-            status: "pending_auth",
-            started_at: newSub.startedAt,
-            next_billing_at: newSub.nextBillingAt,
-            price_inr: newSub.price,
-          })
-          .then(({ error }) => {
-            if (error) console.error("Supabase insert subscription error:", error);
-          });
+        const subRow = subscriptionToRow(newSub);
+        const { error: subErr } = await supabase.from("subscriptions").insert(subRow);
+        if (subErr) {
+          console.warn("Supabase insert subscription notice:", subErr);
+        }
       }
 
-      return id;
+      return { success: true, id };
     },
 
-    deleteCustomer: (id: string) => {
+    deleteCustomer: async (id: string): Promise<{ success: boolean; error?: string }> => {
+      const prevData = { ...data };
       const customer = data.customers.find((c) => c.id === id);
       setData((d) => ({
         ...d,
@@ -1401,14 +1521,14 @@ function useAppState() {
       logAuditEvent(`Customer deleted: ${customer?.name || id}`, id);
 
       if (isSupabaseConfigured && supabase && isUuid(id)) {
-        supabase
-          .from("profiles")
-          .delete()
-          .eq("id", id)
-          .then(({ error }) => {
-            if (error) console.warn("Supabase delete profile error:", error);
-          });
+        const { error } = await supabase.from("profiles").delete().eq("id", id);
+        if (error) {
+          console.warn("Supabase delete profile error:", error);
+          setData(prevData);
+          return { success: false, error: error.message };
+        }
       }
+      return { success: true };
     },
 
     cancelMembership: (cid: string, by: "customer" | "admin") =>
@@ -1416,93 +1536,77 @@ function useAppState() {
 
     setSubStatus,
 
-    addVisit: (v: Omit<Visit, "id">) => {
+    addVisit: async (
+      v: Omit<Visit, "id">,
+    ): Promise<{ success: boolean; id: string; error?: string }> => {
       const id = uid("v");
-      setData((d) => ({ ...d, visits: [{ ...v, id }, ...d.visits] }));
+      const newVisit: Visit = { ...v, id };
+      setData((d) => ({ ...d, visits: [newVisit, ...d.visits] }));
       logAuditEvent(`Eye visit recorded: ${v.type}`, v.customerId);
 
       if (isSupabaseConfigured && supabase && isUuid(v.customerId)) {
-        supabase
-          .from("visits")
-          .insert({
-            id,
-            customer_id: v.customerId,
-            visit_date: v.date,
-            visit_type: v.type,
-            summary: v.notes,
-            optometrist: v.staff,
-          })
-          .then(({ error }) => {
-            if (error) console.warn("Supabase insert visit error:", error);
-          });
+        const row = visitToRow(newVisit);
+        const { error } = await supabase.from("visits").insert(row);
+        if (error) {
+          console.warn("Supabase insert visit error:", error);
+          setData((d) => ({ ...d, visits: d.visits.filter((x) => x.id !== id) }));
+          return { success: false, id, error: error.message };
+        }
       }
 
-      return id;
+      return { success: true, id };
     },
 
-    addPrescription: (p: Omit<Prescription, "id">) => {
+    addPrescription: async (
+      p: Omit<Prescription, "id">,
+    ): Promise<{ success: boolean; id: string; error?: string }> => {
       const id = uid("rx");
-      setData((d) => ({ ...d, prescriptions: [{ ...p, id }, ...d.prescriptions] }));
+      const newRx: Prescription = { ...p, id };
+      setData((d) => ({ ...d, prescriptions: [newRx, ...d.prescriptions] }));
       logAuditEvent(
         `Lens prescription recorded (OD ${p.right.sph}, OS ${p.left.sph})`,
         p.customerId,
       );
 
       if (isSupabaseConfigured && supabase && isUuid(p.customerId)) {
-        supabase
-          .from("prescriptions")
-          .insert({
-            id,
-            customer_id: p.customerId,
-            prescription_date: p.date,
-            optometrist: p.prescribingOptometrist || "Staff Optometrist",
-            right_sph: p.right.sph,
-            right_cyl: p.right.cyl,
-            right_axis: p.right.axis,
-            right_add: p.nearAdd || 0,
-            left_sph: p.left.sph,
-            left_cyl: p.left.cyl,
-            left_axis: p.left.axis,
-            left_add: p.nearAdd || 0,
-            pd: p.pd,
-            notes: p.notes,
-          })
-          .then(({ error }) => {
-            if (error) console.warn("Supabase insert prescription error:", error);
-          });
+        const row = prescriptionToRow(newRx);
+        const { error } = await supabase.from("prescriptions").insert(row);
+        if (error) {
+          console.warn("Supabase insert prescription error:", error);
+          setData((d) => ({ ...d, prescriptions: d.prescriptions.filter((x) => x.id !== id) }));
+          return { success: false, id, error: error.message };
+        }
       }
 
-      return id;
+      return { success: true, id };
     },
 
-    recordPayment: (p: Omit<Payment, "id" | "reference">) => {
+    recordPayment: async (
+      p: Omit<Payment, "id" | "reference">,
+    ): Promise<{ success: boolean; payment: Payment; error?: string }> => {
       const ref = `PAY-${Date.now().toString().slice(-6)}`;
       const newPayment: Payment = { ...p, id: uid("p"), reference: ref };
       setData((d) => ({ ...d, payments: [newPayment, ...d.payments] }));
       logAuditEvent(`Payment recorded: ₹${p.amount} (${p.purpose})`, p.customerId, `Ref: ${ref}`);
 
       if (isSupabaseConfigured && supabase && isUuid(p.customerId)) {
-        supabase
-          .from("payments")
-          .insert({
-            id: newPayment.id,
-            customer_id: p.customerId,
-            payment_date: p.date,
-            amount_inr: p.amount,
-            purpose: p.purpose,
-            status: p.status,
-            method: p.method,
-            reference: ref,
-          })
-          .then(({ error }) => {
-            if (error) console.warn("Supabase insert payment error:", error);
-          });
+        const row = paymentToRow(newPayment);
+        const { error } = await supabase.from("payments").insert(row);
+        if (error) {
+          console.warn("Supabase insert payment error:", error);
+          setData((d) => ({
+            ...d,
+            payments: d.payments.filter((x) => x.id !== newPayment.id),
+          }));
+          return { success: false, payment: newPayment, error: error.message };
+        }
       }
 
-      return newPayment;
+      return { success: true, payment: newPayment };
     },
 
-    refundPayment: (paymentId: string) => {
+    refundPayment: async (paymentId: string): Promise<{ success: boolean; error?: string }> => {
+      const prevPayment = data.payments.find((p) => p.id === paymentId);
       setData((d) => ({
         ...d,
         payments: d.payments.map((p) => (p.id === paymentId ? { ...p, status: "refunded" } : p)),
@@ -1510,20 +1614,30 @@ function useAppState() {
       logAuditEvent(`Payment refunded: ${paymentId}`);
 
       if (isSupabaseConfigured && supabase) {
-        supabase
+        const { error } = await supabase
           .from("payments")
           .update({
             status: "refunded",
             updated_at: new Date().toISOString(),
           })
-          .eq("id", paymentId)
-          .then(({ error }) => {
-            if (error) console.warn("Supabase refund payment error:", error);
-          });
+          .eq("id", paymentId);
+
+        if (error) {
+          console.warn("Supabase refund payment error:", error);
+          if (prevPayment) {
+            setData((d) => ({
+              ...d,
+              payments: d.payments.map((p) => (p.id === paymentId ? prevPayment : p)),
+            }));
+          }
+          return { success: false, error: error.message };
+        }
       }
+      return { success: true };
     },
 
-    cancelAppointment: (id: string) => {
+    cancelAppointment: async (id: string): Promise<{ success: boolean; error?: string }> => {
+      const prevAppt = data.appointments.find((a) => a.id === id);
       setData((d) => ({
         ...d,
         appointments: d.appointments.map((a) => (a.id === id ? { ...a, status: "cancelled" } : a)),
@@ -1531,20 +1645,30 @@ function useAppState() {
       logAuditEvent(`Appointment cancelled: ${id}`);
 
       if (isSupabaseConfigured && supabase) {
-        supabase
+        const { error } = await supabase
           .from("appointments")
           .update({
             status: "cancelled",
             updated_at: new Date().toISOString(),
           })
-          .eq("id", id)
-          .then(({ error }) => {
-            if (error) console.warn("Supabase cancel appointment error:", error);
-          });
+          .eq("id", id);
+
+        if (error) {
+          console.warn("Supabase cancel appointment error:", error);
+          if (prevAppt) {
+            setData((d) => ({
+              ...d,
+              appointments: d.appointments.map((a) => (a.id === id ? prevAppt : a)),
+            }));
+          }
+          return { success: false, error: error.message };
+        }
       }
+      return { success: true };
     },
 
-    completeAppointment: (id: string) => {
+    completeAppointment: async (id: string): Promise<{ success: boolean; error?: string }> => {
+      const prevAppt = data.appointments.find((a) => a.id === id);
       setData((d) => ({
         ...d,
         appointments: d.appointments.map((a) => (a.id === id ? { ...a, status: "completed" } : a)),
@@ -1552,81 +1676,84 @@ function useAppState() {
       logAuditEvent(`Appointment marked completed: ${id}`);
 
       if (isSupabaseConfigured && supabase) {
-        supabase
+        const { error } = await supabase
           .from("appointments")
           .update({
             status: "completed",
             updated_at: new Date().toISOString(),
           })
-          .eq("id", id)
-          .then(({ error }) => {
-            if (error) console.warn("Supabase complete appointment error:", error);
-          });
+          .eq("id", id);
+
+        if (error) {
+          console.warn("Supabase complete appointment error:", error);
+          if (prevAppt) {
+            setData((d) => ({
+              ...d,
+              appointments: d.appointments.map((a) => (a.id === id ? prevAppt : a)),
+            }));
+          }
+          return { success: false, error: error.message };
+        }
       }
+      return { success: true };
     },
 
-    requestAppointment: (
+    requestAppointment: async (
       a: Omit<Appointment, "id" | "status"> & { status?: Appointment["status"] },
-    ) => {
+    ): Promise<{ success: boolean; id: string; error?: string }> => {
       const id = uid("a");
+      const newAppt: Appointment = { ...a, id, status: a.status || "scheduled" };
       setData((d) => ({
         ...d,
-        appointments: [{ ...a, id, status: a.status || "scheduled" }, ...d.appointments],
+        appointments: [newAppt, ...d.appointments],
       }));
       logAuditEvent(`Appointment requested: ${a.purpose} on ${a.date}`, a.customerId);
 
       if (isSupabaseConfigured && supabase && isUuid(a.customerId)) {
-        supabase
-          .from("appointments")
-          .insert({
-            id,
-            customer_id: a.customerId,
-            appointment_date: a.date,
-            appointment_time: a.time,
-            purpose: a.purpose,
-            status: a.status || "scheduled",
-            staff: a.staff || "Staff Optometrist",
-          })
-          .then(({ error }) => {
-            if (error) console.warn("Supabase insert appointment error:", error);
-          });
+        const row = appointmentToRow(newAppt);
+        const { error } = await supabase.from("appointments").insert(row);
+        if (error) {
+          console.warn("Supabase insert appointment error:", error);
+          setData((d) => ({
+            ...d,
+            appointments: d.appointments.filter((x) => x.id !== id),
+          }));
+          return { success: false, id, error: error.message };
+        }
       }
 
-      return id;
+      return { success: true, id };
     },
 
-    // Alias for requestAppointment to support both names across views
-    addAppointment: (
+    addAppointment: async (
       a: Omit<Appointment, "id" | "status"> & { status?: Appointment["status"] },
-    ) => {
+    ): Promise<{ success: boolean; id: string; error?: string }> => {
       const id = uid("a");
+      const newAppt: Appointment = { ...a, id, status: a.status || "scheduled" };
       setData((d) => ({
         ...d,
-        appointments: [{ ...a, id, status: a.status || "scheduled" }, ...d.appointments],
+        appointments: [newAppt, ...d.appointments],
       }));
       logAuditEvent(`Appointment requested: ${a.purpose} on ${a.date}`, a.customerId);
 
       if (isSupabaseConfigured && supabase && isUuid(a.customerId)) {
-        supabase
-          .from("appointments")
-          .insert({
-            id,
-            customer_id: a.customerId,
-            appointment_date: a.date,
-            appointment_time: a.time,
-            purpose: a.purpose,
-            status: a.status || "scheduled",
-            staff: a.staff || "Staff Optometrist",
-          })
-          .then(({ error }) => {
-            if (error) console.warn("Supabase insert appointment error:", error);
-          });
+        const row = appointmentToRow(newAppt);
+        const { error } = await supabase.from("appointments").insert(row);
+        if (error) {
+          console.warn("Supabase insert appointment error:", error);
+          setData((d) => ({
+            ...d,
+            appointments: d.appointments.filter((x) => x.id !== id),
+          }));
+          return { success: false, id, error: error.message };
+        }
       }
 
-      return id;
+      return { success: true, id };
     },
 
-    saveOffer: (o: Offer) => {
+    saveOffer: async (o: Offer): Promise<{ success: boolean; error?: string }> => {
+      const prevOffers = [...data.offers];
       setData((d) => ({
         ...d,
         offers: d.offers.some((x) => x.id === o.id)
@@ -1636,41 +1763,35 @@ function useAppState() {
       logAuditEvent(`Offer saved: ${o.title}`);
 
       if (isSupabaseConfigured && supabase) {
-        supabase
-          .from("offers")
-          .upsert({
-            id: o.id,
-            title: o.title,
-            description: o.description,
-            valid_until: o.validUntil,
-            is_active: o.active,
-            is_members_only: o.membersOnly,
-            discount_percentage: o.discountPercentage || 0,
-            terms: o.terms || null,
-            updated_at: new Date().toISOString(),
-          })
-          .then(({ error }) => {
-            if (error) console.warn("Supabase save offer error:", error);
-          });
+        const row = offerToRow(o);
+        const { error } = await supabase.from("offers").upsert(row);
+        if (error) {
+          console.warn("Supabase save offer error:", error);
+          setData((d) => ({ ...d, offers: prevOffers }));
+          return { success: false, error: error.message };
+        }
       }
+      return { success: true };
     },
 
-    deleteOffer: (id: string) => {
+    deleteOffer: async (id: string): Promise<{ success: boolean; error?: string }> => {
+      const prevOffers = [...data.offers];
       setData((d) => ({ ...d, offers: d.offers.filter((o) => o.id !== id) }));
       logAuditEvent(`Offer deleted: ${id}`);
 
       if (isSupabaseConfigured && supabase) {
-        supabase
-          .from("offers")
-          .delete()
-          .eq("id", id)
-          .then(({ error }) => {
-            if (error) console.warn("Supabase delete offer error:", error);
-          });
+        const { error } = await supabase.from("offers").delete().eq("id", id);
+        if (error) {
+          console.warn("Supabase delete offer error:", error);
+          setData((d) => ({ ...d, offers: prevOffers }));
+          return { success: false, error: error.message };
+        }
       }
+      return { success: true };
     },
 
-    saveVideo: (v: Video) => {
+    saveVideo: async (v: Video): Promise<{ success: boolean; error?: string }> => {
+      const prevVideos = [...data.videos];
       setData((d) => ({
         ...d,
         videos: d.videos.some((x) => x.id === v.id)
@@ -1680,35 +1801,31 @@ function useAppState() {
       logAuditEvent(`Video saved: ${v.title}`);
 
       if (isSupabaseConfigured && supabase) {
-        supabase
-          .from("videos")
-          .upsert({
-            id: v.id,
-            title: v.title,
-            youtube_url: v.url,
-            category: v.category || "Educational",
-            description: v.description || null,
-            updated_at: new Date().toISOString(),
-          })
-          .then(({ error }) => {
-            if (error) console.warn("Supabase save video error:", error);
-          });
+        const row = videoToRow(v);
+        const { error } = await supabase.from("videos").upsert(row);
+        if (error) {
+          console.warn("Supabase save video error:", error);
+          setData((d) => ({ ...d, videos: prevVideos }));
+          return { success: false, error: error.message };
+        }
       }
+      return { success: true };
     },
 
-    deleteVideo: (id: string) => {
+    deleteVideo: async (id: string): Promise<{ success: boolean; error?: string }> => {
+      const prevVideos = [...data.videos];
       setData((d) => ({ ...d, videos: d.videos.filter((v) => v.id !== id) }));
       logAuditEvent(`Video deleted: ${id}`);
 
       if (isSupabaseConfigured && supabase) {
-        supabase
-          .from("videos")
-          .delete()
-          .eq("id", id)
-          .then(({ error }) => {
-            if (error) console.warn("Supabase delete video error:", error);
-          });
+        const { error } = await supabase.from("videos").delete().eq("id", id);
+        if (error) {
+          console.warn("Supabase delete video error:", error);
+          setData((d) => ({ ...d, videos: prevVideos }));
+          return { success: false, error: error.message };
+        }
       }
+      return { success: true };
     },
 
     resetDemoData: () => {
@@ -1743,7 +1860,6 @@ function useAppState() {
         ],
       });
     },
-
     newId: uid,
   };
 }

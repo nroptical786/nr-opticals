@@ -28,10 +28,14 @@ export function PaymentForm({
   return (
     <form
       className="space-y-4"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         if (!f.customerId) return;
-        s.recordPayment({ ...f, amount: Number(f.amount) });
+        const res = await s.recordPayment({ ...f, amount: Number(f.amount) });
+        if (!res.success) {
+          toast.error(res.error || "Failed to record payment");
+          return;
+        }
         toast.success("Payment record added");
         close();
       }}
@@ -102,10 +106,14 @@ function VisitForm({ customerId, close }: { customerId: string; close: () => voi
   return (
     <form
       className="space-y-4"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        s.addVisit({ customerId, ...f });
-        toast.success("Demo visit added");
+        const res = await s.addVisit({ customerId, ...f });
+        if (!res.success) {
+          toast.error(res.error || "Failed to add visit");
+          return;
+        }
+        toast.success("Eye checkup visit recorded");
         close();
       }}
     >
@@ -166,7 +174,7 @@ function PrescriptionForm({ customerId, close }: { customerId: string; close: ()
   return (
     <form
       className="space-y-4"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         const messages = [
           ...Object.values(validateEye(right)),
@@ -176,7 +184,7 @@ function PrescriptionForm({ customerId, close }: { customerId: string; close: ()
           setError(messages[0] ?? "PD must be 40–80 mm");
           return;
         }
-        s.addPrescription({
+        const res = await s.addPrescription({
           customerId,
           date,
           right,
@@ -186,6 +194,10 @@ function PrescriptionForm({ customerId, close }: { customerId: string; close: ()
           prescribingOptometrist: optometrist,
           notes,
         });
+        if (!res.success) {
+          toast.error(res.error || "Failed to record prescription");
+          return;
+        }
         toast.success("Prescription lens powers recorded");
         close();
       }}
@@ -295,9 +307,13 @@ function OfferForm({ offer, close }: { offer?: Offer | undefined; close: () => v
   return (
     <form
       className="space-y-4"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        s.saveOffer(f);
+        const res = await s.saveOffer(f);
+        if (!res.success) {
+          toast.error(res.error || "Failed to save offer");
+          return;
+        }
         toast.success("Offer saved");
         close();
       }}
@@ -369,13 +385,17 @@ function VideoForm({ video, close }: { video?: Video | undefined; close: () => v
   return (
     <form
       className="space-y-4"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         if (!youtubeId(f.url)) {
           setError("Enter a valid YouTube watch, short or embed link.");
           return;
         }
-        s.saveVideo(f);
+        const res = await s.saveVideo(f);
+        if (!res.success) {
+          toast.error(res.error || "Failed to save video");
+          return;
+        }
         toast.success("Video saved");
         close();
       }}

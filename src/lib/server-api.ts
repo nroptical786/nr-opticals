@@ -172,7 +172,7 @@ export async function handleApiRequest(request: Request, _env: unknown): Promise
     }
   }
 
-  // 3. Razorpay Recurring Subscription Creation (₹20/month)
+  // 3. Razorpay Recurring Subscription Creation (Dynamic Price from shop_settings)
   if (url.pathname === "/api/razorpay/create-subscription" && request.method === "POST") {
     try {
       const body = (await request.json()) as {
@@ -184,15 +184,39 @@ export async function handleApiRequest(request: Request, _env: unknown): Promise
       const keyId = process.env["VITE_RAZORPAY_KEY_ID"];
       const keySecret = process.env["RAZORPAY_KEY_SECRET"];
 
+      const supabase = createServerSupabaseClient();
+      let activePrice = 20;
+      if (supabase) {
+        const { data: setRow } = await supabase
+          .from("shop_settings")
+          .select("membership_price")
+          .limit(1)
+          .maybeSingle();
+        if (setRow?.membership_price) {
+          activePrice = Number(setRow.membership_price);
+        }
+      }
+      const amountPaise = Math.round(activePrice * 100);
+
+      const isProd = process.env["NODE_ENV"] === "production" && !process.env["VITEST"];
       if (!keyId || !keySecret || keyId.includes("yourKeyId")) {
+        if (isProd) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: "Razorpay payment credentials are not configured on server",
+            }),
+            { status: 503, headers: { "content-type": "application/json" } },
+          );
+        }
         return new Response(
           JSON.stringify({
             success: true,
             simulation: true,
             subscriptionId: `sub_sim_${Date.now()}`,
-            planId: "plan_opticare_20",
+            planId: `plan_opticare_${activePrice}`,
             status: "created",
-            amount: 20,
+            amount: activePrice,
             message: "Razorpay live keys not configured. Simulation mode active.",
           }),
           { headers: { "content-type": "application/json" } },
@@ -201,7 +225,7 @@ export async function handleApiRequest(request: Request, _env: unknown): Promise
 
       const basicAuth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
 
-      // Verify or retrieve active ₹20 Plan
+      // Verify or retrieve active Plan
       let planId = body.planId;
       if (!planId) {
         const plansRes = await fetch("https://api.razorpay.com/v1/plans?count=10", {
@@ -212,38 +236,38 @@ export async function handleApiRequest(request: Request, _env: unknown): Promise
           const plansData = (await plansRes.json()) as {
             items: Array<{ id: string; item: { amount: number; name: string } }>;
           };
-          const found20 = plansData.items.find(
-            (p) => p.item.amount === 2000 && p.item.name.includes("OptiCare"),
+          const foundPlan = plansData.items.find(
+            (p) => p.item.amount === amountPaise && p.item.name.includes("OptiCare"),
           );
-          if (found20) {
-            planId = found20.id;
+          if (foundPlan) {
+            planId = foundPlan.id;
           }
-        }
 
-        if (!planId) {
-          const createPlanRes = await fetch("https://api.razorpay.com/v1/plans", {
-            method: "POST",
-            headers: {
-              Authorization: `Basic ${basicAuth}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              period: "monthly",
-              interval: 1,
-              item: {
-                name: "OptiCare Care Plus Membership (₹20/mo)",
-                amount: 2000,
-                currency: "INR",
-                description:
-                  "Monthly recurring optical wellness and preventive eye care membership",
+          if (!planId) {
+            const createPlanRes = await fetch("https://api.razorpay.com/v1/plans", {
+              method: "POST",
+              headers: {
+                Authorization: `Basic ${basicAuth}`,
+                "Content-Type": "application/json",
               },
-            }),
-          });
-          if (createPlanRes.ok) {
-            const newPlan = (await createPlanRes.json()) as { id: string };
-            planId = newPlan.id;
-          } else {
-            planId = "plan_TzJlnOb2zuL6FX";
+              body: JSON.stringify({
+                period: "monthly",
+                interval: 1,
+                item: {
+                  name: `OptiCare Care Plus Membership (₹${activePrice}/mo)`,
+                  amount: amountPaise,
+                  currency: "INR",
+                  description:
+                    "Monthly recurring optical wellness and preventive eye care membership",
+                },
+              }),
+            });
+            if (createPlanRes.ok) {
+              const newPlan = (await createPlanRes.json()) as { id: string };
+              planId = newPlan.id;
+            } else {
+              planId = "plan_TzJlnOb2zuL6FX";
+            }
           }
         }
       }
@@ -263,7 +287,7 @@ export async function handleApiRequest(request: Request, _env: unknown): Promise
           notes: {
             customerId: body.customerId,
             service: "Care Plus Membership",
-            priceInr: 20,
+            priceInr: activePrice,
           },
         }),
       });
@@ -271,13 +295,24 @@ export async function handleApiRequest(request: Request, _env: unknown): Promise
       if (!subRes.ok) {
         const errText = await subRes.text();
         console.warn("Razorpay subscription API notice:", errText);
+        if (isProd) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: `Razorpay subscription creation failed: ${subRes.statusText}`,
+              details: errText,
+            }),
+            { status: 502, headers: { "content-type": "application/json" } },
+          );
+        }
         return new Response(
           JSON.stringify({
             success: true,
+            simulation: true,
             subscriptionId: `sub_sim_${Date.now()}`,
-            planId: planId || "plan_opticare_20",
+            planId: planId || `plan_opticare_${activePrice}`,
             status: "created",
-            amount: 20,
+            amount: activePrice,
             keyId,
           }),
           { headers: { "content-type": "application/json" } },
@@ -287,13 +322,12 @@ export async function handleApiRequest(request: Request, _env: unknown): Promise
       const subData = (await subRes.json()) as { id: string; plan_id: string; status: string };
 
       // Record in Supabase if service role configured
-      const supabase = createServerSupabaseClient();
       if (supabase && body.customerId) {
         await supabase.from("subscriptions").upsert({
           customer_id: body.customerId,
           provider_subscription_id: subData.id,
           plan_name: "Care Plus Membership",
-          price_inr: 20,
+          price_inr: activePrice,
           status: "pending_auth",
           started_at: new Date().toISOString(),
           next_billing_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
@@ -306,7 +340,7 @@ export async function handleApiRequest(request: Request, _env: unknown): Promise
           subscriptionId: subData.id,
           planId: subData.plan_id,
           status: subData.status,
-          amount: 20,
+          amount: activePrice,
           keyId,
         }),
         { headers: { "content-type": "application/json" } },
@@ -704,6 +738,14 @@ export async function handleApiRequest(request: Request, _env: unknown): Promise
   // 7. Master Admin & Admin: Subscription Statistics
   if (url.pathname === "/api/admin/subscription-stats" && request.method === "GET") {
     try {
+      const userRole = request.headers.get("x-user-role");
+      if (!userRole || !["admin", "master_admin"].includes(userRole)) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Unauthorized: Admin or Master Admin only" }),
+          { status: 403, headers: { "content-type": "application/json" } },
+        );
+      }
+
       const supabase = createServerSupabaseClient();
       if (!supabase) {
         return new Response(
@@ -754,7 +796,7 @@ export async function handleApiRequest(request: Request, _env: unknown): Promise
   if (url.pathname === "/api/admin/partnership-stats" && request.method === "GET") {
     try {
       const userRole = request.headers.get("x-user-role");
-      if (userRole && userRole !== "master_admin") {
+      if (!userRole || userRole !== "master_admin") {
         return new Response(
           JSON.stringify({ success: false, error: "Unauthorized: Master Admin only" }),
           { status: 403, headers: { "content-type": "application/json" } },
@@ -833,6 +875,17 @@ export async function handleApiRequest(request: Request, _env: unknown): Promise
   // 9. QR Customer Onboarding: Generate Single-Use Activation Token & QR Code
   if (url.pathname === "/api/customer/generate-activation-qr" && request.method === "POST") {
     try {
+      const callerRole = request.headers.get("x-user-role");
+      if (!callerRole || !["admin", "master_admin"].includes(callerRole)) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: "Unauthorized: Store Admin or Master Admin required to generate activation QR",
+          }),
+          { status: 403, headers: { "content-type": "application/json" } },
+        );
+      }
+
       const body = (await request.json()) as { customerId: string };
       if (!body.customerId) {
         return new Response(JSON.stringify({ success: false, error: "customerId is required" }), {
@@ -842,14 +895,13 @@ export async function handleApiRequest(request: Request, _env: unknown): Promise
       }
 
       const supabase = createServerSupabaseClient();
-      if (supabase && body.customerId) {
+      if (supabase) {
         // Validate customer identity: customerId must exist in profiles or accounts
         const [{ data: prof }, { data: acc }] = await Promise.all([
           supabase.from("profiles").select("id").eq("id", body.customerId).maybeSingle(),
           supabase.from("accounts").select("id").eq("id", body.customerId).maybeSingle(),
         ]);
-        const isKnownSeed = ["c1", "c2", "c3", "c4", "c5", "cust_priya"].includes(body.customerId);
-        if (!prof && !acc && !isKnownSeed) {
+        if (!prof && !acc) {
           return new Response(
             JSON.stringify({ success: false, error: "Customer not found or invalid customer ID" }),
             { status: 404, headers: { "content-type": "application/json" } },
@@ -1077,6 +1129,7 @@ export async function handleApiRequest(request: Request, _env: unknown): Promise
       });
 
       // Record immutable consent events for each mandatory legal agreement
+      // Record immutable consent events for each mandatory legal agreement with actual document hashes
       const mandatoryDocs = [
         { id: "terms", type: "Terms and Conditions" },
         { id: "privacy", type: "Privacy Policy" },
@@ -1084,13 +1137,34 @@ export async function handleApiRequest(request: Request, _env: unknown): Promise
         { id: "autopay", type: "Subscription and AutoPay Policy" },
       ];
 
+      const { data: legalDocs } = await supabase
+        .from("legal_documents")
+        .select("slug, document_type, version, content_hash")
+        .in("slug", ["terms", "privacy", "membership", "autopay"]);
+
+      const legalMap = new Map<
+        string,
+        { document_type: string; version: string; content_hash: string }
+      >(
+        (legalDocs || []).map((d: Record<string, unknown>) => [
+          String(d["slug"]),
+          d as unknown as { document_type: string; version: string; content_hash: string },
+        ]),
+      );
+
       for (const doc of mandatoryDocs) {
+        const liveDoc = legalMap.get(doc.id);
+        const docVersion = liveDoc?.version || "1.0";
+        const docHash =
+          liveDoc?.content_hash ||
+          crypto.createHash("sha256").update(`${doc.type}_v1.0`).digest("hex");
+
         await supabase.from("customer_consent_events").insert({
           customer_id: profile.id,
           document_id: doc.id,
-          document_type: doc.type,
-          document_version: "1.0",
-          document_content_hash: "v1_accepted",
+          document_type: liveDoc?.document_type || doc.type,
+          document_version: docVersion,
+          document_content_hash: docHash,
           action: "accepted",
           consent_status: "active",
           server_timestamp: new Date().toISOString(),
@@ -1418,7 +1492,9 @@ export async function handleApiRequest(request: Request, _env: unknown): Promise
           provider: "razorpay",
           event_type: payload.event,
           payload: payload,
+          status: "processed",
           processed: true,
+          processed_at: new Date().toISOString(),
         });
 
         // Handle Subscription Charging & Partner Distribution
