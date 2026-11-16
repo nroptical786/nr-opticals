@@ -2302,7 +2302,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
  * Main HTTP Entry Point for OptiCare Server APIs.
  * Enforces Origin validation, CORS headers, preflight responses, and security headers on every API response.
  */
-export async function handleApiRequest(request: Request, env: unknown): Promise<Response | null> {
+export async function handleApiRequest(request: Request, env: unknown = {}): Promise<Response | null> {
   const url = new URL(request.url);
   if (!url.pathname.startsWith("/api/")) return null;
 

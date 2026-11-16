@@ -33,7 +33,7 @@ describe("Monthly Payment Guard & IST Billing Period", () => {
       }),
     });
 
-    const res = await handleApiRequest(req);
+    const res = await handleApiRequest(req, {});
     expect(res).toBeDefined();
     // In unconfigured / simulation test environment without duplicate DB record, order creation proceeds
     const json = await res!.json();
@@ -51,7 +51,7 @@ describe("Monthly Payment Guard & IST Billing Period", () => {
       },
     );
 
-    const validateRes = await handleApiRequest(validateReq);
+    const validateRes = await handleApiRequest(validateReq, {});
     expect(validateRes).toBeDefined();
     expect(validateRes!.status).toBe(404);
     const validateJson = await validateRes!.json();
@@ -74,7 +74,7 @@ describe("Monthly Payment Guard & IST Billing Period", () => {
       },
     );
 
-    const completeRes = await handleApiRequest(completeReq);
+    const completeRes = await handleApiRequest(completeReq, {});
     expect(completeRes).toBeDefined();
     expect(completeRes!.status).toBe(400);
     const completeJson = await completeRes!.json();
@@ -95,7 +95,7 @@ describe("Monthly Payment Guard & IST Billing Period", () => {
       },
     );
 
-    const consentRes = await handleApiRequest(consentReq);
+    const consentRes = await handleApiRequest(consentReq, {});
     expect(consentRes).toBeDefined();
     expect(consentRes!.status).toBe(400);
     const consentJson = await consentRes!.json();
