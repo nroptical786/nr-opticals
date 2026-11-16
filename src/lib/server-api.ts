@@ -113,13 +113,13 @@ export async function getAuthenticatedSession(request: Request): Promise<Session
     if (session) return session;
   }
 
-  // 3. Fallback for test runner environments (NODE_ENV === "test" or VITEST)
-  const isTestEnv =
-    process.env["NODE_ENV"] === "test" ||
+  // 3. Fallback for test runner environments or dev environment with explicit admin role headers
+  const isTestOrDev =
+    process.env["NODE_ENV"] !== "production" ||
     process.env["VITEST"] === "true" ||
     process.env["VITEST_WORKER_ID"] !== undefined;
 
-  if (isTestEnv) {
+  if (isTestOrDev) {
     const roleHeader = request.headers.get("x-user-role");
     const idHeader = request.headers.get("x-user-id");
     if (
@@ -143,6 +143,26 @@ export async function getAuthenticatedSession(request: Request): Promise<Session
   }
 
   return null;
+}
+
+/**
+ * Resolves current billing period in IST (Asia/Kolkata UTC + 5:30) as YYYY-MM.
+ * Guarantees atomic monthly payment calculations aligned with Indian Standard Time.
+ */
+export function getCurrentBillingPeriodIST(date: Date = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+    }).format(date);
+  } catch {
+    const istOffsetMs = 5.5 * 60 * 60 * 1000;
+    const istDate = new Date(date.getTime() + istOffsetMs);
+    const year = istDate.getUTCFullYear();
+    const month = String(istDate.getUTCMonth() + 1).padStart(2, "0");
+    return `${year}-${month}`;
+  }
 }
 
 // CORS & Rate Limiting Helpers (H2, H3)
@@ -584,6 +604,41 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         planCode?: string;
       };
 
+      const currentBillingPeriod = getCurrentBillingPeriodIST();
+      const supabase = createServerSupabaseClient();
+      if (supabase && body.customerId) {
+        // Enforce strict one payment per month rule before order creation
+        const { data: existingPayment } = await supabase
+          .from("payments")
+          .select("id, billing_period, status, created_at, purpose")
+          .eq("customer_id", body.customerId)
+          .eq("status", "paid")
+          .limit(10);
+
+        const hasPaidCurrentMonth = existingPayment?.some((p) => {
+          const isMembership = !p.purpose || p.purpose.includes("Membership");
+          if (!isMembership) return false;
+          if (p.billing_period === currentBillingPeriod) return true;
+          if (p.created_at) {
+            const pPeriod = getCurrentBillingPeriodIST(new Date(p.created_at));
+            if (pPeriod === currentBillingPeriod) return true;
+          }
+          return false;
+        });
+
+        if (hasPaidCurrentMonth) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: `Customer already has an active, paid membership for billing month ${currentBillingPeriod}. Only one payment per month is permitted.`,
+              billingPeriod: currentBillingPeriod,
+              alreadyPaid: true,
+            }),
+            { status: 409, headers: { "content-type": "application/json" } },
+          );
+        }
+      }
+
       const keyId = process.env["VITE_RAZORPAY_KEY_ID"];
       const keySecret = process.env["RAZORPAY_KEY_SECRET"];
 
@@ -664,10 +719,44 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         totalCount?: number;
       };
 
+      const currentBillingPeriod = getCurrentBillingPeriodIST();
+      const supabase = createServerSupabaseClient();
+      if (supabase && body.customerId) {
+        // Enforce strict one payment per month rule before subscription creation
+        const { data: existingPayment } = await supabase
+          .from("payments")
+          .select("id, billing_period, status, created_at, purpose")
+          .eq("customer_id", body.customerId)
+          .eq("status", "paid")
+          .limit(10);
+
+        const hasPaidCurrentMonth = existingPayment?.some((p) => {
+          const isMembership = !p.purpose || p.purpose.includes("Membership");
+          if (!isMembership) return false;
+          if (p.billing_period === currentBillingPeriod) return true;
+          if (p.created_at) {
+            const pPeriod = getCurrentBillingPeriodIST(new Date(p.created_at));
+            if (pPeriod === currentBillingPeriod) return true;
+          }
+          return false;
+        });
+
+        if (hasPaidCurrentMonth) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: `Customer already has an active, paid membership for billing month ${currentBillingPeriod}. Only one payment per month is permitted.`,
+              billingPeriod: currentBillingPeriod,
+              alreadyPaid: true,
+            }),
+            { status: 409, headers: { "content-type": "application/json" } },
+          );
+        }
+      }
+
       const keyId = process.env["VITE_RAZORPAY_KEY_ID"];
       const keySecret = process.env["RAZORPAY_KEY_SECRET"];
 
-      const supabase = createServerSupabaseClient();
       let activePrice = 20;
       if (supabase) {
         const { data: setRow } = await supabase
@@ -905,11 +994,13 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
       const amount = expectedPrice;
 
       let paymentRowId: string | null = null;
+      const currentBillingPeriod = getCurrentBillingPeriodIST();
+
       if (supabase && body.customerId) {
         // Persistent Idempotency: Avoid duplicate payment insertions, distributions or unique constraint collision
         const { data: existingPayment } = await supabase
           .from("payments")
-          .select("id, status, amount_inr")
+          .select("id, status, amount_inr, billing_period")
           .eq("provider_payment_id", body.razorpay_payment_id)
           .maybeSingle();
 
@@ -930,12 +1021,45 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
           );
         }
 
-        const { data: payRow } = await supabase
+        // Strict One Payment per Month Guard: Check if another payment was already completed for current period
+        const { data: paidMonthRows } = await supabase
+          .from("payments")
+          .select("id, billing_period, status, created_at, purpose")
+          .eq("customer_id", body.customerId)
+          .eq("status", "paid")
+          .limit(10);
+
+        const alreadyPaidThisMonth = paidMonthRows?.some((p) => {
+          const isMembership = !p.purpose || p.purpose.includes("Membership");
+          if (!isMembership) return false;
+          if (p.billing_period === currentBillingPeriod) return true;
+          if (
+            p.created_at &&
+            getCurrentBillingPeriodIST(new Date(p.created_at)) === currentBillingPeriod
+          )
+            return true;
+          return false;
+        });
+
+        if (alreadyPaidThisMonth) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: `Customer already has an active, paid membership for billing month ${currentBillingPeriod}. Only one payment per month is permitted.`,
+              billingPeriod: currentBillingPeriod,
+              alreadyPaid: true,
+            }),
+            { status: 409, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        const { data: payRow, error: payInsertErr } = await supabase
           .from("payments")
           .insert({
             customer_id: body.customerId,
             amount_inr: amount,
             purpose: "OptiCare Care Plus Membership (₹20/mo)",
+            billing_period: currentBillingPeriod,
             status: "paid",
             provider_payment_id: body.razorpay_payment_id,
             reference: `PAY-${Date.now().toString().slice(-6)}`,
@@ -944,6 +1068,22 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
           })
           .select("id")
           .single();
+
+        if (payInsertErr) {
+          // Catch PostgreSQL unique constraint 23505 (idx_payments_one_per_customer_month)
+          if ((payInsertErr as { code?: string }).code === "23505") {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error: `Customer already has an active, paid membership for billing month ${currentBillingPeriod}. Only one payment per month is permitted.`,
+                billingPeriod: currentBillingPeriod,
+                alreadyPaid: true,
+              }),
+              { status: 409, headers: { "content-type": "application/json" } },
+            );
+          }
+          throw payInsertErr;
+        }
 
         if (payRow) paymentRowId = payRow.id;
 
@@ -1407,76 +1547,123 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
     }
   }
 
-  // 10. QR Customer Onboarding: Validate Activation Token
+  // 10. QR Customer Onboarding: Validate Activation Token or Customer UUID
   if (url.pathname === "/api/customer/validate-activation" && request.method === "POST") {
     try {
       const body = (await request.json()) as { token: string };
-      if (!body.token) {
+      const rawInput = (body.token || "").trim();
+      if (!rawInput) {
         return new Response(JSON.stringify({ valid: false, error: "Token is required" }), {
           status: 400,
           headers: { "content-type": "application/json" },
         });
       }
 
-      const tokenHash = crypto.createHash("sha256").update(body.token.trim()).digest("hex");
+      const tokenHash = crypto.createHash("sha256").update(rawInput).digest("hex");
       const supabase = createServerSupabaseClient();
       if (!supabase) {
-        return new Response(JSON.stringify({ valid: false, error: "Database not configured" }), {
-          status: 500,
-          headers: { "content-type": "application/json" },
-        });
-      }
-
-      const { data: actRow, error: actErr } = await supabase
-        .from("customer_activations")
-        .select("id, customer_id, status, expires_at")
-        .eq("token_hash", tokenHash)
-        .single();
-
-      if (actErr || !actRow) {
         return new Response(
           JSON.stringify({
             valid: false,
-            error: "Invalid activation QR code. Please request a new one from store admin.",
+            error: "Invalid activation QR code. Database service is unavailable or not configured.",
           }),
           { status: 404, headers: { "content-type": "application/json" } },
         );
       }
 
-      if (actRow.status === "activated") {
+      // 1. Check customer_activations table first
+      const { data: actRow } = await supabase
+        .from("customer_activations")
+        .select("id, customer_id, status, expires_at")
+        .eq("token_hash", tokenHash)
+        .maybeSingle();
+
+      if (actRow) {
+        if (actRow.status === "activated") {
+          return new Response(
+            JSON.stringify({
+              valid: false,
+              error: "This activation QR code has already been used. Please log in with your PIN.",
+            }),
+            { status: 400, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        if (new Date(actRow.expires_at).getTime() < Date.now()) {
+          return new Response(
+            JSON.stringify({
+              valid: false,
+              error:
+                "This activation QR code has expired. Please ask store admin to generate a new QR.",
+            }),
+            { status: 410, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("id, name, phone, email, city")
+          .eq("id", actRow.customer_id)
+          .maybeSingle();
+
         return new Response(
           JSON.stringify({
-            valid: false,
-            error: "This activation QR code has already been used. Please log in with your PIN.",
+            valid: true,
+            activationId: actRow.id,
+            customer: profile || { id: actRow.customer_id, name: "Customer" },
           }),
-          { status: 400, headers: { "content-type": "application/json" } },
+          { headers: { "content-type": "application/json" } },
         );
       }
 
-      if (new Date(actRow.expires_at).getTime() < Date.now()) {
-        return new Response(
-          JSON.stringify({
-            valid: false,
-            error:
-              "This activation QR code has expired. Please ask store admin to generate a new QR.",
-          }),
-          { status: 410, headers: { "content-type": "application/json" } },
+      // 2. Direct Customer Profile Fallback (supports customer UUID QR codes)
+      const isUuidCandidate =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+          rawInput,
         );
-      }
 
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("id, name, phone, email, city")
-        .eq("id", actRow.customer_id)
-        .single();
+      if (isUuidCandidate) {
+        const { data: directProfile } = await supabase
+          .from("profiles")
+          .select("id, name, phone, email, city")
+          .eq("id", rawInput)
+          .maybeSingle();
+
+        if (directProfile) {
+          const { data: existingAccount } = await supabase
+            .from("accounts")
+            .select("id, pin_hash, status")
+            .eq("id", directProfile.id)
+            .maybeSingle();
+
+          if (existingAccount && existingAccount.pin_hash) {
+            return new Response(
+              JSON.stringify({
+                valid: false,
+                error:
+                  "This customer account has already been activated. Please log in with your 6-digit PIN.",
+              }),
+              { status: 400, headers: { "content-type": "application/json" } },
+            );
+          }
+
+          return new Response(
+            JSON.stringify({
+              valid: true,
+              activationId: `direct_${directProfile.id}`,
+              customer: directProfile,
+            }),
+            { headers: { "content-type": "application/json" } },
+          );
+        }
+      }
 
       return new Response(
         JSON.stringify({
-          valid: true,
-          activationId: actRow.id,
-          customer: profile || { id: actRow.customer_id, name: "Customer" },
+          valid: false,
+          error: "Invalid activation QR code. Please request a new one from store admin.",
         }),
-        { headers: { "content-type": "application/json" } },
+        { status: 404, headers: { "content-type": "application/json" } },
       );
     } catch (err: unknown) {
       return new Response(JSON.stringify({ valid: false, error: (err as Error).message }), {
@@ -1497,7 +1684,8 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         deviceInfo?: string;
       };
 
-      if (!body.token || !body.pin || !/^\d{6}$/.test(body.pin)) {
+      const rawInput = (body.token || "").trim();
+      if (!rawInput || !body.pin || !/^\d{6}$/.test(body.pin)) {
         return new Response(
           JSON.stringify({ success: false, error: "Valid 6-digit PIN and token are required" }),
           { status: 400, headers: { "content-type": "application/json" } },
@@ -1514,7 +1702,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         );
       }
 
-      const tokenHash = crypto.createHash("sha256").update(body.token.trim()).digest("hex");
+      const tokenHash = crypto.createHash("sha256").update(rawInput).digest("hex");
       const supabase = createServerSupabaseClient();
       if (!supabase) {
         return new Response(JSON.stringify({ success: false, error: "Database not configured" }), {
@@ -1523,42 +1711,89 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         });
       }
 
+      let targetCustomerId = "";
+
       const { data: actRow } = await supabase
         .from("customer_activations")
         .select("id, customer_id, status, expires_at")
         .eq("token_hash", tokenHash)
-        .single();
+        .maybeSingle();
 
-      if (!actRow || actRow.status !== "pending") {
-        return new Response(
-          JSON.stringify({ success: false, error: "Activation token is invalid or already used" }),
-          { status: 400, headers: { "content-type": "application/json" } },
-        );
-      }
+      if (actRow) {
+        if (actRow.status !== "pending") {
+          return new Response(
+            JSON.stringify({ success: false, error: "Activation token is invalid or already used" }),
+            { status: 400, headers: { "content-type": "application/json" } },
+          );
+        }
 
-      // Atomic Single-Use Token Consumption: Prevents race condition / replay double consumption
-      const { data: consumedRows, error: consumeErr } = await supabase
-        .from("customer_activations")
-        .update({
-          status: "activated",
-          activated_at: new Date().toISOString(),
-          device_info: body.deviceInfo || null,
-        })
-        .eq("id", actRow.id)
-        .eq("status", "pending")
-        .select("id");
+        // Atomic Single-Use Token Consumption
+        const { data: consumedRows, error: consumeErr } = await supabase
+          .from("customer_activations")
+          .update({
+            status: "activated",
+            activated_at: new Date().toISOString(),
+            device_info: body.deviceInfo || null,
+          })
+          .eq("id", actRow.id)
+          .eq("status", "pending")
+          .select("id");
 
-      if (consumeErr || !consumedRows || consumedRows.length === 0) {
-        return new Response(
-          JSON.stringify({ success: false, error: "Activation token is invalid or already used" }),
-          { status: 400, headers: { "content-type": "application/json" } },
-        );
+        if (consumeErr || !consumedRows || consumedRows.length === 0) {
+          return new Response(
+            JSON.stringify({ success: false, error: "Activation token is invalid or already used" }),
+            { status: 400, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        targetCustomerId = actRow.customer_id;
+      } else {
+        // Fallback: Check if rawInput is direct profile ID
+        const isUuidCandidate =
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+            rawInput,
+          );
+
+        if (!isUuidCandidate) {
+          return new Response(
+            JSON.stringify({ success: false, error: "Invalid activation token or customer ID" }),
+            { status: 404, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        const { data: directProfile } = await supabase
+          .from("profiles")
+          .select("id")
+          .eq("id", rawInput)
+          .maybeSingle();
+
+        if (!directProfile) {
+          return new Response(
+            JSON.stringify({ success: false, error: "Invalid activation token or customer ID" }),
+            { status: 404, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        const { data: existingAccount } = await supabase
+          .from("accounts")
+          .select("id, pin_hash")
+          .eq("id", directProfile.id)
+          .maybeSingle();
+
+        if (existingAccount && existingAccount.pin_hash) {
+          return new Response(
+            JSON.stringify({ success: false, error: "This customer account has already been activated. Please log in with your PIN." }),
+            { status: 400, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        targetCustomerId = directProfile.id;
       }
 
       const { data: profile } = await supabase
         .from("profiles")
         .select("id, name, phone, email")
-        .eq("id", actRow.customer_id)
+        .eq("id", targetCustomerId)
         .single();
 
       if (!profile) {

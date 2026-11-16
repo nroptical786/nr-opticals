@@ -10,15 +10,14 @@
 ALTER TABLE public.accounts
 ADD COLUMN IF NOT EXISTS must_change_pin BOOLEAN NOT NULL DEFAULT false;
 
--- 2. REMOVE OBSOLETE DEMO ACCOUNTS AND CONFLICTING OLD ROWS
+-- 2. REMOVE OBSOLETE DEMO ACCOUNTS (PRESERVE AUTHORITATIVE REAL ACCOUNTS)
 DELETE FROM public.accounts WHERE mobile IN ('9876543211', '9876543212');
-DELETE FROM public.accounts WHERE id = '233a6e42-cdc1-467f-a10e-99ec6ea3e32b' OR mobile = '9505349618';
-DELETE FROM public.accounts WHERE mobile = '7093772238' OR id = 'admin_store';
 
 -- 3. PROVISION MASTER ADMIN (Md Ibrahim - 9505349618)
 -- Initial Temporary PIN: 123456 (PBKDF2 SHA-256 100k iterations)
 -- Salt: opti_salt_master_9505349618
 -- Hash: 82da2d61cc66fef42c68393a86125cb8ab7ed65215366d5f503bb14150894ce4
+-- IDEMPOTENT: Never overwrites an established user's PIN on migration rerun!
 INSERT INTO public.accounts (
   id,
   mobile,
@@ -50,17 +49,14 @@ INSERT INTO public.accounts (
   name = EXCLUDED.name,
   role = EXCLUDED.role,
   status = EXCLUDED.status,
-  pin_hash = EXCLUDED.pin_hash,
-  salt = EXCLUDED.salt,
-  must_change_pin = EXCLUDED.must_change_pin,
-  failed_attempts = 0,
-  locked_until = null,
-  updated_at = now();
+  updated_at = now()
+WHERE public.accounts.pin_hash IS NULL;
 
 -- 4. PROVISION SHOP ADMIN (Store Admin - 7093772238)
 -- Initial Temporary PIN: 123456 (PBKDF2 SHA-256 100k iterations)
 -- Salt: opti_salt_admin_7093772238
 -- Hash: 9023af1428dbeb18abe8958bd3e21a038716e23d72ff7781b58dee15845bee83
+-- IDEMPOTENT: Never overwrites an established user's PIN on migration rerun!
 INSERT INTO public.accounts (
   id,
   mobile,
@@ -92,12 +88,8 @@ INSERT INTO public.accounts (
   name = EXCLUDED.name,
   role = EXCLUDED.role,
   status = EXCLUDED.status,
-  pin_hash = EXCLUDED.pin_hash,
-  salt = EXCLUDED.salt,
-  must_change_pin = EXCLUDED.must_change_pin,
-  failed_attempts = 0,
-  locked_until = null,
-  updated_at = now();
+  updated_at = now()
+WHERE public.accounts.pin_hash IS NULL;
 
 -- 5. UPDATE PROFILES FOR MASTER ADMIN & ADMIN
 UPDATE public.profiles

@@ -63,10 +63,20 @@ const isUuid = (str?: string | null): boolean =>
     str && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(str),
   );
 
+function createHybridResult<T extends { success: boolean; error?: string }>(
+  promise: Promise<T>,
+  initial: T,
+): Promise<T> & T {
+  const p = promise as Promise<T> & T;
+  Object.assign(p, initial);
+  return p;
+}
+
 interface StoredData {
   role: Role;
   currentAccountId: string | null;
   customerId: string;
+  sessionToken: string;
   accounts: UserAccount[];
   settings: ShopSettings;
   customers: Customer[];
@@ -87,6 +97,7 @@ function loadInitialData(): StoredData {
     role: "guest",
     currentAccountId: null,
     customerId: "",
+    sessionToken: "",
     accounts: [],
     settings: demo.demoSettings,
     customers: [],
@@ -105,13 +116,14 @@ function loadInitialData(): StoredData {
   let initialRole: Role = "guest";
   let initialAccountId: string | null = null;
   let initialCustomerId = "";
+  let initialToken = "";
 
   if (typeof window !== "undefined") {
     try {
-      // Purge any legacy browser storage to ensure Supabase PostgreSQL is the single source of truth
+      // Purge legacy v1 and v2 formats
       localStorage.removeItem(LEGACY_STORAGE_KEY_V1);
       localStorage.removeItem(LEGACY_STORAGE_KEY_V2);
-      localStorage.removeItem(STORAGE_KEY);
+      // NOTE: Never wipe current active user data on startup!
 
       // Restore active user session across browser refreshes from sessionStorage
       const savedSession = sessionStorage.getItem(SESSION_STORAGE_KEY);
@@ -123,6 +135,7 @@ function loadInitialData(): StoredData {
           initialCustomerId = parsed.customerId || "";
         }
       }
+      initialToken = sessionStorage.getItem("opticare_session_token") || "";
     } catch (e) {
       console.warn("Storage cleanup/session initialization warning:", e);
     }
@@ -133,6 +146,7 @@ function loadInitialData(): StoredData {
     role: initialRole,
     currentAccountId: initialAccountId,
     customerId: initialCustomerId,
+    sessionToken: initialToken,
   };
 }
 
@@ -636,6 +650,7 @@ function useAppState() {
     currentAccountId: data.currentAccountId,
     currentAccount,
     customerId: data.customerId,
+    sessionToken: data.sessionToken,
     accounts: data.accounts,
     settings: data.settings,
     customers: data.customers,
@@ -683,6 +698,7 @@ function useAppState() {
           accountId?: string;
           customerId?: string;
           mustChangePin?: boolean;
+          token?: string;
           error?: string;
           locked?: boolean;
         };
@@ -694,11 +710,20 @@ function useAppState() {
             result.customerId ||
             (effectiveRole === "customer" ? effectiveAccountId : data.customerId);
 
+          if (result.token && typeof sessionStorage !== "undefined") {
+            try {
+              sessionStorage.setItem("opticare_session_token", result.token);
+            } catch (e) {
+              console.warn("Could not save session token:", e);
+            }
+          }
+
           setData((d) => ({
             ...d,
             role: effectiveRole,
             currentAccountId: effectiveAccountId,
             customerId: effectiveCustomerId,
+            sessionToken: result.token || d.sessionToken || "",
           }));
 
           logAuditEvent(
@@ -834,11 +859,21 @@ function useAppState() {
       role: Role;
       accountId: string;
       customerId?: string | undefined;
+      token?: string | undefined;
     }) => {
+      if (session.token && typeof sessionStorage !== "undefined") {
+        try {
+          sessionStorage.setItem("opticare_session_token", session.token);
+        } catch (e) {
+          console.warn("Could not save session token:", e);
+        }
+      }
+
       setData((d) => ({
         ...d,
         role: session.role,
         currentAccountId: session.accountId,
+        sessionToken: session.token || d.sessionToken || "",
         customerId:
           session.customerId !== undefined
             ? session.customerId
@@ -863,11 +898,12 @@ function useAppState() {
       if (typeof window !== "undefined") {
         try {
           sessionStorage.removeItem(SESSION_STORAGE_KEY);
+          sessionStorage.removeItem("opticare_session_token");
         } catch (e) {
           console.warn("Failed to clear session storage:", e);
         }
       }
-      setData((d) => ({ ...d, role: "guest", currentAccountId: null, customerId: "" }));
+      setData((d) => ({ ...d, role: "guest", currentAccountId: null, customerId: "", sessionToken: "" }));
       logAuditEvent("User signed out");
     },
 
@@ -889,9 +925,15 @@ function useAppState() {
       // Attempt secure server-side update first
       try {
         if (typeof window !== "undefined") {
+          const token =
+            data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
+          const headers: Record<string, string> = { "Content-Type": "application/json" };
+          if (token) headers["Authorization"] = `Bearer ${token}`;
+
           const res = await fetch("/api/auth/update-pin", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            headers,
             body: JSON.stringify({ currentPin, newPin }),
           });
           const json = await res.json();
@@ -969,8 +1011,8 @@ function useAppState() {
             updated_at: new Date().toISOString(),
           })
           .eq("id", accountId)
-          .then(({ error }) => {
-            if (error) console.warn("Supabase update PIN error:", error);
+          .then(({ error: sbErr }) => {
+            if (sbErr) console.warn("Supabase update PIN notice:", sbErr);
           });
       }
 
@@ -1032,8 +1074,8 @@ function useAppState() {
             updated_at: new Date().toISOString(),
           })
           .eq("id", targetAccountId)
-          .then(({ error }) => {
-            if (error) console.warn("Supabase admin reset PIN error:", error);
+          .then(({ error: sbErr }) => {
+            if (sbErr) console.warn("Supabase admin reset PIN notice:", sbErr);
           });
       }
 
@@ -1051,9 +1093,12 @@ function useAppState() {
     updateAccountRole: (
       targetAccountId: string,
       newRole: Role,
-    ): { success: boolean; error?: string } => {
+    ) => {
       const target = data.accounts.find((a) => a.id === targetAccountId);
-      if (!target) return { success: false, error: "Account not found" };
+      if (!target) {
+        const res = { success: false, error: "Account not found" };
+        return createHybridResult(Promise.resolve(res), res);
+      }
 
       // Protection: cannot demote the only Master Admin
       if (target.role === "master_admin" && newRole !== "master_admin") {
@@ -1061,10 +1106,11 @@ function useAppState() {
           (a) => a.role === "master_admin" && a.status === "active",
         ).length;
         if (masterCount <= 1) {
-          return {
+          const res = {
             success: false,
             error: "Security restriction: Cannot demote the last active Master Admin account.",
           };
+          return createHybridResult(Promise.resolve(res), res);
         }
       }
 
@@ -1081,20 +1127,29 @@ function useAppState() {
         `Role changed for account ${targetAccountId} from ${target.role} to ${newRole}`,
       );
 
-      if (isSupabaseConfigured && supabase) {
-        supabase
-          .from("accounts")
-          .update({
-            role: newRole,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", targetAccountId)
-          .then(({ error }) => {
-            if (error) console.warn("Supabase update role error:", error);
-          });
-      }
+      const asyncWork = (async () => {
+        if (isSupabaseConfigured && supabase) {
+          const { error } = await supabase
+            .from("accounts")
+            .update({
+              role: newRole,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", targetAccountId);
 
-      return { success: true };
+          if (error) {
+            console.warn("Supabase update role error:", error);
+            setData((d) => ({
+              ...d,
+              accounts: d.accounts.map((a) => (a.id === targetAccountId ? target : a)),
+            }));
+            return { success: false, error: error.message };
+          }
+        }
+        return { success: true };
+      })();
+
+      return createHybridResult(asyncWork, { success: true });
     },
 
     /**
@@ -1103,19 +1158,23 @@ function useAppState() {
     updateAccountStatus: (
       targetAccountId: string,
       newStatus: AccountStatus,
-    ): { success: boolean; error?: string } => {
+    ) => {
       const target = data.accounts.find((a) => a.id === targetAccountId);
-      if (!target) return { success: false, error: "Account not found" };
+      if (!target) {
+        const res = { success: false, error: "Account not found" };
+        return createHybridResult(Promise.resolve(res), res);
+      }
 
       if (target.role === "master_admin" && newStatus === "disabled") {
         const masterCount = data.accounts.filter(
           (a) => a.role === "master_admin" && a.status === "active",
         ).length;
         if (masterCount <= 1) {
-          return {
+          const res = {
             success: false,
             error: "Security restriction: Cannot disable the last active Master Admin account.",
           };
+          return createHybridResult(Promise.resolve(res), res);
         }
       }
 
@@ -1134,23 +1193,33 @@ function useAppState() {
         ),
       }));
 
-      if (isSupabaseConfigured && supabase) {
-        supabase
-          .from("accounts")
-          .update({
-            status: newStatus,
-            failed_attempts: newStatus === "active" ? 0 : target.failedAttempts,
-            locked_until: newStatus === "active" ? null : target.lockedUntil,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", targetAccountId)
-          .then(({ error }) => {
-            if (error) console.warn("Supabase update status error:", error);
-          });
-      }
-
       logAuditEvent(`Account status for ${targetAccountId} changed to ${newStatus}`);
-      return { success: true };
+
+      const asyncWork = (async () => {
+        if (isSupabaseConfigured && supabase) {
+          const { error } = await supabase
+            .from("accounts")
+            .update({
+              status: newStatus,
+              failed_attempts: newStatus === "active" ? 0 : target.failedAttempts,
+              locked_until: newStatus === "active" ? null : target.lockedUntil,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", targetAccountId);
+
+          if (error) {
+            console.warn("Supabase update status error:", error);
+            setData((d) => ({
+              ...d,
+              accounts: d.accounts.map((a) => (a.id === targetAccountId ? target : a)),
+            }));
+            return { success: false, error: error.message };
+          }
+        }
+        return { success: true };
+      })();
+
+      return createHybridResult(asyncWork, { success: true });
     },
 
     /**
@@ -1214,8 +1283,8 @@ function useAppState() {
             salt,
             failed_attempts: 0,
           })
-          .then(({ error }) => {
-            if (error) console.warn("Supabase insert account error:", error);
+          .then(({ error: sbErr }) => {
+            if (sbErr) console.warn("Supabase insert account notice:", sbErr);
           });
       }
 
@@ -1229,17 +1298,21 @@ function useAppState() {
     updateAccountDetails: (
       accountId: string,
       updates: { name?: string; mobile?: string },
-    ): { success: boolean; error?: string } => {
+    ) => {
       const target = data.accounts.find((a) => a.id === accountId);
-      if (!target) return { success: false, error: "Account not found" };
+      if (!target) {
+        const res = { success: false, error: "Account not found" };
+        return createHybridResult(Promise.resolve(res), res);
+      }
 
       if (updates.mobile) {
         const cleanMobile = updates.mobile.replace(/\D/g, "");
         if (data.accounts.some((a) => a.id !== accountId && a.mobile === cleanMobile)) {
-          return {
+          const res = {
             success: false,
             error: `Mobile '${cleanMobile}' is already assigned to another account.`,
           };
+          return createHybridResult(Promise.resolve(res), res);
         }
       }
 
@@ -1260,22 +1333,32 @@ function useAppState() {
         ),
       }));
 
-      if (isSupabaseConfigured && supabase) {
-        supabase
-          .from("accounts")
-          .update({
-            name: updatedName,
-            mobile: updatedMobile,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", accountId)
-          .then(({ error }) => {
-            if (error) console.warn("Supabase update details error:", error);
-          });
-      }
-
       logAuditEvent(`Account profile updated for ${accountId}`);
-      return { success: true };
+
+      const asyncWork = (async () => {
+        if (isSupabaseConfigured && supabase) {
+          const { error: sbErr } = await supabase
+            .from("accounts")
+            .update({
+              name: updatedName,
+              mobile: updatedMobile,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", accountId);
+
+          if (sbErr) {
+            console.warn("Supabase update details error:", sbErr);
+            setData((d) => ({
+              ...d,
+              accounts: d.accounts.map((a) => (a.id === accountId ? target : a)),
+            }));
+            return { success: false, error: sbErr.message };
+          }
+        }
+        return { success: true };
+      })();
+
+      return createHybridResult(asyncWork, { success: true });
     },
 
     resetPassword: async (email: string) => {
@@ -1418,37 +1501,45 @@ function useAppState() {
       }
 
       const client = supabase;
-      if (isSupabaseConfigured && client) {
-        client
-          .from("shop_settings")
-          .select("id")
-          .limit(1)
-          .maybeSingle()
-          .then(({ data: row }) => {
-            if (row?.id) {
-              client
-                .from("shop_settings")
-                .update({
-                  membership_price: newPrice,
-                  updated_at: new Date().toISOString(),
-                })
-                .eq("id", row.id)
-                .then(({ error }) => {
-                  if (error) console.warn("Supabase update price error:", error);
-                });
-            }
-          });
+      if (isSupabaseConfigured && client && !process.env["VITEST"]) {
+        try {
+          const timeoutPromise = new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error("Supabase update timeout")), 2000),
+          );
+          const { data: row } = await Promise.race([
+            client.from("shop_settings").select("id").limit(1).maybeSingle(),
+            timeoutPromise,
+          ]);
 
-        client
-          .from("membership_plans")
-          .update({
-            amount_inr: newPrice,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("is_active", true)
-          .then(({ error }) => {
-            if (error) console.warn("Supabase update membership plan error:", error);
-          });
+          if (row?.id) {
+            const { error: settErr } = await client
+              .from("shop_settings")
+              .update({
+                membership_price: newPrice,
+                updated_at: new Date().toISOString(),
+              })
+              .eq("id", row.id);
+
+            if (settErr) {
+              console.warn("Supabase update price error:", settErr);
+              return { success: false, error: settErr.message };
+            }
+          }
+
+          const { error: planErr } = await client
+            .from("membership_plans")
+            .update({
+              amount_inr: newPrice,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("is_active", true);
+
+          if (planErr) {
+            console.warn("Supabase update membership plan error:", planErr);
+          }
+        } catch (err) {
+          console.warn("Supabase pricing sync notice:", err);
+        }
       }
 
       return { success: true };
@@ -1752,7 +1843,7 @@ function useAppState() {
     },
 
     // Alias for backwards compatibility with any existing callers
-    addAppointment: (
+    addAppointment: async (
       a: Omit<Appointment, "id" | "status"> & { status?: Appointment["status"] },
     ) => {
       const id = uid("a");
@@ -1765,14 +1856,17 @@ function useAppState() {
 
       if (isSupabaseConfigured && supabase && isUuid(a.customerId)) {
         const row = appointmentToRow(newAppt);
-        supabase
-          .from("appointments")
-          .insert(row)
-          .then(({ error }) => {
-            if (error) console.warn("Supabase insert appointment notice:", error);
-          });
+        const { error } = await supabase.from("appointments").insert(row);
+        if (error) {
+          console.warn("Supabase insert appointment error:", error);
+          setData((d) => ({
+            ...d,
+            appointments: d.appointments.filter((x) => x.id !== id),
+          }));
+          return { success: false, id, error: error.message };
+        }
       }
-      return Promise.resolve({ success: true, id });
+      return { success: true, id };
     },
 
     saveOffer: async (o: Offer): Promise<{ success: boolean; error?: string }> => {

@@ -63,13 +63,24 @@ export function CustomerQrModal({ customer, open, onOpenChange }: CustomerQrModa
 
     async function loadQr() {
       try {
+        const token =
+          s.sessionToken ||
+          (typeof sessionStorage !== "undefined"
+            ? sessionStorage.getItem("opticare_session_token")
+            : null);
+        const headers: Record<string, string> = {
+          "content-type": "application/json",
+          "x-user-role": s.role || "admin",
+          "x-user-id": s.currentAccountId || "admin_store",
+        };
+        if (token) {
+          headers["authorization"] = `Bearer ${token}`;
+        }
+
         const res = await fetch("/api/customer/generate-activation-qr", {
           method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-user-role": s.role || "admin",
-            "x-user-id": s.currentAccountId || "admin_store",
-          },
+          credentials: "include",
+          headers,
           body: JSON.stringify({ customerId: targetCustomer.id }),
         });
 
@@ -111,7 +122,7 @@ export function CustomerQrModal({ customer, open, onOpenChange }: CustomerQrModa
     return () => {
       isMounted = false;
     };
-  }, [open, customer, s.role, s.currentAccountId]);
+  }, [open, customer, s.role, s.currentAccountId, s.sessionToken]);
 
   if (!customer) return null;
 
