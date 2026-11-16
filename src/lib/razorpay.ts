@@ -89,14 +89,21 @@ export interface RazorpayWebhookEvent {
   created_at: number;
 }
 
+const metaEnv =
+  typeof import.meta !== "undefined"
+    ? (import.meta as unknown as { env?: Record<string, string> }).env
+    : undefined;
+const procEnv = typeof process !== "undefined" ? process.env : undefined;
+const rawRazorpayKey = metaEnv?.["VITE_RAZORPAY_KEY_ID"] || procEnv?.["VITE_RAZORPAY_KEY_ID"];
+
 export const isRazorpayConfigured = Boolean(
-  typeof import.meta.env["VITE_RAZORPAY_KEY_ID"] === "string" &&
-  import.meta.env["VITE_RAZORPAY_KEY_ID"].length > 5 &&
-  !import.meta.env["VITE_RAZORPAY_KEY_ID"].includes("your-key"),
+  typeof rawRazorpayKey === "string" &&
+  rawRazorpayKey.length > 5 &&
+  !rawRazorpayKey.includes("your-key"),
 );
 
 export function getRazorpayKey(): string | null {
-  return isRazorpayConfigured ? (import.meta.env["VITE_RAZORPAY_KEY_ID"] as string) : null;
+  return isRazorpayConfigured ? (rawRazorpayKey as string) : null;
 }
 
 /**

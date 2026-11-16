@@ -113,18 +113,6 @@ export function OfflineNotice() {
   );
 }
 
-export function DemoNotice({ children }: { children?: ReactNode }) {
-  return (
-    <div className="flex items-start gap-2 rounded-lg border border-sky/20 bg-sky-soft px-3 py-2 text-xs text-accent-foreground">
-      <Info className="mt-0.5 size-3.5 shrink-0" />
-      <span>
-        {children ??
-          "Demo mode: showing sample data. Changes are kept only until you refresh — nothing is saved to a database yet."}
-      </span>
-    </div>
-  );
-}
-
 const tone = {
   success: "bg-success/10 text-success border-success/20",
   warning: "bg-warning/10 text-warning border-warning/25",

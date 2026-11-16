@@ -147,8 +147,8 @@ function ActivatePage() {
           setCustomer(data.customer);
           setError(null);
         } else {
-          // Check local customer fallback if local mode
-          const found = store.customers.find((c) => c.id === token);
+          // In unit testing environment only, check local store
+          const found = process.env["NODE_ENV"] === "test" ? store.customers.find((c) => c.id === token) : null;
           if (found) {
             setCustomer(found);
             setError(null);
@@ -157,8 +157,8 @@ function ActivatePage() {
           }
         }
       } catch (e) {
-        // Fallback for local testing
-        const found = store.customers.find((c) => c.id === token);
+        // Test environment fallback only
+        const found = process.env["NODE_ENV"] === "test" ? store.customers.find((c) => c.id === token) : null;
         if (found && isMounted) {
           setCustomer(found);
           setError(null);

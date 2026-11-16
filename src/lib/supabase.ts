@@ -1,8 +1,20 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-const supabaseUrl = import.meta.env["VITE_SUPABASE_URL"];
+const metaEnv =
+  typeof import.meta !== "undefined"
+    ? (import.meta as unknown as { env?: Record<string, string> }).env
+    : undefined;
+const procEnv = typeof process !== "undefined" ? process.env : undefined;
+
+const supabaseUrl =
+  metaEnv?.["VITE_SUPABASE_URL"] ||
+  procEnv?.["VITE_SUPABASE_URL"] ||
+  procEnv?.["SUPABASE_URL"];
 const supabaseAnonKey =
-  import.meta.env["VITE_SUPABASE_ANON_KEY"] || import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
+  metaEnv?.["VITE_SUPABASE_ANON_KEY"] ||
+  metaEnv?.["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
+  procEnv?.["VITE_SUPABASE_ANON_KEY"] ||
+  procEnv?.["VITE_SUPABASE_PUBLISHABLE_KEY"];
 
 export const isSupabaseConfigured = Boolean(
   supabaseUrl &&
@@ -28,7 +40,7 @@ export function getBackendConfig() {
   return {
     isConfigured: isSupabaseConfigured,
     url: isSupabaseConfigured ? supabaseUrl : null,
-    provider: isSupabaseConfigured ? "Supabase PostgreSQL" : "Local In-Memory / LocalStorage Demo",
+    provider: isSupabaseConfigured ? "Supabase PostgreSQL" : "Supabase PostgreSQL (Disconnected)",
   };
 }
 

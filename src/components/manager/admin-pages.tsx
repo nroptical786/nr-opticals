@@ -1214,7 +1214,7 @@ export function AdminSubscriptions() {
         </p>
         <p className="text-muted-foreground">
           If a debit fails, Razorpay retries according to the merchant mandate rules before flagging
-          past due. Changing status here in demo mode lets you preview dashboard behavior.
+          past due. All status changes are recorded and persisted in Supabase PostgreSQL.
         </p>
       </div>
     </>

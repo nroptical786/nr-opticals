@@ -33,7 +33,12 @@ export function maskSecret(secret?: string | null): string {
  * Validates and returns client environment configuration.
  */
 export function getClientEnv(): ClientEnv {
-  const env = typeof import.meta !== "undefined" && import.meta.env ? import.meta.env : process.env;
+  const metaEnv =
+    typeof import.meta !== "undefined"
+      ? (import.meta as unknown as { env?: Record<string, unknown> }).env
+      : undefined;
+  const procEnv = typeof process !== "undefined" ? process.env : undefined;
+  const env: Record<string, unknown> = metaEnv || procEnv || {};
 
   const supabaseUrl =
     (env["VITE_SUPABASE_URL"] as string) || "https://mofgohnpnnlstfddemme.supabase.co";

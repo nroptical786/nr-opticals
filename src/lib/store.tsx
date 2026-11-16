@@ -746,7 +746,15 @@ function useAppState() {
           ...(result.locked !== undefined ? { locked: result.locked } : {}),
         };
       } catch {
-        // Fallback for non-browser Vitest environment where fetch is unmocked
+        // In browser production runtime, never silently fall back to client-side credential verification
+        if (typeof window !== "undefined" && !process.env["VITEST"]) {
+          return {
+            success: false,
+            error: "Unable to reach authentication server. Please verify your internet connection.",
+          };
+        }
+
+        // Offline Vitest test runner fallback only
         const cleanIdent = identifier.trim().toLowerCase();
         const cleanMobile = identifier.replace(/\D/g, "");
         const account = data.accounts.find(
