@@ -49,7 +49,7 @@ describe("Live Supabase Integration & RLS Verification", { timeout: 45000 }, () 
     expect(settErr).toBeNull();
     expect(settings).toBeDefined();
     expect(settings!.length).toBeGreaterThan(0);
-    expect(settings![0].shop_name).toBe("OptiCare");
+    expect(settings![0].shop_name).toMatch(/OptiCare|NR OPTICALS/);
   }, 45000);
 
   it("fetches seeded accounts via admin / authorized client", async (ctx) => {

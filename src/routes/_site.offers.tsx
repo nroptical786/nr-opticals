@@ -6,12 +6,12 @@ export const Route = createFileRoute("/_site/offers")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { title: "Offers — OptiCare" },
+      { title: "Offers — NR OPTICALS" },
       {
         name: "description",
-        content: "Current OptiCare offers on frames, lenses and eye checkups.",
+        content: "Current NR OPTICALS offers on frames, lenses and eye checkups.",
       },
-      { property: "og:title", content: "Offers — OptiCare" },
+      { property: "og:title", content: "Offers — NR OPTICALS" },
       { property: "og:description", content: "Current offers on frames, lenses and eye checkups." },
     ],
   }),
@@ -20,7 +20,7 @@ export const Route = createFileRoute("/_site/offers")({
       <SectionTitle
         eyebrow="Offers"
         title="Deals for you"
-        text="Offers marked “Members” need an active OptiCare membership."
+        text="Offers marked “Members” need an active NR OPTICALS membership."
       />
       <OffersGrid />
     </section>

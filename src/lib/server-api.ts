@@ -5,7 +5,7 @@ import { verifyWebhookSignature } from "./razorpay";
 import { generateSalt, hashPin, verifyPin } from "./auth-crypto";
 
 /**
- * OptiCare Server-Side API Router & Security Architecture
+ * NR OPTICALS Server-Side API Router & Security Architecture
  * Built by Ibrahim Labs
  * Covers Server-Side PIN Authentication, HMAC Signed Sessions, Constant-Time Signatures,
  * Razorpay Subscriptions, Master Admin Pricing Governance, QR Onboarding, and DPDP Legal Compliance.
@@ -671,7 +671,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
           receipt: `rcpt_${Date.now().toString().slice(-8)}`,
           notes: {
             customerId: body.customerId || "anonymous",
-            purpose: body.purpose || `OptiCare Care Plus Membership (₹${amountINR}/mo)`,
+            purpose: body.purpose || `NR OPTICALS Care Plus Membership (₹${amountINR}/mo)`,
             planCode: body.planCode || "opticare_monthly_20",
           },
         }),
@@ -809,7 +809,9 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
             items: Array<{ id: string; item: { amount: number; name: string } }>;
           };
           const foundPlan = plansData.items.find(
-            (p) => p.item.amount === amountPaise && p.item.name.includes("OptiCare"),
+            (p) =>
+              p.item.amount === amountPaise &&
+              (p.item.name.includes("NR OPTICALS") || p.item.name.includes("NR OPTICALS")),
           );
           if (foundPlan) {
             planId = foundPlan.id;
@@ -826,7 +828,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
                 period: "monthly",
                 interval: 1,
                 item: {
-                  name: `OptiCare Care Plus Membership (₹${activePrice}/mo)`,
+                  name: `NR OPTICALS Care Plus Membership (₹${activePrice}/mo)`,
                   amount: amountPaise,
                   currency: "INR",
                   description:
@@ -936,6 +938,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         razorpay_signature: string;
         customerId: string;
         amount?: number;
+        purpose?: string;
       };
 
       const keySecret = process.env["RAZORPAY_KEY_SECRET"];
@@ -1058,7 +1061,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
           .insert({
             customer_id: body.customerId,
             amount_inr: amount,
-            purpose: "OptiCare Care Plus Membership (₹20/mo)",
+            purpose: body.purpose || "NR OPTICALS Care Plus Membership (₹20/mo)",
             billing_period: currentBillingPeriod,
             status: "paid",
             provider_payment_id: body.razorpay_payment_id,
@@ -2262,7 +2265,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
               .insert({
                 customer_id: custId,
                 amount_inr: amountInr,
-                purpose: "OptiCare Care Plus Membership (₹20/mo)",
+                purpose: "NR OPTICALS Care Plus Membership (₹20/mo)",
                 status: "paid",
                 provider_payment_id: payment.id,
                 reference: `PAY-${Date.now().toString().slice(-6)}`,
@@ -2921,7 +2924,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
 }
 
 /**
- * Main HTTP Entry Point for OptiCare Server APIs.
+ * Main HTTP Entry Point for NR OPTICALS Server APIs.
  * Enforces Origin validation, CORS headers, preflight responses, and security headers on every API response.
  */
 export async function handleApiRequest(

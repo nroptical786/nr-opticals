@@ -1752,7 +1752,7 @@ function MasterLegalComplianceView() {
           </h2>
         </div>
         <p className="text-xs text-muted-foreground leading-relaxed">
-          OptiCare operates in strict alignment with India's DPDP Act 2023, IT Act 2000, Consumer
+          NR OPTICALS operates in strict alignment with India's DPDP Act 2023, IT Act 2000, Consumer
           Protection (E-Commerce) Rules 2020, and RBI recurring mandate directives. All 10 statutory
           documents are published and tamper-hashed.
         </p>

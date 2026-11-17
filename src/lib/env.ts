@@ -1,5 +1,5 @@
 /**
- * OptiCare Environment Variable Validation & Configuration
+ * NR OPTICALS Environment Variable Validation & Configuration
  * Provides strict typing, runtime schema checks, and safe redaction for logs.
  */
 

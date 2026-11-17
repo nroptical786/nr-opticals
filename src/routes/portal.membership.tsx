@@ -3,13 +3,13 @@ import { CustomerMembership } from "@/components/manager/customer-pages";
 export const Route = createFileRoute("/portal/membership")({
   head: () => ({
     meta: [
-      { title: "My membership — OptiCare" },
+      { title: "My membership — NR OPTICALS" },
       {
         name: "description",
-        content: "OptiCare customer account: my membership with clearly labelled sample data.",
+        content: "NR OPTICALS customer account: my membership with clearly labelled sample data.",
       },
-      { property: "og:title", content: "My membership — OptiCare" },
-      { property: "og:description", content: "OptiCare customer account — my membership." },
+      { property: "og:title", content: "My membership — NR OPTICALS" },
+      { property: "og:description", content: "NR OPTICALS customer account — my membership." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },

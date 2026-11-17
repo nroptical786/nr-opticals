@@ -5,11 +5,11 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/_site/terms")({
   head: () => ({
     meta: [
-      { title: "Terms of Service & Optical Care Disclaimer — OptiCare" },
+      { title: "Terms of Service & Optical Care Disclaimer — NR OPTICALS" },
       {
         name: "description",
         content:
-          "Terms governing use of OptiCare shop manager, services, and optical recordkeeping.",
+          "Terms governing use of NR OPTICALS shop manager, services, and optical recordkeeping.",
       },
     ],
   }),
@@ -36,7 +36,7 @@ function TermsPage() {
         </span>
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Terms of Service</h1>
-          <p className="text-sm text-muted-foreground">OptiCare Optical Services Agreement</p>
+          <p className="text-sm text-muted-foreground">NR OPTICALS Services Agreement</p>
         </div>
       </div>
 
@@ -48,7 +48,7 @@ function TermsPage() {
               Important Optical Care & Non-Diagnostic Disclaimer
             </p>
             <p className="text-xs text-muted-foreground">
-              OptiCare provides vision testing, refractive power measurements, and optical eyewear
+              NR OPTICALS provides vision testing, refractive power measurements, and optical eyewear
               dispensing. Vision tests conducted in-store are non-invasive refractive checks to
               establish spectacle or contact lens powers. They are NOT a medical diagnosis of ocular
               pathology (such as glaucoma, macular degeneration, cataracts, or retinal detachments).
@@ -61,7 +61,7 @@ function TermsPage() {
         <section className="space-y-3">
           <h2 className="text-lg font-semibold text-foreground">1. Services & Shop Operations</h2>
           <p className="text-muted-foreground">
-            OptiCare operates as a single physical optical shop offering spectacle frames, optical
+            NR OPTICALS operates as a single physical optical shop offering spectacle frames, optical
             lenses, contact lenses, computerized vision screening, and maintenance services.
           </p>
         </section>

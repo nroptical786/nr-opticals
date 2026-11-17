@@ -17,13 +17,13 @@ export const MEMBERSHIP_PRICE = 20;
 export const DEMO_CUSTOMER_ID = "";
 
 export const demoSettings: ShopSettings = {
-  shopName: "OptiCare",
-  tagline: "Eye checkups & eyewear, done with care.",
-  address: "OptiCare Optical Center, Hyderabad, Telangana",
+  shopName: "NR OPTICALS",
+  tagline: "Computerised eye checkups & precision eyewear, crafted with care.",
+  address: "NR OPTICALS Center, Hyderabad, Telangana",
   phone: "+91 95053 49618",
-  email: "support@opticare.local",
+  email: "support@nropticals.com",
   hours: "Mon–Sat, 10:00 AM – 8:30 PM · Sun closed",
-  mapQuery: "OptiCare Hyderabad",
+  mapQuery: "NR OPTICALS Hyderabad",
   membershipPrice: MEMBERSHIP_PRICE,
   lockoutThreshold: 5,
   lockoutDurationMinutes: 30,

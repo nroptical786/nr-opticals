@@ -27,13 +27,13 @@ export const Route = createFileRoute("/_site/")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { title: "OptiCare — Optical Shop & Eye Care" },
+      { title: "NR OPTICALS — Premium Vision Care" },
       {
         name: "description",
         content:
           "Friendly computerized eye checkups, quality frames & lenses, and ₹20/month membership with member perks.",
       },
-      { property: "og:title", content: "OptiCare — Optical Shop & Eye Care" },
+      { property: "og:title", content: "NR OPTICALS — Premium Vision Care" },
       {
         property: "og:description",
         content: "Eye checkups, frames, lenses and ₹20/month membership.",
@@ -58,7 +58,7 @@ function Home() {
         <section className="relative overflow-hidden bg-card">
           <img
             src={heroImg}
-            alt="Eyeglass frames on display in OptiCare optical shop"
+            alt="Eyeglass frames on display in NR OPTICALS shop"
             width={1600}
             height={1104}
             className="hero-image"
@@ -68,9 +68,9 @@ function Home() {
             <div className="fade-up max-w-xl">
               <div className="flex items-center gap-3.5 mb-5">
                 <img
-                  src="/opticare-logo.png"
-                  alt="OptiCare"
-                  className="size-16 sm:size-20 shrink-0 rounded-[20px] bg-white p-2 shadow-lg ring-1 ring-black/5 object-contain"
+                  src="/nr-opticals-logo.svg"
+                  alt="NR OPTICALS"
+                  className="size-16 sm:size-20 shrink-0 rounded-[20px] bg-gradient-to-br from-sky-500 via-sky-600 to-slate-900 p-2 shadow-lg ring-1 ring-white/10 object-contain"
                   width={80}
                   height={80}
                 />
@@ -80,12 +80,12 @@ function Home() {
                     <span>EYE CARE · SPECTACLES · {formatINR(settings.membershipPrice)}/MO</span>
                   </div>
                   <p className="text-xs text-muted-foreground font-medium">
-                    Single-Shop Optical & Eye Care Platform
+                    NR OPTICALS — Premium Vision Care
                   </p>
                 </div>
               </div>
               <h1 className="font-display text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl lg:text-6xl">
-                Opti<span className="text-primary">Care</span>
+                NR <span className="text-primary font-black">OPTICALS</span>
               </h1>
               <p className="mt-3 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                 Clear vision. Thoughtful care.
@@ -163,7 +163,7 @@ function Home() {
         {/* Membership Card Section */}
         <section className="container-page py-16 text-center">
           <div className="mx-auto max-w-2xl">
-            <SectionTitle eyebrow="OptiCare Membership" title="Small fee. Big optical benefits." />
+            <SectionTitle eyebrow="NR OPTICALS Care Plus" title="Small fee. Big optical benefits." />
           </div>
           <MembershipCard />
         </section>
@@ -197,7 +197,7 @@ function Home() {
                   <div className="flex items-start gap-3">
                     <MapPin className="mt-1 size-5 shrink-0 text-primary" />
                     <div>
-                      <p className="font-semibold text-foreground">OptiCare Optical Store</p>
+                      <p className="font-semibold text-foreground">NR OPTICALS Clinic & Store</p>
                       <p className="mt-0.5">{settings.address}</p>
                     </div>
                   </div>

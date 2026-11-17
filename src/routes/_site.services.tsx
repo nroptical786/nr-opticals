@@ -7,12 +7,12 @@ export const Route = createFileRoute("/_site/services")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { title: "Services — OptiCare" },
+      { title: "Services — NR OPTICALS" },
       {
         name: "description",
-        content: "Eye checkups, frames, lenses, contact lenses and repairs at OptiCare.",
+        content: "Eye checkups, frames, lenses, contact lenses and repairs at NR OPTICALS.",
       },
-      { property: "og:title", content: "Services — OptiCare" },
+      { property: "og:title", content: "Services — NR OPTICALS" },
       {
         property: "og:description",
         content: "Eye checkups, frames, lenses, contact lenses and repairs.",

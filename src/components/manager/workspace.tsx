@@ -81,11 +81,11 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
     // Default guest mode screen
     return (
       <div className="container-page flex min-h-screen flex-col items-center justify-center gap-4 text-center p-6">
-        <div className="relative mb-2 flex size-24 items-center justify-center rounded-[24px] bg-white p-3.5 shadow-xl ring-1 ring-black/5 dark:bg-card">
-          <img src="/opticare-logo.png" alt="OptiCare" className="size-full object-contain" />
+        <div className="relative mb-2 flex size-24 items-center justify-center rounded-[24px] bg-gradient-to-br from-sky-500 via-sky-600 to-slate-900 p-3.5 shadow-xl ring-1 ring-white/10 dark:bg-card">
+          <img src="/nr-opticals-logo.svg" alt="NR OPTICALS" className="size-full object-contain" />
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          {kind === "admin" ? "OptiCare Shop Manager" : "OptiCare Customer Portal"}
+          {kind === "admin" ? "NR OPTICALS Shop Manager" : "NR OPTICALS Customer Portal"}
         </h1>
         <p className="max-w-md text-sm text-muted-foreground leading-relaxed">
           You are currently in guest mode. Please sign in to access your{" "}
@@ -209,9 +209,9 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
             </Sheet>
             <div className="flex items-center gap-2.5">
               <img
-                src="/opticare-logo.png"
-                alt="OptiCare"
-                className="size-7 rounded-lg object-contain bg-white p-0.5 shadow-2xs ring-1 ring-black/5"
+                src="/nr-opticals-logo.svg"
+                alt="NR OPTICALS"
+                className="size-7 rounded-lg object-contain bg-gradient-to-br from-sky-500 to-slate-900 p-0.5 shadow-2xs ring-1 ring-sky-500/20"
                 width={28}
                 height={28}
               />

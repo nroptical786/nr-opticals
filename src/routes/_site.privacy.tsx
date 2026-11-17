@@ -5,11 +5,11 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/_site/privacy")({
   head: () => ({
     meta: [
-      { title: "Privacy Policy & Health Data Protection — OptiCare" },
+      { title: "Privacy Policy & Health Data Protection — NR OPTICALS" },
       {
         name: "description",
         content:
-          "How OptiCare safeguards your optical records, contact details, and payment information.",
+          "How NR OPTICALS safeguards your optical records, contact details, and payment information.",
       },
     ],
   }),
@@ -37,7 +37,7 @@ function PrivacyPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Privacy Policy & Record Protection</h1>
           <p className="text-sm text-muted-foreground">
-            Effective Date: October 2026 · OptiCare Optical Shop
+            Effective Date: October 2026 · NR OPTICALS
           </p>
         </div>
       </div>
@@ -48,7 +48,7 @@ function PrivacyPage() {
             <Lock className="size-4 text-primary" /> 1. Overview & Commitment
           </h2>
           <p className="text-muted-foreground">
-            OptiCare ("we", "our", or "the shop") is committed to protecting the privacy of our
+            NR OPTICALS ("we", "our", or "the shop") is committed to protecting the privacy of our
             customers. This Privacy Policy details how we collect, use, and protect your personal
             contact details, spectacle prescriptions, eye checkup history, and billing records.
           </p>
@@ -60,7 +60,7 @@ function PrivacyPage() {
           </h2>
           <p className="text-muted-foreground">
             Eye checkup records and spectacle lens powers (SPH, CYL, AXIS, Pupillary Distance)
-            recorded in your OptiCare account are administrative customer records maintained solely
+            recorded in your NR OPTICALS account are administrative customer records maintained solely
             to assist in ordering correct prescription lenses and providing continuity of optical
             care.
           </p>
@@ -89,7 +89,7 @@ function PrivacyPage() {
           </p>
           <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
             <li>
-              OptiCare does not store your credit card numbers, CVVs, debit card PINs, or UPI
+              NR OPTICALS does not store your credit card numbers, CVVs, debit card PINs, or UPI
               security credentials on our servers.
             </li>
             <li>
@@ -119,7 +119,7 @@ function PrivacyPage() {
           <p className="text-muted-foreground">
             If you have questions regarding this Privacy Policy or wish to exercise your data
             rights, please contact our privacy representative in-store or via email at
-            hello@opticare.example.
+            care@nropticals.in.
           </p>
         </section>
       </div>

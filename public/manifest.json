@@ -1,16 +1,22 @@
 {
   "id": "/",
-  "name": "OptiCare — Optical Shop & Eye Care",
-  "short_name": "OptiCare",
-  "description": "Computerised eye checkups, frames, lenses, and ₹10/month Care Plus membership.",
+  "name": "NR OPTICALS — Premium Vision Care & Eyewear",
+  "short_name": "NR OPTICALS",
+  "description": "Computerised eye checkups, designer frames, progressive lenses, and ₹20/month Care Plus vision membership.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#F8F7F4",
-  "theme_color": "#172B4D",
+  "background_color": "#0f172a",
+  "theme_color": "#0284c7",
   "orientation": "portrait-primary",
   "icons": [
     {
+      "src": "/nr-opticals-mark.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
       "src": "/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
@@ -35,9 +41,9 @@
       "purpose": "maskable"
     },
     {
-      "src": "/opticare-logo.png",
-      "sizes": "1024x1024",
-      "type": "image/png",
+      "src": "/nr-opticals-logo.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
       "purpose": "any"
     }
   ]

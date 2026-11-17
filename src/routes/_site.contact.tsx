@@ -22,13 +22,13 @@ export const Route = createFileRoute("/_site/contact")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { title: "Contact & Location — OptiCare Optical Shop" },
+      { title: "Contact & Location — NR OPTICALS" },
       {
         name: "description",
         content:
-          "Find OptiCare, opening hours, phone, WhatsApp and directions. Book an eye checkup.",
+          "Find NR OPTICALS, opening hours, phone, WhatsApp and directions. Book an eye checkup.",
       },
-      { property: "og:title", content: "Contact & Location — OptiCare" },
+      { property: "og:title", content: "Contact & Location — NR OPTICALS" },
       {
         property: "og:description",
         content: "Opening hours, address, WhatsApp, and contact details.",
@@ -51,7 +51,7 @@ function ContactPage() {
 
   const cleanPhone = settings.phone.replace(/[^0-9]/g, "");
   const whatsappUrl = `https://wa.me/91${cleanPhone.slice(-10)}?text=${encodeURIComponent(
-    "Hi OptiCare, I would like to inquire about an eye checkup or eyewear.",
+    "Hi NR OPTICALS, I would like to inquire about an eye checkup or eyewear.",
   )}`;
 
   const submit = async (e: React.FormEvent) => {
@@ -69,7 +69,7 @@ function ContactPage() {
       const custRes = await addCustomer({
         name: form.name.trim(),
         phone: form.phone.trim(),
-        email: `${form.phone.replace(/\D/g, "") || Date.now()}@inquiry.opticare`,
+        email: `${form.phone.replace(/\D/g, "") || Date.now()}@inquiry.nropticals.in`,
         city: "Bengaluru",
         notes: form.notes ? `Inquiry notes: ${form.notes}` : "Store appointment inquiry",
       });
@@ -202,7 +202,7 @@ function ContactPage() {
 
           <div className="overflow-hidden rounded-2xl border border-border/80 shadow-xs">
             <iframe
-              title="OptiCare Shop Map"
+              title="NR OPTICALS Shop Map"
               loading="lazy"
               className="h-64 w-full border-0"
               src={`https://www.google.com/maps?q=${encodeURIComponent(settings.mapQuery)}&output=embed`}

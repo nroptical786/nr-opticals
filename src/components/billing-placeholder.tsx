@@ -95,9 +95,9 @@ export function AutoPayDialog({
         const options = {
           key: subData.keyId,
           subscription_id: subData.subscriptionId,
-          name: "OptiCare",
+          name: "NR OPTICALS",
           description: `Care Plus Membership (${formatINR(effectivePrice)}/month recurring)`,
-          image: "/opticare-logo.png",
+          image: "/nr-opticals-mark.svg",
           prefill: {
             name: currentCust?.name || "",
             email: currentCust?.email || "",
@@ -124,7 +124,7 @@ export function AutoPayDialog({
                     paymentPayload.razorpay_subscription_id || subData.subscriptionId,
                   customerId: activeCid,
                   amount: effectivePrice,
-                  purpose: `OptiCare Care Plus Membership (${formatINR(effectivePrice)}/mo)`,
+                  purpose: `NR OPTICALS Care Plus Membership (${formatINR(effectivePrice)}/mo)`,
                 }),
               });
 
@@ -214,7 +214,7 @@ export function AutoPayDialog({
             <span className="grid size-8 place-items-center rounded-lg bg-sky-soft text-primary">
               <CreditCard className="size-4" />
             </span>
-            OptiCare Care Plus Membership
+            NR OPTICALS Care Plus Membership
           </DialogTitle>
           <DialogDescription>
             Recurring plan at <strong>{formatINR(effectivePrice)} / month</strong>. Cancel anytime

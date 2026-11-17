@@ -83,19 +83,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "theme-color", content: "#172B4D" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
-      { name: "apple-mobile-web-app-title", content: "OptiCare" },
-      { title: "OptiCare — Eye checkups & eyewear" },
+      { name: "apple-mobile-web-app-title", content: "NR OPTICALS" },
+      { title: "NR OPTICALS — Premium Vision Care & Eyewear" },
       {
         name: "description",
-        content: "OptiCare optical shop: eye checkups, frames, lenses and a ₹20/month membership.",
+        content: "NR OPTICALS: Computerised eye checkups, designer frames, precision lenses, and ₹20/month Care Plus vision membership.",
       },
-      { property: "og:title", content: "OptiCare — Eye checkups & eyewear" },
+      { property: "og:title", content: "NR OPTICALS — Premium Vision Care & Eyewear" },
       {
         property: "og:description",
-        content: "Eye checkups, frames, lenses and a ₹20/month membership.",
+        content: "Computerised eye checkups, designer frames, precision lenses, and ₹20/month Care Plus membership.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:image", content: "/opticare-logo.png" },
+      { property: "og:image", content: "/nr-opticals-logo.svg" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
@@ -103,9 +103,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
+      { rel: "icon", href: "/nr-opticals-mark.svg", type: "image/svg+xml" },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
       { rel: "icon", href: "/icon-192.png", type: "image/png", sizes: "192x192" },
-      { rel: "icon", href: "/opticare-logo.png", type: "image/png", sizes: "1024x1024" },
+      { rel: "icon", href: "/nr-opticals-logo.svg", type: "image/svg+xml", sizes: "any" },
       { rel: "manifest", href: "/manifest.json" },
       { rel: "apple-touch-icon", href: "/icon-192.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -145,8 +146,8 @@ function RootComponent() {
       navigator.serviceWorker
         .register("/sw.js")
         .then((reg) => {
-          if (reg.installing) console.log("OptiCare PWA: Service worker installing");
-          else if (reg.active) console.log("OptiCare PWA: Service worker active");
+          if (reg.installing) console.log("NR OPTICALS PWA: Service worker installing");
+          else if (reg.active) console.log("NR OPTICALS PWA: Service worker active");
         })
         .catch((err) => {
           console.debug("PWA service worker registration skipped:", err);

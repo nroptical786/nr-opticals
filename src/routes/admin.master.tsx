@@ -4,16 +4,16 @@ import { MasterAdminControlCenter } from "@/components/manager/master-admin-page
 export const Route = createFileRoute("/admin/master")({
   head: () => ({
     meta: [
-      { title: "Master Admin Control Center — OptiCare" },
+      { title: "Master Admin Control Center — NR OPTICALS" },
       {
         name: "description",
         content:
-          "OptiCare application governance, role-based access, and security audit control center.",
+          "NR OPTICALS application governance, role-based access, and security audit control center.",
       },
-      { property: "og:title", content: "Master Admin Control Center — OptiCare" },
+      { property: "og:title", content: "Master Admin Control Center — NR OPTICALS" },
       {
         property: "og:description",
-        content: "OptiCare application governance and security control center.",
+        content: "NR OPTICALS application governance and security control center.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

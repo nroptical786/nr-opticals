@@ -47,18 +47,18 @@ export function Logo({
       )}
     >
       <img
-        src="/opticare-logo.png"
-        alt="OptiCare"
+        src="/nr-opticals-logo.svg"
+        alt="NR OPTICALS"
         className={cn(
           sizeMap.img,
-          "shrink-0 object-contain bg-white p-0.5 shadow-2xs ring-1 ring-black/5 dark:bg-card transition-transform hover:scale-105",
+          "shrink-0 object-contain shadow-2xs ring-1 ring-sky-500/20 transition-transform hover:scale-105",
         )}
         width={sizeMap.px}
         height={sizeMap.px}
       />
       {showWordmark && (
-        <span className="text-foreground">
-          Opti<span className="text-primary">Care</span>
+        <span className="text-foreground font-black tracking-tight">
+          NR <span className="text-primary font-black">OPTICALS</span>
         </span>
       )}
     </Link>
@@ -69,10 +69,10 @@ export function FullBrandLogo({ className, size = 112 }: { className?: string; s
   return (
     <div className={cn("flex flex-col items-center justify-center text-center", className)}>
       <div
-        className="relative flex items-center justify-center rounded-[28px] bg-white p-3.5 shadow-xl ring-1 ring-black/5 dark:bg-card"
+        className="relative flex items-center justify-center rounded-[28px] bg-gradient-to-br from-sky-500 via-sky-600 to-slate-900 p-3.5 shadow-xl ring-1 ring-white/10 dark:bg-card"
         style={{ width: size, height: size }}
       >
-        <img src="/opticare-logo.png" alt="OptiCare" className="size-full object-contain" />
+        <img src="/nr-opticals-logo.svg" alt="NR OPTICALS" className="size-full object-contain" />
       </div>
     </div>
   );
@@ -239,7 +239,7 @@ export function EmptyState({
     <div className="flex flex-col items-center rounded-2xl border border-dashed border-border/80 bg-card/40 px-6 py-10 text-center">
       {showLogo || !Icon ? (
         <div className="mb-2 flex size-12 items-center justify-center rounded-xl bg-white p-2 shadow-xs ring-1 ring-black/5 dark:bg-card">
-          <img src="/opticare-logo.png" alt="OptiCare" className="size-full object-contain" />
+          <img src="/nr-opticals-logo.svg" alt="NR OPTICALS" className="size-full object-contain" />
         </div>
       ) : (
         <span className="grid size-10 place-items-center rounded-full bg-muted text-muted-foreground">
@@ -395,7 +395,7 @@ export function PrescriptionCard({ rx }: { rx: Prescription }) {
       )}
       {rx.prescribingOptometrist && (
         <p className="mt-1 text-[11px] text-muted-foreground">
-          Prescribed by {rx.prescribingOptometrist} · OptiCare Refraction Record
+          Prescribed by {rx.prescribingOptometrist} · NR OPTICALS Refraction Record
         </p>
       )}
     </div>

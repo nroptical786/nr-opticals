@@ -3,13 +3,13 @@ import { AdminOverview } from "@/components/manager/admin-pages";
 export const Route = createFileRoute("/admin/")({
   head: () => ({
     meta: [
-      { title: "Shop overview — OptiCare Shop Manager" },
+      { title: "Shop overview — NR OPTICALS Shop Manager" },
       {
         name: "description",
-        content: "OptiCare shop manager: shop overview using sample records.",
+        content: "NR OPTICALS shop manager: shop overview using sample records.",
       },
-      { property: "og:title", content: "Shop overview — OptiCare" },
-      { property: "og:description", content: "OptiCare shop administration — shop overview." },
+      { property: "og:title", content: "Shop overview — NR OPTICALS" },
+      { property: "og:description", content: "NR OPTICALS shop administration — shop overview." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },

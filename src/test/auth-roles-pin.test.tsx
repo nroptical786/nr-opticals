@@ -40,7 +40,7 @@ vi.mock("@tanstack/react-router", () => ({
   useRouter: () => ({ invalidate: vi.fn() }),
 }));
 
-describe("OptiCare PIN Cryptography & Security", () => {
+describe("NR OPTICALS PIN Cryptography & Security", () => {
   it("hashes and verifies 6-digit PIN with salt", async () => {
     const salt = generateSalt();
     const pin = "123456";
@@ -68,7 +68,7 @@ describe("OptiCare PIN Cryptography & Security", () => {
   });
 });
 
-describe("OptiCare Store Authentication & Role-Based Access Control", () => {
+describe("NR OPTICALS Store Authentication & Role-Based Access Control", () => {
   beforeEach(() => {
     if (typeof localStorage !== "undefined") localStorage.clear();
     if (typeof sessionStorage !== "undefined") sessionStorage.clear();
@@ -97,14 +97,14 @@ describe("OptiCare Store Authentication & Role-Based Access Control", () => {
     expect(result.current.role).toBe("customer");
   });
 
-  it("authenticates Store Admin OptiCare via 10-digit mobile number and PIN", async () => {
+  it("authenticates Store Admin NR OPTICALS via 10-digit mobile number and PIN", async () => {
     const { result } = renderHook(() => useStore(), { wrapper: StoreProvider });
 
     await act(async () => {
       await result.current.createAccount({
         id: "admin_store",
         mobile: "7093772238",
-        name: "OptiCare Store Admin",
+        name: "NR OPTICALS Store Admin",
         role: "admin",
         initialPin: "123456",
       });
@@ -180,7 +180,7 @@ describe("OptiCare Store Authentication & Role-Based Access Control", () => {
       await result.current.createAccount({
         id: "admin_store",
         mobile: "7093772238",
-        name: "OptiCare Store Admin",
+        name: "NR OPTICALS Store Admin",
         role: "admin",
         initialPin: "654321",
       });
@@ -272,7 +272,7 @@ describe("OptiCare Store Authentication & Role-Based Access Control", () => {
       await result.current.createAccount({
         id: "admin_store",
         mobile: "7093772238",
-        name: "OptiCare Store Admin",
+        name: "NR OPTICALS Store Admin",
         role: "admin",
         initialPin: "123456",
       });
@@ -452,7 +452,7 @@ describe("Master Admin Control Center UI Safeguards", () => {
       result.current.updateSettings({
         ...result.current.settings,
         membershipPrice: 99,
-        shopName: "OptiCare Store",
+        shopName: "NR OPTICALS Store",
       });
     });
     expect(result.current.settings.membershipPrice).toBe(20); // Blocked from tampering
