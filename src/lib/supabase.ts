@@ -11,7 +11,7 @@ const supabaseUrl =
   procEnv?.["VITE_SUPABASE_URL"] ||
   procEnv?.["SUPABASE_URL"];
 const supabaseAnonKey =
-  metaEnv?.["VITE_SUPABASE_ANON_KEY"] ||
+metaEnv?.["VITE_SUPABASE_ANON_KEY"] ||
   metaEnv?.["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
   procEnv?.["VITE_SUPABASE_ANON_KEY"] ||
   procEnv?.["VITE_SUPABASE_PUBLISHABLE_KEY"];
@@ -25,12 +25,12 @@ export const isSupabaseConfigured = Boolean(
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(supabaseUrl as string, supabaseAnonKey as string, {
-      auth: {
-        autoRefreshToken: true,
-        persistSession: true,
-        detectSessionInUrl: true,
-      },
-    })
+    auth: {
+      autoRefreshToken: true,
+      persistSession: true,
+      detectSessionInUrl: true,
+    },
+  })
   : null;
 
 /**

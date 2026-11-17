@@ -63,6 +63,13 @@ const isUuid = (str?: string | null): boolean =>
     str && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(str),
   );
 
+const getApiUrl = (path: string): string => {
+  if (typeof window !== "undefined" && window.location && window.location.origin) {
+    return `${window.location.origin}${path}`;
+  }
+  return path;
+};
+
 function createHybridResult<T extends { success: boolean; error?: string }>(
   promise: Promise<T>,
   initial: T,
@@ -183,6 +190,99 @@ function useAppState() {
 
     async function hydrateFromSupabase() {
       try {
+        // 1. Authoritative Cloud Data Synchronization via Server API
+        const sessionToken =
+          data.sessionToken ||
+          (typeof window !== "undefined" ? sessionStorage.getItem("opticare_session_token") : "") ||
+          "";
+
+        if (data.role !== "guest" && typeof window !== "undefined" && !process.env["VITEST"]) {
+          try {
+            const syncRes = await fetch(getApiUrl("/api/data/sync"), {
+              headers: {
+                ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}),
+              },
+            });
+            if (syncRes.ok) {
+              const syncJson = await syncRes.json();
+              if (syncJson.success && syncJson.data) {
+                const d = syncJson.data;
+                if (!isMounted) return;
+                setData((prev) => {
+                  const nextSettings = d.shopSettings
+                    ? rowToShopSettings(d.shopSettings, prev.settings)
+                    : prev.settings;
+                  const nextOffers =
+                    d.offers && d.offers.length > 0 ? d.offers.map(rowToOffer) : prev.offers;
+                  const nextVideos =
+                    d.videos && d.videos.length > 0 ? d.videos.map(rowToVideo) : prev.videos;
+                  const nextCustomers =
+                    d.profiles && d.profiles.length > 0
+                      ? d.profiles.map(rowToCustomer)
+                      : prev.customers;
+                  const nextAccounts =
+                    d.accounts && d.accounts.length > 0
+                      ? d.accounts.map(rowToAccount)
+                      : prev.accounts;
+                  const nextSubscriptions = Array.isArray(d.subscriptions)
+                    ? d.subscriptions.map((s: Record<string, unknown>) =>
+                        rowToSubscription(s, nextSettings.membershipPrice),
+                      )
+                    : prev.subscriptions;
+                  const nextPayments = Array.isArray(d.payments)
+                    ? d.payments.map(rowToPayment)
+                    : prev.payments;
+                  const nextVisits = Array.isArray(d.visits)
+                    ? d.visits.map(rowToVisit)
+                    : prev.visits;
+                  const nextPrescriptions = Array.isArray(d.prescriptions)
+                    ? d.prescriptions.map(rowToPrescription)
+                    : prev.prescriptions;
+                  const nextAppointments = Array.isArray(d.appointments)
+                    ? d.appointments.map(rowToAppointment)
+                    : prev.appointments;
+                  const nextPurchases = Array.isArray(d.purchases)
+                    ? d.purchases.map(rowToPurchase)
+                    : prev.purchases;
+                  const nextAuditLogs: AuditLog[] =
+                    Array.isArray(d.auditLogs) && d.auditLogs.length > 0
+                      ? d.auditLogs.map((l: Record<string, unknown>) => ({
+                          id: String(l["id"] ?? ""),
+                          date: l["created_at"] ? String(l["created_at"]).slice(0, 10) : today(),
+                          actor: String(l["actor"] ?? ""),
+                          actorRole: (l["actor_role"] as Role) || "admin",
+                          action: String(l["action"] ?? ""),
+                          targetCustomerId: l["target_customer_id"]
+                            ? String(l["target_customer_id"])
+                            : undefined,
+                          details: l["details"] ? String(l["details"]) : undefined,
+                        }))
+                      : prev.auditLogs;
+
+                  return {
+                    ...prev,
+                    settings: nextSettings,
+                    offers: nextOffers,
+                    videos: nextVideos,
+                    customers: nextCustomers,
+                    accounts: nextAccounts,
+                    subscriptions: nextSubscriptions,
+                    payments: nextPayments,
+                    visits: nextVisits,
+                    prescriptions: nextPrescriptions,
+                    appointments: nextAppointments,
+                    purchases: nextPurchases,
+                    auditLogs: nextAuditLogs,
+                  };
+                });
+                return;
+              }
+            }
+          } catch (syncErr) {
+            console.warn("Cloud sync fetch notice, attempting client query:", syncErr);
+          }
+        }
+
         // Base public records: shop_settings, offers, videos
         const [{ data: sett }, { data: offs }, { data: vids }] = await Promise.all([
           supabase!.from("shop_settings").select("*").limit(1).maybeSingle(),
@@ -320,9 +420,9 @@ function useAppState() {
           const nextCustomers = firstProf
             ? data.role === "customer"
               ? [
-                  rowToCustomer(firstProf),
-                  ...prev.customers.filter((c) => c.id !== String(firstProf["id"])),
-                ]
+                rowToCustomer(firstProf),
+                ...prev.customers.filter((c) => c.id !== String(firstProf["id"])),
+              ]
               : (profs || []).map(rowToCustomer)
             : prev.customers;
 
@@ -347,16 +447,16 @@ function useAppState() {
           const nextAuditLogs: AuditLog[] =
             logs && logs.length > 0
               ? logs.map((l: Record<string, unknown>) => ({
-                  id: String(l["id"] ?? ""),
-                  date: l["created_at"] ? String(l["created_at"]).slice(0, 10) : today(),
-                  actor: String(l["actor"] ?? ""),
-                  actorRole: (l["actor_role"] as Role) || "admin",
-                  action: String(l["action"] ?? ""),
-                  targetCustomerId: l["target_customer_id"]
-                    ? String(l["target_customer_id"])
-                    : undefined,
-                  details: l["details"] ? String(l["details"]) : undefined,
-                }))
+                id: String(l["id"] ?? ""),
+                date: l["created_at"] ? String(l["created_at"]).slice(0, 10) : today(),
+                actor: String(l["actor"] ?? ""),
+                actorRole: (l["actor_role"] as Role) || "admin",
+                action: String(l["action"] ?? ""),
+                targetCustomerId: l["target_customer_id"]
+                  ? String(l["target_customer_id"])
+                  : undefined,
+                details: l["details"] ? String(l["details"]) : undefined,
+              }))
               : prev.auditLogs;
 
           return {
@@ -555,7 +655,23 @@ function useAppState() {
     };
     setData((d) => ({ ...d, auditLogs: [log, ...d.auditLogs] }));
 
-    if (isSupabaseConfigured && supabase) {
+    if (typeof window !== "undefined" && !process.env["VITEST"]) {
+      const token = data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
+      fetch(getApiUrl("/api/audit-logs"), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          actor: log.actor,
+          actorRole: log.actorRole,
+          action: log.action,
+          targetCustomerId: isUuid(log.targetCustomerId) ? log.targetCustomerId : undefined,
+          details: log.details,
+        }),
+      }).catch(() => {});
+    } else if (isSupabaseConfigured && supabase) {
       supabase
         .from("audit_logs")
         .insert({
@@ -599,15 +715,15 @@ function useAppState() {
       subscriptions: d.subscriptions.map((s) =>
         s.customerId === cid
           ? {
-              ...s,
-              status,
-              nextBillingAt: status === "active" ? nextMonthlyBilling(today()) : s.nextBillingAt,
-              ...(status === "cancelled"
-                ? { cancellationDate: today() }
-                : s.cancellationDate
-                  ? { cancellationDate: s.cancellationDate }
-                  : {}),
-            }
+            ...s,
+            status,
+            nextBillingAt: status === "active" ? nextMonthlyBilling(today()) : s.nextBillingAt,
+            ...(status === "cancelled"
+              ? { cancellationDate: today() }
+              : s.cancellationDate
+                ? { cancellationDate: s.cancellationDate }
+                : {}),
+          }
           : s,
       ),
     }));
@@ -802,12 +918,12 @@ function useAppState() {
               accounts: d.accounts.map((a) =>
                 a.id === account.id
                   ? {
-                      ...a,
-                      failedAttempts: nextAttempts,
-                      status: shouldLock ? "locked" : a.status,
-                      lockedUntil,
-                      updatedAt: today(),
-                    }
+                    ...a,
+                    failedAttempts: nextAttempts,
+                    status: shouldLock ? "locked" : a.status,
+                    lockedUntil,
+                    updatedAt: today(),
+                  }
                   : a,
               ),
             }));
@@ -835,12 +951,12 @@ function useAppState() {
             accounts: d.accounts.map((a) =>
               a.id === account.id
                 ? {
-                    ...a,
-                    failedAttempts: 0,
-                    lockedUntil: null,
-                    status: "active",
-                    updatedAt: today(),
-                  }
+                  ...a,
+                  failedAttempts: 0,
+                  lockedUntil: null,
+                  status: "active",
+                  updatedAt: today(),
+                }
                 : a,
             ),
           }));
@@ -951,12 +1067,12 @@ function useAppState() {
               accounts: d.accounts.map((a) =>
                 a.id === accountId
                   ? {
-                      ...a,
-                      mustChangePin: false,
-                      failedAttempts: 0,
-                      lockedUntil: null,
-                      updatedAt: today(),
-                    }
+                    ...a,
+                    mustChangePin: false,
+                    failedAttempts: 0,
+                    lockedUntil: null,
+                    updatedAt: today(),
+                  }
                   : a,
               ),
             }));
@@ -989,14 +1105,14 @@ function useAppState() {
         accounts: d.accounts.map((a) =>
           a.id === accountId
             ? {
-                ...a,
-                pinHash: newHash,
-                salt: newSalt,
-                mustChangePin: false,
-                failedAttempts: 0,
-                lockedUntil: null,
-                updatedAt: today(),
-              }
+              ...a,
+              pinHash: newHash,
+              salt: newSalt,
+              mustChangePin: false,
+              failedAttempts: 0,
+              lockedUntil: null,
+              updatedAt: today(),
+            }
             : a,
         ),
       }));
@@ -1058,14 +1174,14 @@ function useAppState() {
         accounts: d.accounts.map((a) =>
           a.id === targetAccountId
             ? {
-                ...a,
-                pinHash: newHash,
-                salt: newSalt,
-                failedAttempts: 0,
-                lockedUntil: null,
-                status: "active",
-                updatedAt: today(),
-              }
+              ...a,
+              pinHash: newHash,
+              salt: newSalt,
+              failedAttempts: 0,
+              lockedUntil: null,
+              status: "active",
+              updatedAt: today(),
+            }
             : a,
         ),
       }));
@@ -1191,12 +1307,12 @@ function useAppState() {
         accounts: d.accounts.map((a) =>
           a.id === targetAccountId
             ? {
-                ...a,
-                status: newStatus,
-                failedAttempts: newStatus === "active" ? 0 : a.failedAttempts || 0,
-                lockedUntil: newStatus === "active" ? null : a.lockedUntil,
-                updatedAt: today(),
-              }
+              ...a,
+              status: newStatus,
+              failedAttempts: newStatus === "active" ? 0 : a.failedAttempts || 0,
+              lockedUntil: newStatus === "active" ? null : a.lockedUntil,
+              updatedAt: today(),
+            }
             : a,
         ),
       }));
@@ -1332,11 +1448,11 @@ function useAppState() {
         accounts: d.accounts.map((a) =>
           a.id === accountId
             ? {
-                ...a,
-                name: updatedName,
-                mobile: updatedMobile,
-                updatedAt: today(),
-              }
+              ...a,
+              name: updatedName,
+              mobile: updatedMobile,
+              updatedAt: today(),
+            }
             : a,
         ),
       }));
@@ -1608,6 +1724,41 @@ function useAppState() {
       );
       logAuditEvent(`Customer registered: ${newCustomer.name}`, id);
 
+      if (typeof window !== "undefined" && !process.env["VITEST"]) {
+        try {
+          const token =
+            data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
+          const res = await fetch(getApiUrl("/api/customers"), {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify({
+              ...newCustomer,
+              id,
+              membershipPrice: data.settings.membershipPrice,
+            }),
+          });
+          const json = await res.json();
+          if (!json.success) {
+            console.error("Server API add customer error:", json.error);
+            setData((d) => ({
+              ...d,
+              customers: d.customers.filter((x) => x.id !== id),
+              subscriptions: d.subscriptions.filter((x) => x.customerId !== id),
+            }));
+            return { success: false, id, error: json.error };
+          }
+          return { success: true, id };
+        } catch (fetchErr) {
+          console.warn(
+            "Server API customer endpoint error, falling back to direct client:",
+            fetchErr,
+          );
+        }
+      }
+
       if (isSupabaseConfigured && supabase) {
         const profRow = customerToRow(newCustomer);
         const { error: profErr } = await supabase.from("profiles").insert(profRow);
@@ -1645,6 +1796,28 @@ function useAppState() {
       }));
       logAuditEvent(`Customer deleted: ${customer?.name || id}`, id);
 
+      if (typeof window !== "undefined" && !process.env["VITEST"]) {
+        try {
+          const token =
+            data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
+          const res = await fetch(getApiUrl(`/api/customers/${id}`), {
+            method: "DELETE",
+            headers: {
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+          });
+          const json = await res.json();
+          if (!json.success) {
+            console.error("Server delete customer error:", json.error);
+            setData(prevData);
+            return { success: false, error: json.error };
+          }
+          return { success: true };
+        } catch (fetchErr) {
+          console.warn("Server delete customer failed, falling back to direct client:", fetchErr);
+        }
+      }
+
       if (isSupabaseConfigured && supabase && isUuid(id)) {
         const { error } = await supabase.from("profiles").delete().eq("id", id);
         if (error) {
@@ -1669,6 +1842,25 @@ function useAppState() {
       setData((d) => ({ ...d, visits: [newVisit, ...d.visits] }));
       logAuditEvent(`Eye visit recorded: ${v.type}`, v.customerId);
 
+      if (typeof window !== "undefined" && !process.env["VITEST"]) {
+        try {
+          const token =
+            data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
+          const res = await fetch(getApiUrl("/api/visits"), {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify(newVisit),
+          });
+          const json = await res.json();
+          if (json.success) return { success: true, id };
+        } catch (fetchErr) {
+          console.warn("Server API add visit notice, falling back:", fetchErr);
+        }
+      }
+
       if (isSupabaseConfigured && supabase && isUuid(v.customerId)) {
         const row = visitToRow(newVisit);
         const { error } = await supabase.from("visits").insert(row);
@@ -1692,6 +1884,25 @@ function useAppState() {
         `Lens prescription recorded (OD ${p.right.sph}, OS ${p.left.sph})`,
         p.customerId,
       );
+
+      if (typeof window !== "undefined" && !process.env["VITEST"]) {
+        try {
+          const token =
+            data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
+          const res = await fetch(getApiUrl("/api/prescriptions"), {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify(newRx),
+          });
+          const json = await res.json();
+          if (json.success) return { success: true, id };
+        } catch (fetchErr) {
+          console.warn("Server API add prescription notice, falling back:", fetchErr);
+        }
+      }
 
       if (isSupabaseConfigured && supabase && isUuid(p.customerId)) {
         const row = prescriptionToRow(newRx);
@@ -1834,6 +2045,25 @@ function useAppState() {
       }));
       logAuditEvent(`Appointment requested: ${a.purpose} on ${a.date}`, a.customerId);
 
+      if (typeof window !== "undefined" && !process.env["VITEST"]) {
+        try {
+          const token =
+            data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
+          const res = await fetch(getApiUrl("/api/appointments"), {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify(newAppt),
+          });
+          const json = await res.json();
+          if (json.success) return { success: true, id };
+        } catch (fetchErr) {
+          console.warn("Server API add appointment notice, falling back:", fetchErr);
+        }
+      }
+
       if (isSupabaseConfigured && supabase && isUuid(a.customerId)) {
         const row = appointmentToRow(newAppt);
         const { error } = await supabase.from("appointments").insert(row);
@@ -1861,6 +2091,25 @@ function useAppState() {
         appointments: [newAppt, ...d.appointments],
       }));
       logAuditEvent(`Appointment requested: ${a.purpose} on ${a.date}`, a.customerId);
+
+      if (typeof window !== "undefined" && !process.env["VITEST"]) {
+        try {
+          const token =
+            data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
+          const res = await fetch(getApiUrl("/api/appointments"), {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify(newAppt),
+          });
+          const json = await res.json();
+          if (json.success) return { success: true, id };
+        } catch (fetchErr) {
+          console.warn("Server API add appointment notice, falling back:", fetchErr);
+        }
+      }
 
       if (isSupabaseConfigured && supabase && isUuid(a.customerId)) {
         const row = appointmentToRow(newAppt);

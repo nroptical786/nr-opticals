@@ -335,4 +335,160 @@ describe("Server-Side API & Payment Verification", () => {
     expect(patchRes).not.toBeNull();
     expect(patchRes!.status).toBe(403);
   });
+
+  it("CLOUD PERSISTENCE: /api/data/sync enforces session authorization and returns authoritative data", async () => {
+    // 1. Unauthenticated request rejected with 401
+    const unauthReq = new Request("http://localhost:8080/api/data/sync", { method: "GET" });
+    const unauthRes = await handleApiRequest(unauthReq, {});
+    expect(unauthRes).not.toBeNull();
+    expect(unauthRes!.status).toBe(401);
+
+    // 2. Authenticated Admin request returns complete data structure
+    const adminReq = new Request("http://localhost:8080/api/data/sync", {
+      method: "GET",
+      headers: { "x-user-role": "admin", "x-user-id": "admin_store" },
+    });
+    const adminRes = await handleApiRequest(adminReq, {});
+    expect(adminRes).not.toBeNull();
+    expect(adminRes!.status).toBe(200);
+    const adminData = (await adminRes!.json()) as {
+      success: boolean;
+      role: string;
+      data: { profiles: unknown[]; accounts: unknown[]; subscriptions: unknown[] };
+    };
+    expect(adminData.success).toBe(true);
+    expect(adminData.role).toBe("admin");
+    expect(Array.isArray(adminData.data.profiles)).toBe(true);
+
+    // 3. Authenticated Customer request returns customer-scoped data structure
+    const custReq = new Request("http://localhost:8080/api/data/sync", {
+      method: "GET",
+      headers: { "x-user-role": "customer", "x-user-id": "test_cust_01" },
+    });
+    const custRes = await handleApiRequest(custReq, {});
+    expect(custRes).not.toBeNull();
+    expect(custRes!.status).toBe(200);
+    const custData = (await custRes!.json()) as { success: boolean; role: string };
+    expect(custData.success).toBe(true);
+    expect(custData.role).toBe("customer");
+  });
+
+  it("SERVER-AUTHORITATIVE CRM: /api/customers enforces RBAC and validates customer creation", async () => {
+    // 1. Customer cannot create other customers (403)
+    const unauthCust = new Request("http://localhost:8080/api/customers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-user-role": "customer" },
+      body: JSON.stringify({ name: "Ravi Kumar", phone: "9876543210" }),
+    });
+    const unauthRes = await handleApiRequest(unauthCust, {});
+    expect(unauthRes).not.toBeNull();
+    expect(unauthRes!.status).toBe(403);
+
+    // 2. Admin validation: Invalid phone rejected with 400
+    const invalidReq = new Request("http://localhost:8080/api/customers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-user-role": "admin" },
+      body: JSON.stringify({ name: "Ravi Kumar", phone: "123" }),
+    });
+    const invalidRes = await handleApiRequest(invalidReq, {});
+    expect(invalidRes).not.toBeNull();
+    expect(invalidRes!.status).toBe(400);
+
+    // 3. Admin creation succeeds with valid 10-digit number
+    const validReq = new Request("http://localhost:8080/api/customers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-user-role": "admin" },
+      body: JSON.stringify({
+        name: "Aarav Mehta",
+        phone: "9876543210",
+        city: "Mumbai",
+        membershipPrice: 20,
+      }),
+    });
+    const validRes = await handleApiRequest(validReq, {});
+    expect(validRes).not.toBeNull();
+    expect(validRes!.status).toBe(200);
+    const validData = (await validRes!.json()) as {
+      success: boolean;
+      id: string;
+      profile: { name: string; phone: string };
+      subscription: { price_inr: number };
+    };
+    expect(validData.success).toBe(true);
+    expect(validData.profile.name).toBe("Aarav Mehta");
+    expect(validData.profile.phone).toBe("9876543210");
+    expect(validData.subscription.price_inr).toBe(20);
+  });
+
+  it("SERVER-AUTHORITATIVE CLINICAL RECORDS: Ingests prescriptions, visits, and appointments", async () => {
+    // 1. Admin logs clinical visit
+    const visitReq = new Request("http://localhost:8080/api/visits", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-user-role": "admin" },
+      body: JSON.stringify({
+        customerId: "cust_test_clinical",
+        type: "Comprehensive Refraction",
+        notes: "Slight astigmatism detected in right eye",
+        staff: "Dr. Sharma",
+      }),
+    });
+    const visitRes = await handleApiRequest(visitReq, {});
+    expect(visitRes).not.toBeNull();
+    expect(visitRes!.status).toBe(200);
+    const visitData = (await visitRes!.json()) as { success: boolean; id: string };
+    expect(visitData.success).toBe(true);
+    expect(visitData.id).toBeDefined();
+
+    // 2. Admin logs prescription
+    const rxReq = new Request("http://localhost:8080/api/prescriptions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-user-role": "admin" },
+      body: JSON.stringify({
+        customerId: "cust_test_clinical",
+        right: { sph: -1.5, cyl: -0.5, axis: 90 },
+        left: { sph: -1.25, cyl: 0, axis: 0 },
+        nearAdd: 1.5,
+        pd: 64,
+        notes: "Blue cut anti-glare recommended",
+      }),
+    });
+    const rxRes = await handleApiRequest(rxReq, {});
+    expect(rxRes).not.toBeNull();
+    expect(rxRes!.status).toBe(200);
+    const rxData = (await rxRes!.json()) as { success: boolean; id: string };
+    expect(rxData.success).toBe(true);
+    expect(rxData.id).toBeDefined();
+
+    // 3. Customer or Admin schedules appointment
+    const apptReq = new Request("http://localhost:8080/api/appointments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-user-role": "customer", "x-user-id": "cust_test_clinical" },
+      body: JSON.stringify({
+        customerId: "cust_test_clinical",
+        date: "2026-11-20",
+        timeSlot: "11:00 AM",
+        type: "Follow-up Refraction",
+      }),
+    });
+    const apptRes = await handleApiRequest(apptReq, {});
+    expect(apptRes).not.toBeNull();
+    expect(apptRes!.status).toBe(200);
+    const apptData = (await apptRes!.json()) as { success: boolean; id: string };
+    expect(apptData.success).toBe(true);
+    expect(apptData.id).toBeDefined();
+
+    // 4. Ingest audit log
+    const auditReq = new Request("http://localhost:8080/api/audit-logs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-user-role": "admin" },
+      body: JSON.stringify({
+        actor: "Admin",
+        action: "Clinical records updated",
+        targetCustomerId: "cust_test_clinical",
+      }),
+    });
+    const auditRes = await handleApiRequest(auditReq, {});
+    expect(auditRes).not.toBeNull();
+    expect(auditRes!.status).toBe(200);
+  });
 });
