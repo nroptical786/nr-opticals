@@ -420,9 +420,9 @@ function useAppState() {
           const nextCustomers = firstProf
             ? data.role === "customer"
               ? [
-                rowToCustomer(firstProf),
-                ...prev.customers.filter((c) => c.id !== String(firstProf["id"])),
-              ]
+                  rowToCustomer(firstProf),
+                  ...prev.customers.filter((c) => c.id !== String(firstProf["id"])),
+                ]
               : (profs || []).map(rowToCustomer)
             : prev.customers;
 
@@ -447,16 +447,16 @@ function useAppState() {
           const nextAuditLogs: AuditLog[] =
             logs && logs.length > 0
               ? logs.map((l: Record<string, unknown>) => ({
-                id: String(l["id"] ?? ""),
-                date: l["created_at"] ? String(l["created_at"]).slice(0, 10) : today(),
-                actor: String(l["actor"] ?? ""),
-                actorRole: (l["actor_role"] as Role) || "admin",
-                action: String(l["action"] ?? ""),
-                targetCustomerId: l["target_customer_id"]
-                  ? String(l["target_customer_id"])
-                  : undefined,
-                details: l["details"] ? String(l["details"]) : undefined,
-              }))
+                  id: String(l["id"] ?? ""),
+                  date: l["created_at"] ? String(l["created_at"]).slice(0, 10) : today(),
+                  actor: String(l["actor"] ?? ""),
+                  actorRole: (l["actor_role"] as Role) || "admin",
+                  action: String(l["action"] ?? ""),
+                  targetCustomerId: l["target_customer_id"]
+                    ? String(l["target_customer_id"])
+                    : undefined,
+                  details: l["details"] ? String(l["details"]) : undefined,
+                }))
               : prev.auditLogs;
 
           return {
@@ -715,15 +715,15 @@ function useAppState() {
       subscriptions: d.subscriptions.map((s) =>
         s.customerId === cid
           ? {
-            ...s,
-            status,
-            nextBillingAt: status === "active" ? nextMonthlyBilling(today()) : s.nextBillingAt,
-            ...(status === "cancelled"
-              ? { cancellationDate: today() }
-              : s.cancellationDate
-                ? { cancellationDate: s.cancellationDate }
-                : {}),
-          }
+              ...s,
+              status,
+              nextBillingAt: status === "active" ? nextMonthlyBilling(today()) : s.nextBillingAt,
+              ...(status === "cancelled"
+                ? { cancellationDate: today() }
+                : s.cancellationDate
+                  ? { cancellationDate: s.cancellationDate }
+                  : {}),
+            }
           : s,
       ),
     }));
@@ -907,7 +907,7 @@ function useAppState() {
           if (!isValid) {
             const nextAttempts = (account.failedAttempts || 0) + 1;
             const threshold = data.settings.lockoutThreshold || 5;
-            const lockDuration = data.settings.lockoutDurationMinutes || 15;
+            const lockDuration = data.settings.lockoutDurationMinutes || 30;
             const shouldLock = nextAttempts >= threshold;
             const lockedUntil = shouldLock
               ? new Date(now + lockDuration * 60 * 1000).toISOString()
@@ -918,12 +918,12 @@ function useAppState() {
               accounts: d.accounts.map((a) =>
                 a.id === account.id
                   ? {
-                    ...a,
-                    failedAttempts: nextAttempts,
-                    status: shouldLock ? "locked" : a.status,
-                    lockedUntil,
-                    updatedAt: today(),
-                  }
+                      ...a,
+                      failedAttempts: nextAttempts,
+                      status: shouldLock ? "locked" : a.status,
+                      lockedUntil,
+                      updatedAt: today(),
+                    }
                   : a,
               ),
             }));
@@ -951,12 +951,12 @@ function useAppState() {
             accounts: d.accounts.map((a) =>
               a.id === account.id
                 ? {
-                  ...a,
-                  failedAttempts: 0,
-                  lockedUntil: null,
-                  status: "active",
-                  updatedAt: today(),
-                }
+                    ...a,
+                    failedAttempts: 0,
+                    lockedUntil: null,
+                    status: "active",
+                    updatedAt: today(),
+                  }
                 : a,
             ),
           }));
@@ -1027,7 +1027,13 @@ function useAppState() {
           console.warn("Failed to clear session storage:", e);
         }
       }
-      setData((d) => ({ ...d, role: "guest", currentAccountId: null, customerId: "", sessionToken: "" }));
+      setData((d) => ({
+        ...d,
+        role: "guest",
+        currentAccountId: null,
+        customerId: "",
+        sessionToken: "",
+      }));
       logAuditEvent("User signed out");
     },
 
@@ -1049,8 +1055,7 @@ function useAppState() {
       // Attempt secure server-side update first
       try {
         if (typeof window !== "undefined") {
-          const token =
-            data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
+          const token = data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
           const headers: Record<string, string> = { "Content-Type": "application/json" };
           if (token) headers["Authorization"] = `Bearer ${token}`;
 
@@ -1067,12 +1072,12 @@ function useAppState() {
               accounts: d.accounts.map((a) =>
                 a.id === accountId
                   ? {
-                    ...a,
-                    mustChangePin: false,
-                    failedAttempts: 0,
-                    lockedUntil: null,
-                    updatedAt: today(),
-                  }
+                      ...a,
+                      mustChangePin: false,
+                      failedAttempts: 0,
+                      lockedUntil: null,
+                      updatedAt: today(),
+                    }
                   : a,
               ),
             }));
@@ -1105,14 +1110,14 @@ function useAppState() {
         accounts: d.accounts.map((a) =>
           a.id === accountId
             ? {
-              ...a,
-              pinHash: newHash,
-              salt: newSalt,
-              mustChangePin: false,
-              failedAttempts: 0,
-              lockedUntil: null,
-              updatedAt: today(),
-            }
+                ...a,
+                pinHash: newHash,
+                salt: newSalt,
+                mustChangePin: false,
+                failedAttempts: 0,
+                lockedUntil: null,
+                updatedAt: today(),
+              }
             : a,
         ),
       }));
@@ -1174,14 +1179,14 @@ function useAppState() {
         accounts: d.accounts.map((a) =>
           a.id === targetAccountId
             ? {
-              ...a,
-              pinHash: newHash,
-              salt: newSalt,
-              failedAttempts: 0,
-              lockedUntil: null,
-              status: "active",
-              updatedAt: today(),
-            }
+                ...a,
+                pinHash: newHash,
+                salt: newSalt,
+                failedAttempts: 0,
+                lockedUntil: null,
+                status: "active",
+                updatedAt: today(),
+              }
             : a,
         ),
       }));
@@ -1214,10 +1219,7 @@ function useAppState() {
     /**
      * Role management: Update role with safeguard protecting the last Master Admin.
      */
-    updateAccountRole: (
-      targetAccountId: string,
-      newRole: Role,
-    ) => {
+    updateAccountRole: (targetAccountId: string, newRole: Role) => {
       const target = data.accounts.find((a) => a.id === targetAccountId);
       if (!target) {
         const res = { success: false, error: "Account not found" };
@@ -1279,10 +1281,7 @@ function useAppState() {
     /**
      * Account status management: Activate, Disable, or Unlock account.
      */
-    updateAccountStatus: (
-      targetAccountId: string,
-      newStatus: AccountStatus,
-    ) => {
+    updateAccountStatus: (targetAccountId: string, newStatus: AccountStatus) => {
       const target = data.accounts.find((a) => a.id === targetAccountId);
       if (!target) {
         const res = { success: false, error: "Account not found" };
@@ -1307,12 +1306,12 @@ function useAppState() {
         accounts: d.accounts.map((a) =>
           a.id === targetAccountId
             ? {
-              ...a,
-              status: newStatus,
-              failedAttempts: newStatus === "active" ? 0 : a.failedAttempts || 0,
-              lockedUntil: newStatus === "active" ? null : a.lockedUntil,
-              updatedAt: today(),
-            }
+                ...a,
+                status: newStatus,
+                failedAttempts: newStatus === "active" ? 0 : a.failedAttempts || 0,
+                lockedUntil: newStatus === "active" ? null : a.lockedUntil,
+                updatedAt: today(),
+              }
             : a,
         ),
       }));
@@ -1419,10 +1418,7 @@ function useAppState() {
     /**
      * Update account name or mobile
      */
-    updateAccountDetails: (
-      accountId: string,
-      updates: { name?: string; mobile?: string },
-    ) => {
+    updateAccountDetails: (accountId: string, updates: { name?: string; mobile?: string }) => {
       const target = data.accounts.find((a) => a.id === accountId);
       if (!target) {
         const res = { success: false, error: "Account not found" };
@@ -1448,11 +1444,11 @@ function useAppState() {
         accounts: d.accounts.map((a) =>
           a.id === accountId
             ? {
-              ...a,
-              name: updatedName,
-              mobile: updatedMobile,
-              updatedAt: today(),
-            }
+                ...a,
+                name: updatedName,
+                mobile: updatedMobile,
+                updatedAt: today(),
+              }
             : a,
         ),
       }));
@@ -1674,6 +1670,34 @@ function useAppState() {
       setData((d) => ({ ...d, customers: d.customers.map((x) => (x.id === c.id ? c : x)) }));
       logAuditEvent(`Customer profile updated: ${c.name}`, c.id);
 
+      if (typeof window !== "undefined" && !process.env["VITEST"]) {
+        try {
+          const token = data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
+          const res = await fetch(getApiUrl(`/api/customers/${c.id}`), {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify(c),
+          });
+          const json = await res.json();
+          if (!json.success) {
+            console.error("Server API update customer error:", json.error);
+            if (prevCustomer) {
+              setData((d) => ({
+                ...d,
+                customers: d.customers.map((x) => (x.id === c.id ? prevCustomer : x)),
+              }));
+            }
+            return { success: false, error: json.error };
+          }
+          return { success: true };
+        } catch (fetchErr) {
+          console.warn("Server API update customer notice, falling back:", fetchErr);
+        }
+      }
+
       if (isSupabaseConfigured && supabase && isUuid(c.id)) {
         const row = customerToRow(c);
         const { error } = await supabase.from("profiles").update(row).eq("id", c.id);
@@ -1726,8 +1750,7 @@ function useAppState() {
 
       if (typeof window !== "undefined" && !process.env["VITEST"]) {
         try {
-          const token =
-            data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
+          const token = data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
           const res = await fetch(getApiUrl("/api/customers"), {
             method: "POST",
             headers: {
@@ -1798,8 +1821,7 @@ function useAppState() {
 
       if (typeof window !== "undefined" && !process.env["VITEST"]) {
         try {
-          const token =
-            data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
+          const token = data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
           const res = await fetch(getApiUrl(`/api/customers/${id}`), {
             method: "DELETE",
             headers: {
@@ -1844,8 +1866,7 @@ function useAppState() {
 
       if (typeof window !== "undefined" && !process.env["VITEST"]) {
         try {
-          const token =
-            data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
+          const token = data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
           const res = await fetch(getApiUrl("/api/visits"), {
             method: "POST",
             headers: {
@@ -1887,8 +1908,7 @@ function useAppState() {
 
       if (typeof window !== "undefined" && !process.env["VITEST"]) {
         try {
-          const token =
-            data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
+          const token = data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
           const res = await fetch(getApiUrl("/api/prescriptions"), {
             method: "POST",
             headers: {
@@ -2047,8 +2067,7 @@ function useAppState() {
 
       if (typeof window !== "undefined" && !process.env["VITEST"]) {
         try {
-          const token =
-            data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
+          const token = data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
           const res = await fetch(getApiUrl("/api/appointments"), {
             method: "POST",
             headers: {
@@ -2094,8 +2113,7 @@ function useAppState() {
 
       if (typeof window !== "undefined" && !process.env["VITEST"]) {
         try {
-          const token =
-            data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
+          const token = data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
           const res = await fetch(getApiUrl("/api/appointments"), {
             method: "POST",
             headers: {

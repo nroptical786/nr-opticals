@@ -100,7 +100,9 @@ export function Editor({
       <DialogContent className="max-h-[90dvh] max-w-[calc(100%-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>Update details and save changes to the cloud database.</DialogDescription>
+          <DialogDescription>
+            Update details and save changes to the cloud database.
+          </DialogDescription>
         </DialogHeader>
         {children(() => setOpen(false))}
       </DialogContent>

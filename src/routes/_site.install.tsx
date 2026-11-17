@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_site/install")({
   component: InstallLandingPage,
 });
 
-export function InstallLandingPage() {
+function InstallLandingPage() {
   const navigate = useNavigate();
   const { role } = useStore();
   const { isInstalled, platform, promptInstall, canInstall } = usePwaInstall();
@@ -270,4 +270,3 @@ export function InstallLandingPage() {
     </div>
   );
 }
-export default InstallLandingPage;

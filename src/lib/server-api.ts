@@ -113,13 +113,13 @@ export async function getAuthenticatedSession(request: Request): Promise<Session
     if (session) return session;
   }
 
-  // 3. Fallback for test runner environments or dev environment with explicit admin role headers
-  const isTestOrDev =
-    process.env["NODE_ENV"] !== "production" ||
+  // 3. Fallback for test runner environments with explicit role headers
+  const isTestRunner =
+    process.env["NODE_ENV"] === "test" ||
     process.env["VITEST"] === "true" ||
     process.env["VITEST_WORKER_ID"] !== undefined;
 
-  if (isTestOrDev) {
+  if (isTestRunner) {
     const roleHeader = request.headers.get("x-user-role");
     const idHeader = request.headers.get("x-user-id");
     if (
@@ -399,7 +399,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
       if (!isValid) {
         const nextAttempts = (account.failed_attempts || 0) + 1;
         const shouldLock = nextAttempts >= 5;
-        const lockedUntil = shouldLock ? new Date(now + 15 * 60 * 1000).toISOString() : null;
+        const lockedUntil = shouldLock ? new Date(now + 30 * 60 * 1000).toISOString() : null;
 
         await supabase
           .from("accounts")
@@ -416,7 +416,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
             JSON.stringify({
               success: false,
               locked: true,
-              error: "Too many failed attempts. Account locked for 15 minutes.",
+              error: "Too many failed attempts. Account locked for 30 minutes.",
             }),
             { status: 403, headers: { "content-type": "application/json" } },
           );
@@ -1618,9 +1618,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
 
       // 2. Direct Customer Profile Fallback (supports customer UUID QR codes)
       const isUuidCandidate =
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-          rawInput,
-        );
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(rawInput);
 
       if (isUuidCandidate) {
         const { data: directProfile } = await supabase
@@ -1722,7 +1720,10 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
       if (actRow) {
         if (actRow.status !== "pending") {
           return new Response(
-            JSON.stringify({ success: false, error: "Activation token is invalid or already used" }),
+            JSON.stringify({
+              success: false,
+              error: "Activation token is invalid or already used",
+            }),
             { status: 400, headers: { "content-type": "application/json" } },
           );
         }
@@ -1741,7 +1742,10 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
 
         if (consumeErr || !consumedRows || consumedRows.length === 0) {
           return new Response(
-            JSON.stringify({ success: false, error: "Activation token is invalid or already used" }),
+            JSON.stringify({
+              success: false,
+              error: "Activation token is invalid or already used",
+            }),
             { status: 400, headers: { "content-type": "application/json" } },
           );
         }
@@ -1782,7 +1786,11 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
 
         if (existingAccount && existingAccount.pin_hash) {
           return new Response(
-            JSON.stringify({ success: false, error: "This customer account has already been activated. Please log in with your PIN." }),
+            JSON.stringify({
+              success: false,
+              error:
+                "This customer account has already been activated. Please log in with your PIN.",
+            }),
             { status: 400, headers: { "content-type": "application/json" } },
           );
         }
@@ -2300,7 +2308,10 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
     const session = await getAuthenticatedSession(request);
     if (!session) {
       return new Response(
-        JSON.stringify({ success: false, error: "Unauthorized: Active session required for cloud sync" }),
+        JSON.stringify({
+          success: false,
+          error: "Unauthorized: Active session required for cloud sync",
+        }),
         { status: 401, headers: { "content-type": "application/json" } },
       );
     }
@@ -2358,10 +2369,17 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
           supabase.from("subscriptions").select("*"),
           supabase.from("payments").select("*").order("created_at", { ascending: false }),
           supabase.from("visits").select("*").order("visit_date", { ascending: false }),
-          supabase.from("prescriptions").select("*").order("prescription_date", { ascending: false }),
+          supabase
+            .from("prescriptions")
+            .select("*")
+            .order("prescription_date", { ascending: false }),
           supabase.from("appointments").select("*").order("appointment_date", { ascending: false }),
           supabase.from("purchases").select("*").order("purchase_date", { ascending: false }),
-          supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(100),
+          supabase
+            .from("audit_logs")
+            .select("*")
+            .order("created_at", { ascending: false })
+            .limit(100),
           supabase.from("shop_settings").select("*").maybeSingle(),
           supabase.from("offers").select("*"),
           supabase.from("videos").select("*"),
@@ -2485,7 +2503,10 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
     const session = await getAuthenticatedSession(request);
     if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
       return new Response(
-        JSON.stringify({ success: false, error: "Forbidden: Admin or Master Admin privilege required" }),
+        JSON.stringify({
+          success: false,
+          error: "Forbidden: Admin or Master Admin privilege required",
+        }),
         { status: 403, headers: { "content-type": "application/json" } },
       );
     }
@@ -2498,13 +2519,17 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
 
       if (!name || phone.length !== 10) {
         return new Response(
-          JSON.stringify({ success: false, error: "Valid customer name and 10-digit mobile number are required" }),
+          JSON.stringify({
+            success: false,
+            error: "Valid customer name and 10-digit mobile number are required",
+          }),
           { status: 400, headers: { "content-type": "application/json" } },
         );
       }
 
       const supabase = createServerSupabaseClient();
-      const customerId = body.id || (crypto.randomUUID ? crypto.randomUUID() : `cust_${Date.now()}`);
+      const customerId =
+        body.id || (crypto.randomUUID ? crypto.randomUUID() : `cust_${Date.now()}`);
       const email =
         body.email && String(body.email).includes("@")
           ? String(body.email).trim()
@@ -2610,7 +2635,10 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
   }
 
   // PATCH or DELETE /api/customers/:id
-  if (url.pathname.startsWith("/api/customers/") && (request.method === "PATCH" || request.method === "DELETE")) {
+  if (
+    url.pathname.startsWith("/api/customers/") &&
+    (request.method === "PATCH" || request.method === "DELETE")
+  ) {
     const session = await getAuthenticatedSession(request);
     const targetCustomerId = url.pathname.slice("/api/customers/".length).trim();
 
@@ -2635,10 +2663,13 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
 
     if (request.method === "DELETE") {
       if (!isAdmin) {
-        return new Response(JSON.stringify({ success: false, error: "Forbidden: Admin required to delete customer" }), {
-          status: 403,
-          headers: { "content-type": "application/json" },
-        });
+        return new Response(
+          JSON.stringify({ success: false, error: "Forbidden: Admin required to delete customer" }),
+          {
+            status: 403,
+            headers: { "content-type": "application/json" },
+          },
+        );
       }
 
       if (supabase) {
@@ -2893,7 +2924,10 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
  * Main HTTP Entry Point for OptiCare Server APIs.
  * Enforces Origin validation, CORS headers, preflight responses, and security headers on every API response.
  */
-export async function handleApiRequest(request: Request, env: unknown = {}): Promise<Response | null> {
+export async function handleApiRequest(
+  request: Request,
+  env: unknown = {},
+): Promise<Response | null> {
   const url = new URL(request.url);
   if (!url.pathname.startsWith("/api/")) return null;
 

@@ -462,7 +462,11 @@ describe("Server-Side API & Payment Verification", () => {
     // 3. Customer or Admin schedules appointment
     const apptReq = new Request("http://localhost:8080/api/appointments", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-user-role": "customer", "x-user-id": "cust_test_clinical" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-user-role": "customer",
+        "x-user-id": "cust_test_clinical",
+      },
       body: JSON.stringify({
         customerId: "cust_test_clinical",
         date: "2026-11-20",
@@ -490,5 +494,37 @@ describe("Server-Side API & Payment Verification", () => {
     const auditRes = await handleApiRequest(auditReq, {});
     expect(auditRes).not.toBeNull();
     expect(auditRes!.status).toBe(200);
+  });
+
+  it("SERVER-AUTHORITATIVE CUSTOMER UPDATES: PATCH /api/customers/:id updates customer attributes", async () => {
+    const updateReq = new Request("http://localhost:8080/api/customers/cust_test_clinical", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-user-role": "admin" },
+      body: JSON.stringify({
+        name: "Aarav Mehta Updated",
+        city: "Pune",
+        notes: "Updated contact preferences",
+      }),
+    });
+    const res = await handleApiRequest(updateReq, {});
+    expect(res).not.toBeNull();
+    expect(res!.status).toBe(200);
+    const data = (await res!.json()) as { success: boolean };
+    expect(data.success).toBe(true);
+  });
+
+  it("CONSTANT-TIME VERIFICATION: timingSafeEqual and verifyPin prevent timing attacks", async () => {
+    const { timingSafeEqual, verifyPin, hashPin, generateSalt } = await import("@/lib/auth-crypto");
+
+    expect(timingSafeEqual("abcdef", "abcdef")).toBe(true);
+    expect(timingSafeEqual("abcdef", "abcdeg")).toBe(false);
+    expect(timingSafeEqual("abcdef", "abcde")).toBe(false);
+
+    const salt = generateSalt();
+    const pin = "718293";
+    const hash = await hashPin(pin, salt);
+
+    expect(await verifyPin("718293", salt, hash)).toBe(true);
+    expect(await verifyPin("000000", salt, hash)).toBe(false);
   });
 });

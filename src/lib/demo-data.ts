@@ -26,7 +26,7 @@ export const demoSettings: ShopSettings = {
   mapQuery: "OptiCare Hyderabad",
   membershipPrice: MEMBERSHIP_PRICE,
   lockoutThreshold: 5,
-  lockoutDurationMinutes: 15,
+  lockoutDurationMinutes: 30,
 };
 
 // Clean Production State: No dummy or sample customer records

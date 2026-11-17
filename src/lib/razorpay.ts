@@ -37,19 +37,19 @@ export interface RazorpayWebhookEvent {
   entity: string;
   account_id: string;
   event:
-  | "subscription.authenticated"
-  | "subscription.activated"
-  | "subscription.charged"
-  | "subscription.completed"
-  | "subscription.updated"
-  | "subscription.pending"
-  | "subscription.halted"
-  | "subscription.cancelled"
-  | "subscription.paused"
-  | "subscription.resumed"
-  | "payment.failed"
-  | "payment.authorized"
-  | "payment.captured";
+    | "subscription.authenticated"
+    | "subscription.activated"
+    | "subscription.charged"
+    | "subscription.completed"
+    | "subscription.updated"
+    | "subscription.pending"
+    | "subscription.halted"
+    | "subscription.cancelled"
+    | "subscription.paused"
+    | "subscription.resumed"
+    | "payment.failed"
+    | "payment.authorized"
+    | "payment.captured";
   contains: string[];
   payload: {
     subscription?: {
@@ -58,14 +58,14 @@ export interface RazorpayWebhookEvent {
         plan_id: string;
         customer_id?: string;
         status:
-        | "created"
-        | "authenticated"
-        | "active"
-        | "pending"
-        | "halted"
-        | "cancelled"
-        | "completed"
-        | "expired";
+          | "created"
+          | "authenticated"
+          | "active"
+          | "pending"
+          | "halted"
+          | "cancelled"
+          | "completed"
+          | "expired";
         current_start: number;
         current_end: number;
         charge_at: number;

@@ -23,6 +23,15 @@ dist-ssr
 .wrangler/
 .dev.vars
 
+# Secrets, Keys & Certificates
+*.pem
+*.key
+*.crt
+*.cert
+*.pfx
+*.dump
+*.sql.gz
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

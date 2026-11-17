@@ -1,8 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import {
-  getCurrentBillingPeriodIST,
-  handleApiRequest,
-} from "../lib/server-api";
+import { getCurrentBillingPeriodIST, handleApiRequest } from "../lib/server-api";
 
 describe("Monthly Payment Guard & IST Billing Period", () => {
   it("formats current IST billing period accurately as YYYY-MM", () => {
