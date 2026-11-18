@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api-fetch";
+import { PUBLISHED_APP_URL, isPrivateAppOrigin } from "@/lib/app-url";
 import { useState, useEffect } from "react";
 import QRCode from "qrcode";
 import {
@@ -38,14 +39,11 @@ function getClientCanonicalUrl(): string {
     return clean.replace(/\/+$/, "");
   }
 
-  if (typeof window !== "undefined") {
-    const hostname = window.location.hostname;
-    if (hostname !== "localhost" && hostname !== "127.0.0.1" && hostname !== "0.0.0.0") {
-      return window.location.origin.replace(/\/+$/, "");
-    }
+  if (typeof window !== "undefined" && !isPrivateAppOrigin(window.location.origin)) {
+    return window.location.origin.replace(/\/+$/, "");
   }
 
-  return "https://opticare-shop-manager.vercel.app";
+  return PUBLISHED_APP_URL;
 }
 
 export function CustomerQrModal({ customer, open, onOpenChange }: CustomerQrModalProps) {

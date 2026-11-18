@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import crypto from "node:crypto";
 import { generateSalt, hashPin, verifyPin } from "@/lib/auth-crypto";
 import { resolveCanonicalAppUrl } from "@/lib/server-api.server";
+import { PUBLISHED_APP_URL } from "@/lib/app-url";
 
 describe("Strict 3-Role Model & Access Governance", () => {
   const ALLOWED_ROLES = ["customer", "admin", "master_admin"] as const;
@@ -39,22 +40,17 @@ describe("QR Single-Use Activation Token & Crypto Hashing", () => {
     expect(h1).not.toBe(h2);
   });
 
-  it("resolves canonical production Vercel URL and never generates localhost for phone scanners", () => {
-    // 1. When origin is localhost and no env, falls back to canonical Vercel production domain
-    const localFallback = resolveCanonicalAppUrl("http://localhost:8080");
-    expect(localFallback).toBe("https://opticare-shop-manager.vercel.app");
-    expect(localFallback).not.toContain("localhost");
-
-    // 2. When request comes from live Vercel domain, uses that domain
-    const vercelProd = resolveCanonicalAppUrl("https://opticare-shop-manager.vercel.app");
-    expect(vercelProd).toBe("https://opticare-shop-manager.vercel.app");
-
-    // 3. Normalizes domains without protocol
+  it("never puts a private preview or localhost address in a customer's QR link", () => {
     const originalEnv = process.env["VITE_APP_URL"];
-    process.env["VITE_APP_URL"] = "custom-optical.vercel.app";
-    const customResolved = resolveCanonicalAppUrl("http://localhost:8080");
-    expect(customResolved).toBe("https://custom-optical.vercel.app");
-    process.env["VITE_APP_URL"] = originalEnv;
+    delete process.env["VITE_APP_URL"];
+    expect(resolveCanonicalAppUrl("http://localhost:8080")).toBe(PUBLISHED_APP_URL);
+    expect(resolveCanonicalAppUrl("https://id-preview--abc.lovable.app")).toBe(PUBLISHED_APP_URL);
+    expect(resolveCanonicalAppUrl("https://nr-opticals.lovable.app")).toBe("https://nr-opticals.lovable.app");
+
+    process.env["VITE_APP_URL"] = "nropticals.in";
+    expect(resolveCanonicalAppUrl("http://localhost:8080")).toBe("https://nropticals.in");
+    if (originalEnv === undefined) delete process.env["VITE_APP_URL"];
+    else process.env["VITE_APP_URL"] = originalEnv;
   });
 });
 

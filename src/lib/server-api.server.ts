@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { PUBLISHED_APP_URL, isPrivateAppOrigin } from "./app-url";
 import QRCode from "qrcode";
 import { verifyWebhookSignature } from "./razorpay";
 import {
@@ -24,6 +25,27 @@ import {
  */
 
 export { getAuthenticatedSession };
+
+/**
+ * Payment actions on a membership must come from that customer (signed in) or shop staff.
+ * Returns an error Response to send back, or null when the caller may proceed.
+ */
+async function requireCustomerAccess(
+  request: Request,
+  customerId: string | undefined,
+): Promise<Response | null> {
+  const session = await getAuthenticatedSession(request);
+  const allowed =
+    session &&
+    (session.role === "admin" ||
+      session.role === "master_admin" ||
+      (!!customerId && (session.customerId === customerId || session.accountId === customerId)));
+  if (allowed) return null;
+  return new Response(
+    JSON.stringify({ success: false, error: "Please sign in to manage this membership" }),
+    { status: 401, headers: { "content-type": "application/json" } },
+  );
+}
 
 // Server-only service client (bypasses row-level security; every caller authorizes first).
 function createServerSupabaseClient() {
@@ -66,13 +88,13 @@ export function getCurrentBillingPeriodIST(date: Date = new Date()): string {
 }
 
 // CORS & Rate Limiting Helpers (H2, H3)
-const ALLOWED_ORIGINS = ["https://opticare-shop-manager.vercel.app", "https://opticare.local"];
+const ALLOWED_ORIGINS = [PUBLISHED_APP_URL];
 
 function isOriginAllowed(origin: string | null): boolean {
   if (!origin) return true;
   if (ALLOWED_ORIGINS.includes(origin)) return true;
   if (/^http:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?$/.test(origin)) return true;
-  if (origin.endsWith(".vercel.app")) return true;
+  if (origin.endsWith(".lovable.app")) return true;
   return false;
 }
 
@@ -155,9 +177,6 @@ export function calculatePartnerShare(grossAmount: number, gatewayFee = 0.47, ta
 export function resolveCanonicalAppUrl(requestOrigin?: string): string {
   let candidate =
     process.env["VITE_APP_URL"] ||
-    process.env["NEXT_PUBLIC_APP_URL"] ||
-    process.env["VERCEL_PROJECT_PRODUCTION_URL"] ||
-    process.env["VERCEL_URL"] ||
     "";
 
   if (candidate.trim()) {
@@ -168,16 +187,11 @@ export function resolveCanonicalAppUrl(requestOrigin?: string): string {
     return candidate.replace(/\/+$/, "");
   }
 
-  if (
-    requestOrigin &&
-    !requestOrigin.includes("localhost") &&
-    !requestOrigin.includes("127.0.0.1") &&
-    !requestOrigin.includes("0.0.0.0")
-  ) {
+  if (requestOrigin && !isPrivateAppOrigin(requestOrigin)) {
     return requestOrigin.replace(/\/+$/, "");
   }
 
-  return "https://opticare-shop-manager.vercel.app";
+  return PUBLISHED_APP_URL;
 }
 
 async function internalHandleApiRequest(request: Request, _env: unknown): Promise<Response | null> {
@@ -640,6 +654,8 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         purpose?: string;
         planCode?: string;
       };
+      const accessDenied = await requireCustomerAccess(request, body.customerId);
+      if (accessDenied) return accessDenied;
 
       const currentBillingPeriod = getCurrentBillingPeriodIST();
       const supabase = createServerSupabaseClient();
@@ -755,6 +771,8 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         planId?: string;
         totalCount?: number;
       };
+      const accessDenied = await requireCustomerAccess(request, body.customerId);
+      if (accessDenied) return accessDenied;
 
       const currentBillingPeriod = getCurrentBillingPeriodIST();
       const supabase = createServerSupabaseClient();
@@ -1184,6 +1202,8 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         customerId: string;
         reason?: string;
       };
+      const accessDenied = await requireCustomerAccess(request, body.customerId);
+      if (accessDenied) return accessDenied;
 
       const keyId = (process.env["RAZORPAY_KEY_ID"] || process.env["VITE_RAZORPAY_KEY_ID"]);
       const keySecret = process.env["RAZORPAY_KEY_SECRET"];
@@ -2050,10 +2070,10 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
           );
         }
       } else if (
-        session &&
-        session.role === "customer" &&
-        session.customerId !== customerId &&
-        session.accountId !== customerId
+        !session ||
+        (session.role === "customer" &&
+          session.customerId !== customerId &&
+          session.accountId !== customerId)
       ) {
         return new Response(
           JSON.stringify({
@@ -2176,6 +2196,19 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
             error: "customerId, requestType, and description are required",
           }),
           { status: 400, headers: { "content-type": "application/json" } },
+        );
+      }
+
+      const privacySession = await getAuthenticatedSession(request);
+      const ownsRequest =
+        privacySession &&
+        (privacySession.role !== "customer" ||
+          privacySession.customerId === body.customerId ||
+          privacySession.accountId === body.customerId);
+      if (!ownsRequest) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Please sign in to submit a privacy request" }),
+          { status: 401, headers: { "content-type": "application/json" } },
         );
       }
 

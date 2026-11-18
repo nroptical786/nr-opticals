@@ -180,7 +180,9 @@ function ActivatePage() {
     return () => {
       isMounted = false;
     };
-  }, [token, store.customers]);
+    // Validate once per token: re-running after activation would report the now-used code.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
 
   const viewDocument = async (docId: string, title: string) => {
     setDocLoading(true);

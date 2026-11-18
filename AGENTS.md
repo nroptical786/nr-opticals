@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Shop sign-in is mobile number (or account ID) + 6-digit PIN, verified only in `src/lib/pin-auth.server.ts`, which maps each account to a Cloud auth user with a private generated email and a server-derived password. Why: keeps the original PIN experience while every request carries a real Cloud session that RLS can trust.
+- Roles live in `public.user_roles` and are synced from `accounts.role` on the server; never trust role headers or body fields. Why: client-supplied roles were the main privilege-escalation risk in the original app.
+- Privileged app actions go through `/api/*` handled by `src/lib/server-api.server.ts`, which re-checks the bearer session on every call; the browser attaches it via `apiFetch`. Why: one audited entry point for staff and payment actions.
+- Customer QR links must use a publicly reachable origin (`src/lib/app-url.ts`); never localhost or the editor preview. Why: customers scan them on their own phones.
