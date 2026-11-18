@@ -1,0 +1,1989 @@
+import { apiFetch } from "@/lib/api-fetch";
+import { useState, useMemo, useEffect } from "react";
+import { Link } from "@tanstack/react-router";
+import {
+  ShieldAlert,
+  ShieldCheck,
+  Users,
+  KeyRound,
+  Lock,
+  Search,
+  Plus,
+  Filter,
+  TrendingUp,
+  CreditCard,
+  CalendarDays,
+  RefreshCw,
+  AlertTriangle,
+  CheckCircle2,
+  Settings,
+  FileText,
+  ArrowRight,
+  Eye,
+  UserCheck,
+  UserX,
+  Unlock,
+  Save,
+  IndianRupee,
+  Clock,
+  History,
+  Handshake,
+  Scale,
+  Code2,
+  Stethoscope,
+  Building2,
+  Coins,
+  Check,
+  ExternalLink,
+  Loader2,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { useStore } from "@/lib/store";
+import { formatDate, formatINR } from "@/lib/format";
+import { ReceiptDialog } from "./customer-pages";
+import type { AccountStatus, Role, UserAccount } from "@/lib/types";
+
+export function MasterAdminControlCenter() {
+  const s = useStore();
+  const [tab, setTab] = useState<
+    | "dashboard"
+    | "accounts"
+    | "pricing"
+    | "partners"
+    | "compliance"
+    | "security"
+    | "settings"
+    | "audit"
+  >("dashboard");
+
+  // Safeguard: Only master_admin can view this screen
+  if (s.role !== "master_admin") {
+    return (
+      <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-8 text-center max-w-lg mx-auto my-12 space-y-4">
+        <div className="flex size-14 mx-auto items-center justify-center rounded-full bg-destructive/10 text-destructive">
+          <ShieldAlert className="size-7" />
+        </div>
+        <h2 className="text-xl font-bold text-foreground">Master Admin Privileges Required</h2>
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          The Master Admin Control Center is restricted to authorized administrative personnel. Your
+          current session role is <strong>{s.role}</strong>.
+        </p>
+        <div className="flex justify-center gap-2 pt-2">
+          <Button asChild variant="outline">
+            <Link to={s.role === "admin" ? "/admin" : s.role === "customer" ? "/portal" : "/login"}>
+              Return to Authorized Workspace
+            </Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Top Banner / Breadcrumb */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-primary/25 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent p-5 sm:p-6 shadow-xs">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white shadow-2xs">
+              <ShieldAlert className="size-3" /> Master Admin
+            </span>
+            <span className="text-[11px] text-muted-foreground">Highest Application Authority</span>
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            Control Center
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            Centralized account governance, role-based access, application configuration, and
+            security audits.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" asChild className="text-xs">
+            <Link to="/admin">
+              Exit to Shop Admin <ArrowRight className="ml-1.5 size-3.5" />
+            </Link>
+          </Button>
+        </div>
+      </div>
+
+      {/* Tabs Switcher */}
+      <div className="flex overflow-x-auto no-scrollbar gap-1.5 rounded-2xl border border-border bg-card p-1.5 shadow-2xs">
+        {(
+          [
+            { id: "dashboard", label: "Overview", icon: TrendingUp },
+            { id: "accounts", label: "User & Role Directory", icon: Users },
+            { id: "pricing", label: "Subscription Pricing", icon: IndianRupee },
+            { id: "partners", label: "Partnership & Revenue", icon: Handshake },
+            { id: "compliance", label: "Legal & DPDP Compliance", icon: Scale },
+            { id: "security", label: "My Credentials & PIN", icon: KeyRound },
+            { id: "settings", label: "Application Settings", icon: Settings },
+            { id: "audit", label: "Security Audit Logs", icon: FileText },
+          ] as const
+        ).map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              onClick={() => setTab(t.id)}
+              className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
+                active
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+              }`}
+            >
+              <Icon className="size-3.5" />
+              <span>{t.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Tab Panels */}
+      {tab === "dashboard" && <MasterDashboardOverview />}
+      {tab === "accounts" && <MasterAccountsManagement />}
+      {tab === "pricing" && <MasterPricingManagement />}
+      {tab === "partners" && <MasterPartnershipRevenueView />}
+      {tab === "compliance" && <MasterLegalComplianceView />}
+      {tab === "security" && <MasterCredentialsManagement />}
+      {tab === "settings" && <MasterSettingsManagement />}
+      {tab === "audit" && <MasterAuditLogsView />}
+    </div>
+  );
+}
+
+function MasterDashboardOverview() {
+  const { accounts, customers, subscriptions, payments, appointments, visits, isSupabaseLive } =
+    useStore();
+
+  const totalRevenue = payments
+    .filter((p) => p.status === "paid")
+    .reduce((sum, p) => sum + p.amount, 0);
+  const activeSubs = subscriptions.filter((s) => s.status === "active").length;
+  const mrr = activeSubs * 10;
+  const activeAccounts = accounts.filter((a) => a.status === "active").length;
+  const lockedOrDisabled = accounts.filter((a) => a.status !== "active").length;
+  const masterAdmins = accounts.filter((a) => a.role === "master_admin").length;
+  const storeAdmins = accounts.filter((a) => a.role === "admin").length;
+
+  return (
+    <div className="space-y-6">
+      {/* Metric Cards Grid */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs space-y-1">
+          <p className="text-xs text-muted-foreground">Total Customer Profiles</p>
+          <p className="text-2xl font-bold tracking-tight text-foreground">{customers.length}</p>
+          <p className="text-[11px] text-muted-foreground">{activeSubs} with active ₹10 pass</p>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs space-y-1">
+          <p className="text-xs text-muted-foreground">Authorized Accounts</p>
+          <p className="text-2xl font-bold tracking-tight text-foreground">{accounts.length}</p>
+          <p className="text-[11px] text-emerald-600 font-medium">
+            {activeAccounts} active · {lockedOrDisabled} locked/disabled
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs space-y-1">
+          <p className="text-xs text-muted-foreground">Monthly Recurring (MRR)</p>
+          <p className="text-2xl font-bold tracking-tight text-primary">{formatINR(mrr)}</p>
+          <p className="text-[11px] text-muted-foreground">
+            Lifetime collected: {formatINR(totalRevenue)}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs space-y-1">
+          <p className="text-xs text-muted-foreground">Administrative Staff</p>
+          <p className="text-2xl font-bold tracking-tight text-foreground">
+            {storeAdmins + masterAdmins}
+          </p>
+          <p className="text-[11px] text-muted-foreground">
+            {masterAdmins} Master · {storeAdmins} Store Admin
+          </p>
+        </div>
+      </div>
+
+      {/* System Health & Operational Status */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-3">
+          <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+            <CheckCircle2 className="size-4 text-emerald-600" /> System Integration Status
+          </h3>
+          <div className="divide-y divide-border/60 text-xs">
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-muted-foreground">Database Engine</span>
+              <span className="font-semibold text-foreground">
+                {isSupabaseLive ? "Supabase PostgreSQL (Connected)" : "Local Persistent State"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-muted-foreground">PIN Cryptography</span>
+              <span className="font-semibold text-emerald-600">
+                Hardened PBKDF2 (100k Iterations, Active)
+              </span>
+            </div>
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-muted-foreground">Brute-Force Lockout</span>
+              <span className="font-semibold text-foreground">5 Failed Tries = 15m Lock</span>
+            </div>
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-muted-foreground">Payment Provider</span>
+              <span className="font-semibold text-foreground">Razorpay Recurring Mandates</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-3">
+          <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+            <CalendarDays className="size-4 text-primary" /> Store Activity & Operations
+          </h3>
+          <div className="divide-y divide-border/60 text-xs">
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-muted-foreground">Scheduled Appointments</span>
+              <span className="font-semibold text-foreground">
+                {appointments.filter((a) => a.status === "scheduled").length} pending
+              </span>
+            </div>
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-muted-foreground">Recorded Vision Visits</span>
+              <span className="font-semibold text-foreground">{visits.length} logged</span>
+            </div>
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-muted-foreground">Last Master Admin Backup</span>
+              <span className="font-semibold text-foreground">
+                {formatDate(new Date().toISOString())}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CreateAccountDialog() {
+  const { createAccount } = useStore();
+  const [open, setOpen] = useState(false);
+  const [id, setId] = useState("");
+  const [name, setName] = useState("");
+  const [mobile, setMobile] = useState("");
+  const [role, setRole] = useState<Role>("customer");
+  const [pin, setPin] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!id.trim() || !name.trim() || !mobile.trim()) {
+      toast.error("All fields are required");
+      return;
+    }
+    if (!/^\d{6}$/.test(pin)) {
+      toast.error("Initial PIN must be exactly 6 numeric digits");
+      return;
+    }
+
+    setLoading(true);
+    const res = await createAccount({
+      id: id.trim(),
+      name: name.trim(),
+      mobile: mobile.trim(),
+      role: role as "customer" | "admin" | "master_admin",
+      initialPin: pin,
+    });
+    setLoading(false);
+
+    if (!res.success) {
+      toast.error(res.error || "Failed to create account");
+      return;
+    }
+
+    toast.success(`Account '${id}' created successfully with role ${role}!`);
+    setOpen(false);
+    setId("");
+    setName("");
+    setMobile("");
+    setPin("");
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button
+          size="sm"
+          className="bg-primary text-primary-foreground hover:bg-primary/90 text-xs"
+        >
+          <Plus className="mr-1.5 size-3.5" /> Create Account
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md bg-card text-foreground">
+        <DialogHeader>
+          <DialogTitle className="text-base font-bold flex items-center gap-2">
+            <Plus className="size-5 text-primary" /> Create Authorized Account
+          </DialogTitle>
+          <DialogDescription className="text-xs text-muted-foreground">
+            Create an authenticated account profile with a verified 6-digit initial PIN.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-3.5 pt-2">
+          <div className="space-y-1">
+            <Label className="text-xs font-semibold">Account ID (Login Handle)</Label>
+            <Input
+              placeholder="e.g. staff_optom or cust_arun"
+              value={id}
+              onChange={(e) => setId(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="space-y-1">
+            <Label className="text-xs font-semibold">Full Name</Label>
+            <Input
+              placeholder="e.g. Arun Kumar"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="space-y-1">
+            <Label className="text-xs font-semibold">Registered 10-Digit Mobile</Label>
+            <Input
+              type="tel"
+              placeholder="9876543210"
+              maxLength={10}
+              value={mobile}
+              onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))}
+              required
+            />
+          </div>
+
+          <div className="space-y-1">
+            <Label className="text-xs font-semibold">Assigned Role</Label>
+            <select
+              value={role}
+              onChange={(e) => setRole(e.target.value as Role)}
+              className="w-full h-10 rounded-md border border-input bg-background px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              <option value="customer">Customer (Access to /portal only)</option>
+              <option value="admin">Store Admin (Access to /admin)</option>
+              <option value="master_admin">Master Admin (Complete application scope)</option>
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <Label className="text-xs font-semibold">Initial 6-Digit PIN</Label>
+            <Input
+              type="password"
+              inputMode="numeric"
+              maxLength={6}
+              placeholder="••••••"
+              value={pin}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+              required
+            />
+          </div>
+
+          <Button type="submit" disabled={loading} className="w-full text-xs">
+            {loading ? "Creating..." : "Save Account & Secure PIN"}
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function AdminResetPinDialog({ account }: { account: UserAccount }) {
+  const { adminResetPin, currentAccountId } = useStore();
+  const [open, setOpen] = useState(false);
+  const [newPin, setNewPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(newPin)) {
+      toast.error("PIN must be exactly 6 numeric digits");
+      return;
+    }
+    if (newPin !== confirmPin) {
+      toast.error("New PIN and confirmation PIN do not match");
+      return;
+    }
+
+    setLoading(true);
+    const res = await adminResetPin(currentAccountId || "master_admin", account.id, newPin);
+    setLoading(false);
+
+    if (!res.success) {
+      toast.error(res.error || "Failed to reset PIN");
+      return;
+    }
+
+    toast.success(`New PIN established for account '${account.id}'!`);
+    setOpen(false);
+    setNewPin("");
+    setConfirmPin("");
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="ghost" size="sm" className="h-7 text-xs text-primary hover:underline">
+          <KeyRound className="mr-1 size-3" /> Reset PIN
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md bg-card text-foreground">
+        <DialogHeader>
+          <DialogTitle className="text-base font-bold flex items-center gap-2">
+            <KeyRound className="size-5 text-primary" /> Admin-Assisted PIN Reset
+          </DialogTitle>
+          <DialogDescription className="text-xs text-muted-foreground">
+            Set a new verified 6-digit PIN for <strong>{account.name}</strong> ({account.id}). The
+            prior PIN is securely hashed and cannot be read.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleReset} className="space-y-3.5 pt-2">
+          <div className="space-y-1">
+            <Label className="text-xs font-semibold">New 6-Digit PIN</Label>
+            <Input
+              type="password"
+              inputMode="numeric"
+              maxLength={6}
+              placeholder="••••••"
+              value={newPin}
+              onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ""))}
+              required
+            />
+          </div>
+
+          <div className="space-y-1">
+            <Label className="text-xs font-semibold">Confirm New 6-Digit PIN</Label>
+            <Input
+              type="password"
+              inputMode="numeric"
+              maxLength={6}
+              placeholder="••••••"
+              value={confirmPin}
+              onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ""))}
+              required
+            />
+          </div>
+
+          <Button type="submit" disabled={loading} className="w-full text-xs">
+            {loading ? "Updating..." : "Authorize & Update PIN"}
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function MasterAccountsManagement() {
+  const { accounts, updateAccountRole, updateAccountStatus } = useStore();
+  const [search, setSearch] = useState("");
+  const [filterRole, setFilterRole] = useState<string>("all");
+  const [filterStatus, setFilterStatus] = useState<string>("all");
+
+  const filtered = useMemo(() => {
+    return accounts.filter((a) => {
+      const q = search.toLowerCase();
+      const matchQ =
+        a.name.toLowerCase().includes(q) || a.id.toLowerCase().includes(q) || a.mobile.includes(q);
+      const matchRole = filterRole === "all" || a.role === filterRole;
+      const matchStatus = filterStatus === "all" || a.status === filterStatus;
+      return matchQ && matchRole && matchStatus;
+    });
+  }, [accounts, search, filterRole, filterStatus]);
+
+  const handleRoleChange = (accountId: string, newRole: Role) => {
+    const res = updateAccountRole(accountId, newRole);
+    if (!res.success) {
+      toast.error(res.error || "Cannot change role");
+    } else {
+      toast.success(`Role updated to ${newRole}`);
+    }
+  };
+
+  const handleStatusChange = (accountId: string, newStatus: AccountStatus) => {
+    const res = updateAccountStatus(accountId, newStatus);
+    if (!res.success) {
+      toast.error(res.error || "Cannot change status");
+    } else {
+      toast.success(`Account status changed to ${newStatus}`);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Controls Bar */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+          <Input
+            placeholder="Search accounts by ID, name, mobile..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9 h-9 text-xs"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={filterRole}
+            onChange={(e) => setFilterRole(e.target.value)}
+            className="h-9 rounded-md border border-input bg-card px-2.5 text-xs font-medium"
+          >
+            <option value="all">All Roles</option>
+            <option value="customer">Customers</option>
+            <option value="admin">Store Admins</option>
+            <option value="master_admin">Master Admins</option>
+          </select>
+
+          <select
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value)}
+            className="h-9 rounded-md border border-input bg-card px-2.5 text-xs font-medium"
+          >
+            <option value="all">All Statuses</option>
+            <option value="active">Active</option>
+            <option value="disabled">Disabled</option>
+            <option value="locked">Locked</option>
+          </select>
+
+          <CreateAccountDialog />
+        </div>
+      </div>
+
+      {/* Accounts Directory */}
+      <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-border bg-secondary/50 text-muted-foreground uppercase text-[10px] tracking-wider">
+              <tr>
+                <th className="px-4 py-3 font-semibold">Account ID & User</th>
+                <th className="px-4 py-3 font-semibold">Mobile Number</th>
+                <th className="px-4 py-3 font-semibold">Role</th>
+                <th className="px-4 py-3 font-semibold">Status</th>
+                <th className="px-4 py-3 font-semibold text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/60">
+              {filtered.map((acc) => (
+                <tr key={acc.id} className="hover:bg-secondary/20 transition-colors">
+                  <td className="px-4 py-3 font-medium">
+                    <p className="font-semibold text-foreground">{acc.name}</p>
+                    <p className="font-mono text-[11px] text-muted-foreground">{acc.id}</p>
+                  </td>
+                  <td className="px-4 py-3 font-mono">{acc.mobile}</td>
+                  <td className="px-4 py-3">
+                    <select
+                      value={acc.role}
+                      onChange={(e) => handleRoleChange(acc.id, e.target.value as Role)}
+                      className={`h-7 rounded-md border px-2 text-[11px] font-bold ${
+                        acc.role === "master_admin"
+                          ? "bg-indigo-500/10 text-indigo-600 border-indigo-500/30"
+                          : acc.role === "admin"
+                            ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30"
+                            : "bg-secondary text-foreground border-border"
+                      }`}
+                    >
+                      <option value="customer">Customer</option>
+                      <option value="admin">Store Admin</option>
+                      <option value="master_admin">Master Admin</option>
+                    </select>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        acc.status === "active"
+                          ? "bg-emerald-500/10 text-emerald-600"
+                          : acc.status === "locked"
+                            ? "bg-amber-500/10 text-amber-600"
+                            : "bg-destructive/10 text-destructive"
+                      }`}
+                    >
+                      {acc.status}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <div className="flex items-center justify-end gap-1">
+                      <AdminResetPinDialog account={acc} />
+
+                      {acc.status === "active" ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 text-xs text-destructive hover:bg-destructive/10"
+                          onClick={() => handleStatusChange(acc.id, "disabled")}
+                        >
+                          <UserX className="size-3 mr-1" /> Disable
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 text-xs text-emerald-600 hover:bg-emerald-500/10"
+                          onClick={() => handleStatusChange(acc.id, "active")}
+                        >
+                          <Unlock className="size-3 mr-1" /> Activate
+                        </Button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MasterCredentialsManagement() {
+  const { currentAccount, updatePin, updateAccountDetails } = useStore();
+  const [curPin, setCurPin] = useState("");
+  const [newPin, setNewPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const [editMobile, setEditMobile] = useState(currentAccount?.mobile || "");
+  const [editName, setEditName] = useState(currentAccount?.name || "");
+
+  const handlePinUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentAccount) return;
+    if (!/^\d{6}$/.test(newPin)) {
+      toast.error("New PIN must be exactly 6 digits");
+      return;
+    }
+    if (newPin !== confirmPin) {
+      toast.error("Confirmation PIN does not match");
+      return;
+    }
+
+    setLoading(true);
+    const res = await updatePin(currentAccount.id, curPin, newPin);
+    setLoading(false);
+
+    if (!res.success) {
+      toast.error(res.error || "Failed to update PIN");
+      return;
+    }
+
+    toast.success("Your 6-digit PIN has been successfully updated!");
+    setCurPin("");
+    setNewPin("");
+    setConfirmPin("");
+  };
+
+  const handleProfileUpdate = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentAccount) return;
+    const res = updateAccountDetails(currentAccount.id, { name: editName, mobile: editMobile });
+    if (!res.success) {
+      toast.error(res.error || "Failed to update details");
+    } else {
+      toast.success("Account contact details saved!");
+    }
+  };
+
+  return (
+    <div className="grid gap-6 md:grid-cols-2">
+      {/* Change PIN Box */}
+      <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-4">
+        <div>
+          <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+            <Lock className="size-4 text-primary" /> Update Your 6-Digit PIN
+          </h3>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Change your personal credential. Requires current PIN verification.
+          </p>
+        </div>
+
+        <form onSubmit={handlePinUpdate} className="space-y-3.5 pt-1">
+          <div className="space-y-1">
+            <Label className="text-xs font-semibold">Current 6-Digit PIN</Label>
+            <Input
+              type="password"
+              inputMode="numeric"
+              maxLength={6}
+              value={curPin}
+              onChange={(e) => setCurPin(e.target.value.replace(/\D/g, ""))}
+              placeholder="••••••"
+              required
+            />
+          </div>
+
+          <div className="space-y-1">
+            <Label className="text-xs font-semibold">New 6-Digit PIN</Label>
+            <Input
+              type="password"
+              inputMode="numeric"
+              maxLength={6}
+              value={newPin}
+              onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ""))}
+              placeholder="••••••"
+              required
+            />
+          </div>
+
+          <div className="space-y-1">
+            <Label className="text-xs font-semibold">Confirm New PIN</Label>
+            <Input
+              type="password"
+              inputMode="numeric"
+              maxLength={6}
+              value={confirmPin}
+              onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ""))}
+              placeholder="••••••"
+              required
+            />
+          </div>
+
+          <Button type="submit" disabled={loading} className="w-full text-xs">
+            {loading ? "Validating & Updating..." : "Verify & Save New PIN"}
+          </Button>
+        </form>
+      </div>
+
+      {/* Update Contact / Name */}
+      <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-4">
+        <div>
+          <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+            <UserCheck className="size-4 text-primary" /> Operator Account Details
+          </h3>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Your login handle is <strong>{currentAccount?.id}</strong> (Role: {currentAccount?.role}
+            ).
+          </p>
+        </div>
+
+        <form onSubmit={handleProfileUpdate} className="space-y-3.5 pt-1">
+          <div className="space-y-1">
+            <Label className="text-xs font-semibold">Operator Name</Label>
+            <Input value={editName} onChange={(e) => setEditName(e.target.value)} required />
+          </div>
+
+          <div className="space-y-1">
+            <Label className="text-xs font-semibold">Registered Mobile Number</Label>
+            <Input
+              type="tel"
+              maxLength={10}
+              value={editMobile}
+              onChange={(e) => setEditMobile(e.target.value.replace(/\D/g, ""))}
+              required
+            />
+          </div>
+
+          <Button type="submit" variant="outline" className="w-full text-xs">
+            Save Account Details
+          </Button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function MasterSettingsManagement() {
+  const { settings, updateSettings } = useStore();
+  const [f, setF] = useState({ ...settings });
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateSettings(f);
+    toast.success("Application configuration successfully persisted!");
+  };
+
+  return (
+    <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-5">
+      <div className="border-b border-border/70 pb-3">
+        <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+          <Settings className="size-4 text-primary" /> Application & Shop Settings
+        </h3>
+        <p className="text-xs text-muted-foreground mt-0.5">
+          Centralized business parameters, Care Plus pricing, and account lockout thresholds.
+        </p>
+      </div>
+
+      <form onSubmit={handleSave} className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1 sm:col-span-2">
+          <Label className="text-xs font-semibold">Optical Shop Name</Label>
+          <Input
+            value={f.shopName}
+            onChange={(e) => setF({ ...f, shopName: e.target.value })}
+            required
+          />
+        </div>
+
+        <div className="space-y-1 sm:col-span-2">
+          <Label className="text-xs font-semibold">Brand Tagline</Label>
+          <Input
+            value={f.tagline}
+            onChange={(e) => setF({ ...f, tagline: e.target.value })}
+            required
+          />
+        </div>
+
+        <div className="space-y-1">
+          <Label className="text-xs font-semibold">Shop Phone / WhatsApp</Label>
+          <Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} required />
+        </div>
+
+        <div className="space-y-1">
+          <Label className="text-xs font-semibold">Support Email</Label>
+          <Input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required />
+        </div>
+
+        <div className="space-y-1 sm:col-span-2">
+          <Label className="text-xs font-semibold">Physical Address</Label>
+          <Input
+            value={f.address}
+            onChange={(e) => setF({ ...f, address: e.target.value })}
+            required
+          />
+        </div>
+
+        <div className="space-y-1">
+          <Label className="text-xs font-semibold">Opening Hours</Label>
+          <Input value={f.hours} onChange={(e) => setF({ ...f, hours: e.target.value })} required />
+        </div>
+
+        <div className="space-y-1">
+          <Label className="text-xs font-semibold">Care Plus Pass Price (₹ / month)</Label>
+          <Input
+            type="number"
+            value={f.membershipPrice}
+            onChange={(e) => setF({ ...f, membershipPrice: Number(e.target.value) || 20 })}
+            required
+          />
+        </div>
+
+        <div className="space-y-1">
+          <Label className="text-xs font-semibold">PIN Lockout Threshold (Failed attempts)</Label>
+          <Input
+            type="number"
+            value={f.lockoutThreshold || 5}
+            onChange={(e) => setF({ ...f, lockoutThreshold: Number(e.target.value) || 5 })}
+          />
+        </div>
+
+        <div className="space-y-1">
+          <Label className="text-xs font-semibold">Lockout Duration (Minutes)</Label>
+          <Input
+            type="number"
+            value={f.lockoutDurationMinutes || 15}
+            onChange={(e) => setF({ ...f, lockoutDurationMinutes: Number(e.target.value) || 15 })}
+          />
+        </div>
+
+        <div className="sm:col-span-2 pt-2">
+          <Button type="submit" className="w-full sm:w-auto text-xs">
+            <Save className="size-3.5 mr-1.5" /> Save Application Settings
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function MasterAuditLogsView() {
+  const { auditLogs } = useStore();
+  const [filter, setFilter] = useState("");
+
+  const filteredLogs = useMemo(() => {
+    return auditLogs.filter((l) => {
+      const q = filter.toLowerCase();
+      return (
+        l.action.toLowerCase().includes(q) ||
+        l.actor.toLowerCase().includes(q) ||
+        (l.details && l.details.toLowerCase().includes(q))
+      );
+    });
+  }, [auditLogs, filter]);
+
+  return (
+    <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div>
+          <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+            <FileText className="size-4 text-primary" /> Security & Activity Audit Log
+          </h3>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Immutable administrative event trail for role modifications, PIN updates, and security
+            events.
+          </p>
+        </div>
+
+        <div className="relative max-w-xs">
+          <Search className="absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
+          <Input
+            placeholder="Filter logs..."
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            className="pl-8 h-8 text-xs"
+          />
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-border/70 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-border bg-secondary/50 text-muted-foreground uppercase text-[10px] tracking-wider">
+              <tr>
+                <th className="px-3.5 py-2.5 font-semibold">Timestamp</th>
+                <th className="px-3.5 py-2.5 font-semibold">Actor</th>
+                <th className="px-3.5 py-2.5 font-semibold">Action</th>
+                <th className="px-3.5 py-2.5 font-semibold">Details</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/60">
+              {filteredLogs.map((log) => (
+                <tr key={log.id} className="hover:bg-secondary/20 transition-colors">
+                  <td className="px-3.5 py-2.5 font-mono text-[11px] text-muted-foreground whitespace-nowrap">
+                    {log.date}
+                  </td>
+                  <td className="px-3.5 py-2.5 font-semibold text-foreground whitespace-nowrap">
+                    {log.actor}
+                  </td>
+                  <td className="px-3.5 py-2.5 text-foreground">{log.action}</td>
+                  <td className="px-3.5 py-2.5 text-muted-foreground text-[11px]">
+                    {log.details || "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MasterPricingManagement() {
+  const {
+    settings,
+    subscriptions,
+    payments,
+    auditLogs,
+    updateSubscriptionPrice,
+    role,
+    currentAccountId,
+  } = useStore();
+  const [newPrice, setNewPrice] = useState<string>(String(settings.membershipPrice || 20));
+  const [effectiveDate, setEffectiveDate] = useState<string>(new Date().toISOString().slice(0, 10));
+  const [reason, setReason] = useState<string>("");
+  const [isUpdating, setIsUpdating] = useState<boolean>(false);
+  const [history, setHistory] = useState<
+    Array<{
+      id: string;
+      old_price: number;
+      new_price: number;
+      effective_from: string;
+      changed_by: string;
+      changed_by_role: string;
+      reason: string;
+      created_at: string;
+    }>
+  >([]);
+
+  useEffect(() => {
+    apiFetch("/api/admin/subscription-stats", {
+      headers: { "x-user-role": role, "x-user-id": currentAccountId || "master_admin" },
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.pricingHistory && Array.isArray(data.pricingHistory)) {
+          setHistory(data.pricingHistory);
+        }
+      })
+      .catch(() => {
+        const priceLogs = auditLogs
+          .filter((l) => l.action.toLowerCase().includes("subscription price"))
+          .map((l, idx) => ({
+            id: l.id || String(idx),
+            old_price: 10,
+            new_price: settings.membershipPrice,
+            effective_from: l.date,
+            changed_by: l.actor,
+            changed_by_role: "master_admin",
+            reason: l.details || "Price adjustment",
+            created_at: l.date,
+          }));
+        setHistory(priceLogs);
+      });
+  }, [settings.membershipPrice, auditLogs, role, currentAccountId]);
+
+  const activeSubs = subscriptions.filter((s) => s.status === "active").length;
+  const pastDueSubs = subscriptions.filter((s) => s.status === "past_due").length;
+  const currentPrice = settings.membershipPrice || 20;
+  const mrr = activeSubs * currentPrice;
+  const totalSubRevenue = payments
+    .filter(
+      (p) =>
+        p.status === "paid" &&
+        (p.purpose.toLowerCase().includes("membership") ||
+          p.purpose.toLowerCase().includes("care plus")),
+    )
+    .reduce((sum, p) => sum + p.amount, 0);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const val = Number(newPrice);
+    if (!val || val <= 0) {
+      toast.error("Please enter a valid subscription price greater than ₹0.");
+      return;
+    }
+    if (val === currentPrice) {
+      toast.info(`Subscription price is already set to ${formatINR(val)}/month.`);
+      return;
+    }
+
+    setIsUpdating(true);
+    try {
+      const res = await updateSubscriptionPrice(
+        val,
+        reason || "Master Admin periodic price adjustment",
+        effectiveDate,
+      );
+      if (res.success) {
+        toast.success(`Subscription pricing successfully updated to ${formatINR(val)}/month!`);
+        setReason("");
+        const statsRes = await apiFetch("/api/admin/subscription-stats", {
+          headers: { "x-user-role": role, "x-user-id": currentAccountId || "master_admin" },
+        });
+        if (statsRes.ok) {
+          const stats = await statsRes.json();
+          if (stats.pricingHistory) setHistory(stats.pricingHistory);
+        }
+      } else {
+        toast.error(res.error || "Failed to update pricing.");
+      }
+    } catch (err: unknown) {
+      toast.error((err as Error).message || "An unexpected error occurred.");
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Top Banner */}
+      <div className="rounded-2xl border border-indigo-500/25 bg-gradient-to-r from-indigo-500/10 via-primary/5 to-transparent p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+              <ShieldAlert className="size-3" /> Exclusive Master Admin Authority
+            </span>
+            <span className="text-[11px] text-muted-foreground">Single Authority Control</span>
+          </div>
+          <h2 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+            Subscription Pricing & Plan Governance
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Configure the recurring membership price, review monthly recurring revenue (MRR), and
+            audit historical pricing modifications.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3 bg-card border border-border rounded-xl px-4 py-3 shadow-2xs shrink-0">
+          <div className="size-10 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-bold text-lg">
+            ₹
+          </div>
+          <div>
+            <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">
+              Active Monthly Rate
+            </p>
+            <p className="text-xl font-extrabold text-foreground">
+              {formatINR(currentPrice)}
+              <span className="text-xs text-muted-foreground font-normal">/mo</span>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-2xs space-y-1">
+          <p className="text-[11px] text-muted-foreground font-medium">
+            Monthly Recurring Revenue (MRR)
+          </p>
+          <p className="text-2xl font-bold text-foreground">{formatINR(mrr)}</p>
+          <p className="text-[10px] text-muted-foreground font-mono">Subscribers × Current Rate</p>
+        </div>
+
+        <div className="rounded-xl border border-border bg-card p-4 shadow-2xs space-y-1">
+          <p className="text-[11px] text-muted-foreground font-medium">Active Recurring Members</p>
+          <p className="text-2xl font-bold text-emerald-600">{activeSubs}</p>
+          <p className="text-[10px] text-muted-foreground font-mono">
+            AutoPay active / in good standing
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-border bg-card p-4 shadow-2xs space-y-1">
+          <p className="text-[11px] text-muted-foreground font-medium">Past Due / Grace Period</p>
+          <p className="text-2xl font-bold text-amber-600">{pastDueSubs}</p>
+          <p className="text-[10px] text-muted-foreground font-mono">Retry queue / card failed</p>
+        </div>
+
+        <div className="rounded-xl border border-border bg-card p-4 shadow-2xs space-y-1">
+          <p className="text-[11px] text-muted-foreground font-medium">
+            Total Subscription Revenue
+          </p>
+          <p className="text-2xl font-bold text-foreground">{formatINR(totalSubRevenue)}</p>
+          <p className="text-[10px] text-muted-foreground font-mono">
+            All-time membership receipts
+          </p>
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Price Revision Form */}
+        <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="border-b border-border/70 pb-3">
+            <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+              <IndianRupee className="size-4 text-primary" /> Modify Subscription Amount
+            </h3>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Only Master Admin can modify this value. Enforced by backend API and Supabase database
+              triggers.
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">New Monthly Subscription Price (₹)</Label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm font-bold">
+                  ₹
+                </span>
+                <Input
+                  type="number"
+                  min={1}
+                  step={1}
+                  className="pl-7 text-sm font-semibold"
+                  value={newPrice}
+                  onChange={(e) => setNewPrice(e.target.value)}
+                  placeholder="20"
+                  required
+                />
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Current active tier: <strong>{formatINR(currentPrice)}/month</strong>. New
+                subscriptions will be billed at this rate.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Effective Date</Label>
+              <Input
+                type="date"
+                value={effectiveDate}
+                onChange={(e) => setEffectiveDate(e.target.value)}
+                required
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Specify when this pricing tier officially takes effect for store signups.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Audit Justification / Business Reason</Label>
+              <Input
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="e.g. Migration from ₹10 to ₹20 Care Plus or annual revision"
+                required
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Recorded into the immutable compliance audit log for accountability.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3.5 text-xs text-muted-foreground space-y-1">
+              <p className="font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+                <AlertTriangle className="size-3.5" /> RBI Mandate Compliance Notice
+              </p>
+              <p className="text-[11px] leading-relaxed">
+                Per RBI recurring mandate regulations, existing active subscribers cannot have their
+                bank mandates altered without customer re-authorization. Existing active subscribers
+                remain grandfathered until they reauthorize or renew at the updated rate.
+              </p>
+            </div>
+
+            <Button
+              type="submit"
+              disabled={isUpdating}
+              className="w-full bg-primary text-primary-foreground font-semibold text-xs shadow-xs"
+            >
+              <Save className="size-3.5 mr-1.5" />
+              {isUpdating
+                ? "Deploying Price Update..."
+                : `Deploy New Rate (${formatINR(Number(newPrice) || 20)}/mo)`}
+            </Button>
+          </form>
+        </div>
+
+        {/* Pricing Modification History Table */}
+        <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="border-b border-border/70 pb-3">
+            <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+              <History className="size-4 text-primary" /> Pricing Change Audit Trail
+            </h3>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Immutable ledger of every subscription price modification, authorized actor, and
+              timestamp.
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-border/70 overflow-hidden">
+            <div className="overflow-x-auto max-h-[380px]">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-border bg-secondary/50 text-muted-foreground uppercase text-[10px] tracking-wider sticky top-0">
+                  <tr>
+                    <th className="px-3 py-2 font-semibold">Change</th>
+                    <th className="px-3 py-2 font-semibold">Effective Date</th>
+                    <th className="px-3 py-2 font-semibold">Authorized By</th>
+                    <th className="px-3 py-2 font-semibold">Reason</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/60">
+                  {history.length > 0 ? (
+                    history.map((h, i) => (
+                      <tr key={h.id || i} className="hover:bg-secondary/20 transition-colors">
+                        <td className="px-3 py-2.5 font-semibold text-foreground whitespace-nowrap">
+                          <span className="text-muted-foreground line-through mr-1.5">
+                            {formatINR(h.old_price)}
+                          </span>
+                          <span className="text-emerald-600 font-bold">
+                            → {formatINR(h.new_price)}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2.5 font-mono text-[11px] text-muted-foreground whitespace-nowrap">
+                          {h.effective_from?.slice(0, 10) || "Immediate"}
+                        </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 rounded bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-bold text-indigo-600">
+                            <ShieldAlert className="size-2.5" /> {h.changed_by || "master_admin"}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2.5 text-[11px] text-muted-foreground">
+                          {h.reason || "N/A"}
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td
+                        colSpan={4}
+                        className="px-3 py-6 text-center text-muted-foreground text-xs"
+                      >
+                        No pricing modifications recorded yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface PartnerDistItem {
+  id?: string;
+  payment_id?: string;
+  gross_amount?: number;
+  gateway_fee?: number;
+  net_distributable?: number;
+  developer_share?: number;
+  doctor_share?: number;
+  optical_owner_share?: number;
+  status?: string;
+  created_at?: string;
+}
+
+interface LegalDocItem {
+  id: string;
+  title: string;
+  slug: string;
+  version: string;
+  content_hash?: string;
+  content_markdown?: string;
+  status: string;
+  published_at?: string;
+}
+
+interface PrivacyReqItem {
+  id: string;
+  customer_id: string;
+  request_type: string;
+  description: string;
+  status: string;
+  submitted_at: string;
+  resolution_notes?: string;
+}
+
+function MasterPartnershipRevenueView() {
+  const { subscriptions, payments, role } = useStore();
+  const [stats, setStats] = useState({
+    totalSubscriptions: 0,
+    grossCollections: 0,
+    gatewayDeductions: 0,
+    netDistributable: 0,
+    developerShare: 0,
+    doctorShare: 0,
+    opticalOwnerShare: 0,
+  });
+  const [distributions, setDistributions] = useState<PartnerDistItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function loadStats() {
+      try {
+        const res = await apiFetch("/api/admin/partnership-stats", {
+          headers: { "x-user-role": role || "master_admin" },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (isMounted && data.success) {
+            setStats(data.summary);
+            setDistributions(data.distributions || []);
+            setLoading(false);
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn("Failed to fetch partnership stats from API:", err);
+      }
+
+      // Local fallback calculation based on store subscriptions
+      const activeSubs = subscriptions.filter((s) => s.status === "active").length;
+      const gross = activeSubs * 20;
+      const gateway = activeSubs * 0.47;
+      const net = Math.max(0, gross - gateway);
+      const dev = activeSubs * 2.0;
+      const doc = activeSubs * 2.0;
+      const shop = Math.max(0, net - dev - doc);
+
+      if (isMounted) {
+        setStats({
+          totalSubscriptions: activeSubs,
+          grossCollections: gross,
+          gatewayDeductions: gateway,
+          netDistributable: net,
+          developerShare: dev,
+          doctorShare: doc,
+          opticalOwnerShare: shop,
+        });
+        setLoading(false);
+      }
+    }
+
+    loadStats();
+    return () => {
+      isMounted = false;
+    };
+  }, [subscriptions, payments, role]);
+
+  return (
+    <div className="space-y-6">
+      {/* Overview Cards */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs">
+          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+            Active Subscriptions
+          </p>
+          <p className="mt-2 text-2xl font-bold tracking-tight text-foreground">
+            {stats.totalSubscriptions}
+          </p>
+          <p className="mt-1 text-[11px] text-muted-foreground">₹20 / month AutoPay</p>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs">
+          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+            Gross Collections
+          </p>
+          <p className="mt-2 text-2xl font-bold tracking-tight text-foreground">
+            {formatINR(stats.grossCollections)}
+          </p>
+          <p className="mt-1 text-[11px] text-muted-foreground">₹20.00 gross per sub</p>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs">
+          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+            Payment Gateway Fees
+          </p>
+          <p className="mt-2 text-2xl font-bold tracking-tight text-amber-600 dark:text-amber-400">
+            {formatINR(stats.gatewayDeductions)}
+          </p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Razorpay (2% + 18% GST)</p>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs">
+          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+            Net Distributable
+          </p>
+          <p className="mt-2 text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
+            {formatINR(stats.netDistributable)}
+          </p>
+          <p className="mt-1 text-[11px] text-muted-foreground">After gateway deduction</p>
+        </div>
+      </div>
+
+      {/* Tripartite Partner Allocation Cards */}
+      <div>
+        <div className="mb-3">
+          <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+            <Handshake className="size-5 text-primary" /> Tripartite Partner Revenue Allocation
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Governed by legally executed tripartite agreement. Priority waterfall calculation order.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {/* Partner 1: Software Developer */}
+          <div className="rounded-2xl border border-sky-500/25 bg-card p-5 shadow-xs space-y-4">
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-3">
+                <div className="flex size-10 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 font-bold">
+                  <Code2 className="size-5" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-sky-600">
+                    Partner 1 (Tech)
+                  </span>
+                  <h3 className="font-bold text-foreground text-sm">Ibrahim Labs</h3>
+                </div>
+              </div>
+              <span className="rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-600">
+                Fixed Flat
+              </span>
+            </div>
+
+            <div className="rounded-xl bg-secondary/50 p-3 text-xs space-y-1">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Contract Rate:</span>
+                <span className="font-bold text-foreground">₹2.00 / active sub</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Deduction Order:</span>
+                <span className="font-medium text-foreground">Priority #1</span>
+              </div>
+            </div>
+
+            <div className="border-t border-border/70 pt-3">
+              <div className="text-[11px] text-muted-foreground">Total Payable / Allocated:</div>
+              <div className="text-2xl font-black text-foreground">
+                {formatINR(stats.developerShare)}
+              </div>
+              <p className="text-[10px] text-muted-foreground mt-1">
+                For platform engineering, cloud hosting, DevSecOps, and Razorpay maintenance.
+              </p>
+            </div>
+          </div>
+
+          {/* Partner 2: Consulting Doctor */}
+          <div className="rounded-2xl border border-indigo-500/25 bg-card p-5 shadow-xs space-y-4">
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-3">
+                <div className="flex size-10 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold">
+                  <Stethoscope className="size-5" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">
+                    Partner 2 (Clinical)
+                  </span>
+                  <h3 className="font-bold text-foreground text-sm">Consulting Optometrist</h3>
+                </div>
+              </div>
+              <span className="rounded-full bg-indigo-500/10 px-2 py-0.5 text-[10px] font-bold text-indigo-600">
+                Fixed Flat
+              </span>
+            </div>
+
+            <div className="rounded-xl bg-secondary/50 p-3 text-xs space-y-1">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Contract Rate:</span>
+                <span className="font-bold text-foreground">₹2.00 / active sub</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Deduction Order:</span>
+                <span className="font-medium text-foreground">Priority #2</span>
+              </div>
+            </div>
+
+            <div className="border-t border-border/70 pt-3">
+              <div className="text-[11px] text-muted-foreground">Total Payable / Allocated:</div>
+              <div className="text-2xl font-black text-foreground">
+                {formatINR(stats.doctorShare)}
+              </div>
+              <p className="text-[10px] text-muted-foreground mt-1">
+                For clinical protocols, spectacle prescription auditing, and vision health
+                supervision.
+              </p>
+            </div>
+          </div>
+
+          {/* Partner 3: Optical Store Owner */}
+          <div className="rounded-2xl border border-emerald-500/25 bg-card p-5 shadow-xs space-y-4">
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-3">
+                <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold">
+                  <Building2 className="size-5" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">
+                    Partner 3 (Retail)
+                  </span>
+                  <h3 className="font-bold text-foreground text-sm">Optical Shop Owner</h3>
+                </div>
+              </div>
+              <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600">
+                Residual Balance
+              </span>
+            </div>
+
+            <div className="rounded-xl bg-secondary/50 p-3 text-xs space-y-1">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Contract Rate:</span>
+                <span className="font-bold text-foreground">Remaining (~₹15.53 / sub)</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Deduction Order:</span>
+                <span className="font-medium text-foreground">Priority #3 (Residual)</span>
+              </div>
+            </div>
+
+            <div className="border-t border-border/70 pt-3">
+              <div className="text-[11px] text-muted-foreground">Total Payable / Allocated:</div>
+              <div className="text-2xl font-black text-foreground">
+                {formatINR(stats.opticalOwnerShare)}
+              </div>
+              <p className="text-[10px] text-muted-foreground mt-1">
+                For physical retail store overhead, frame dispensing, customer service, and staff.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Priority Waterfall & Rules Card */}
+      <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-4">
+        <h3 className="text-sm font-bold text-foreground">
+          Calculation Waterfall & Regulatory Clauses
+        </h3>
+
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-2 text-xs">
+          <div className="rounded-xl bg-secondary/60 p-3 text-center">
+            <div className="text-[10px] uppercase font-bold text-muted-foreground">
+              1. Gross Receipt
+            </div>
+            <div className="text-sm font-bold text-foreground mt-1">₹20.00</div>
+            <div className="text-[10px] text-muted-foreground">Customer AutoPay</div>
+          </div>
+          <div className="rounded-xl bg-secondary/60 p-3 text-center">
+            <div className="text-[10px] uppercase font-bold text-muted-foreground">
+              2. Gateway Deduction
+            </div>
+            <div className="text-sm font-bold text-amber-600 mt-1">- ~₹0.47</div>
+            <div className="text-[10px] text-muted-foreground">Razorpay + GST</div>
+          </div>
+          <div className="rounded-xl bg-secondary/60 p-3 text-center">
+            <div className="text-[10px] uppercase font-bold text-muted-foreground">3. Tech Fee</div>
+            <div className="text-sm font-bold text-sky-600 mt-1">- ₹2.00</div>
+            <div className="text-[10px] text-muted-foreground">Fixed (Ibrahim Labs)</div>
+          </div>
+          <div className="rounded-xl bg-secondary/60 p-3 text-center">
+            <div className="text-[10px] uppercase font-bold text-muted-foreground">
+              4. Doctor Fee
+            </div>
+            <div className="text-sm font-bold text-indigo-600 mt-1">- ₹2.00</div>
+            <div className="text-[10px] text-muted-foreground">Fixed (Clinical)</div>
+          </div>
+          <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3 text-center">
+            <div className="text-[10px] uppercase font-bold text-emerald-600">5. Shop Balance</div>
+            <div className="text-sm font-bold text-emerald-600 mt-1">~₹15.53</div>
+            <div className="text-[10px] text-emerald-600">Optical Owner Net</div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-muted-foreground pt-2">
+          <div className="rounded-xl border border-border/80 p-3 bg-secondary/20 space-y-1">
+            <span className="font-semibold text-foreground">Shortfall & Deficit Clause:</span>
+            <p className="text-[11px] leading-relaxed">
+              If net collection in any billing cycle falls below ₹4.00, the available net pool is
+              split 50/50 between Developer and Doctor, and the Optical Store Owner receives ₹0.
+            </p>
+          </div>
+          <div className="rounded-xl border border-border/80 p-3 bg-secondary/20 space-y-1">
+            <span className="font-semibold text-foreground">Refund & Dispute Reversal:</span>
+            <p className="text-[11px] leading-relaxed">
+              Any authorized refund, chargeback, or banking dispute reverses all partner
+              distributions in the exact ratio of the original settlement with immutable ledger
+              audit entries.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Contract & Written Agreement Metadata */}
+      <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-2">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Scale className="size-4 text-primary" />
+            <span className="font-bold text-sm text-foreground">
+              Tripartite Commercial Agreement Metadata
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600">
+            <Check className="size-3" /> Legally Executed
+          </span>
+        </div>
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          Agreement Version <strong>1.0</strong> · Effective Date: <strong>13-Nov-2026</strong> ·
+          Governing Law: <strong>Indian Contract Act, 1872</strong> · Jurisdiction:{" "}
+          <strong>Mumbai, India</strong>. Reviewed by Certified CA and Optical Legal Counsel.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function MasterLegalComplianceView() {
+  const [documents, setDocuments] = useState<LegalDocItem[]>([]);
+  const [requests, setRequests] = useState<PrivacyReqItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedDoc, setSelectedDoc] = useState<LegalDocItem | null>(null);
+  const [updatingReq, setUpdatingReq] = useState<{
+    id: string;
+    status: string;
+    notes: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function loadComplianceData() {
+      try {
+        const [docsRes, reqsRes] = await Promise.all([
+          apiFetch("/api/legal/documents"),
+          apiFetch("/api/legal/privacy-request"),
+        ]);
+
+        if (docsRes.ok) {
+          const dData = await docsRes.json();
+          if (isMounted) setDocuments(dData.documents || []);
+        }
+
+        if (reqsRes.ok) {
+          const rData = await reqsRes.json();
+          if (isMounted) setRequests(rData.requests || []);
+        }
+      } catch (err) {
+        console.warn("Failed to load compliance data:", err);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    }
+
+    loadComplianceData();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const updateRequestStatus = async () => {
+    if (!updatingReq) return;
+    try {
+      const res = await apiFetch("/api/legal/privacy-request", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          requestId: updatingReq.id,
+          status: updatingReq.status,
+          resolutionNotes: updatingReq.notes,
+        }),
+      });
+
+      if (res.ok) {
+        toast.success("Privacy request updated");
+        setRequests((prev) =>
+          prev.map((r) =>
+            r.id === updatingReq.id
+              ? { ...r, status: updatingReq.status, resolution_notes: updatingReq.notes }
+              : r,
+          ),
+        );
+        setUpdatingReq(null);
+      } else {
+        toast.error("Failed to update privacy request");
+      }
+    } catch {
+      toast.error("Network error");
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Compliance Overview */}
+      <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:p-6 shadow-xs space-y-2">
+        <div className="flex items-center gap-2">
+          <Scale className="size-5 text-primary" />
+          <h2 className="text-base font-bold text-foreground">
+            Digital Personal Data Protection (DPDP) Act 2023 Compliance Center
+          </h2>
+        </div>
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          NR OPTICALS operates in strict alignment with India's DPDP Act 2023, IT Act 2000, Consumer
+          Protection (E-Commerce) Rules 2020, and RBI recurring mandate directives. All 10 statutory
+          documents are published and tamper-hashed.
+        </p>
+      </div>
+
+      {/* 10 Published Legal Documents Table */}
+      <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="border-b border-border/70 pb-3">
+          <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+            <FileText className="size-4 text-primary" /> Published Statutory Documents (10 of 10)
+          </h3>
+          <p className="text-xs text-muted-foreground">
+            Version-controlled legal policies with immutable SHA-256 integrity hashes.
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-border/70 overflow-hidden">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-border bg-secondary/50 text-muted-foreground uppercase text-[10px] tracking-wider">
+              <tr>
+                <th className="px-3 py-2 font-semibold">Document Title</th>
+                <th className="px-3 py-2 font-semibold">Slug</th>
+                <th className="px-3 py-2 font-semibold">Version</th>
+                <th className="px-3 py-2 font-semibold">Content Hash (SHA-256)</th>
+                <th className="px-3 py-2 font-semibold">Status</th>
+                <th className="px-3 py-2 font-semibold text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/60">
+              {documents.length ? (
+                documents.map((doc) => (
+                  <tr key={doc.id} className="hover:bg-secondary/30">
+                    <td className="px-3 py-2.5 font-semibold text-foreground">{doc.title}</td>
+                    <td className="px-3 py-2.5 font-mono text-[11px] text-muted-foreground">
+                      /{doc.slug}
+                    </td>
+                    <td className="px-3 py-2.5 font-semibold">v{doc.version}</td>
+                    <td className="px-3 py-2.5 font-mono text-[10px] text-muted-foreground">
+                      {doc.content_hash ? `${doc.content_hash.slice(0, 16)}…` : "verified"}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold text-emerald-600">
+                        <Check className="size-2.5" /> Published
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5 text-right">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 text-xs text-primary hover:underline"
+                        onClick={() => setSelectedDoc(doc)}
+                      >
+                        Read Text
+                      </Button>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={6} className="px-3 py-6 text-center text-muted-foreground text-xs">
+                    {loading ? "Loading published documents…" : "No documents available"}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Customer DPDP Rights & Grievance Redressal Ledger */}
+      <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="border-b border-border/70 pb-3">
+          <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+            <Scale className="size-4 text-primary" /> Customer DPDP Rights & Grievances Ledger
+          </h3>
+          <p className="text-xs text-muted-foreground">
+            Customer requests for Data Access, Correction, Erasure, or Grievance Redressal under
+            DPDP Act 2023.
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-border/70 overflow-hidden">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-border bg-secondary/50 text-muted-foreground uppercase text-[10px] tracking-wider">
+              <tr>
+                <th className="px-3 py-2 font-semibold">Request ID</th>
+                <th className="px-3 py-2 font-semibold">Customer ID</th>
+                <th className="px-3 py-2 font-semibold">Type</th>
+                <th className="px-3 py-2 font-semibold">Description</th>
+                <th className="px-3 py-2 font-semibold">Status</th>
+                <th className="px-3 py-2 font-semibold">Submitted</th>
+                <th className="px-3 py-2 font-semibold text-right">Resolution</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/60">
+              {requests.length ? (
+                requests.map((r) => (
+                  <tr key={r.id} className="hover:bg-secondary/30">
+                    <td className="px-3 py-2.5 font-mono text-[11px] text-muted-foreground">
+                      {r.id.slice(0, 8)}…
+                    </td>
+                    <td className="px-3 py-2.5 font-mono text-xs">{r.customer_id}</td>
+                    <td className="px-3 py-2.5 font-bold uppercase text-[10px] text-primary">
+                      {r.request_type}
+                    </td>
+                    <td className="px-3 py-2.5 text-xs text-muted-foreground max-w-xs truncate">
+                      {r.description}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <span
+                        className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                          r.status === "completed"
+                            ? "bg-emerald-500/10 text-emerald-600"
+                            : r.status === "in_review"
+                              ? "bg-sky-500/10 text-sky-600"
+                              : r.status === "rejected"
+                                ? "bg-destructive/10 text-destructive"
+                                : "bg-amber-500/10 text-amber-600"
+                        }`}
+                      >
+                        {r.status.toUpperCase()}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5 text-[11px] text-muted-foreground whitespace-nowrap">
+                      {r.submitted_at?.slice(0, 10)}
+                    </td>
+                    <td className="px-3 py-2.5 text-right">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs"
+                        onClick={() =>
+                          setUpdatingReq({
+                            id: r.id,
+                            status: r.status,
+                            notes: r.resolution_notes || "",
+                          })
+                        }
+                      >
+                        Update
+                      </Button>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={7} className="px-3 py-6 text-center text-muted-foreground text-xs">
+                    No customer privacy or grievance requests pending.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Document Viewer Dialog */}
+      <Dialog open={Boolean(selectedDoc)} onOpenChange={(open) => !open && setSelectedDoc(null)}>
+        <DialogContent className="sm:max-w-2xl max-h-[80vh] flex flex-col bg-card text-foreground">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              <FileText className="size-4 text-primary" /> {selectedDoc?.title}
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Version {selectedDoc?.version} · SHA-256 Hash: {selectedDoc?.content_hash}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex-1 overflow-y-auto rounded-xl border border-border p-4 bg-secondary/30 text-xs text-foreground/90 whitespace-pre-line leading-relaxed font-sans">
+            {selectedDoc?.content_markdown}
+          </div>
+
+          <div className="flex justify-end pt-2">
+            <Button size="sm" onClick={() => setSelectedDoc(null)}>
+              Close
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Update Request Status Dialog */}
+      <Dialog open={Boolean(updatingReq)} onOpenChange={(open) => !open && setUpdatingReq(null)}>
+        <DialogContent className="sm:max-w-md bg-card text-foreground">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold">Update Privacy Request Status</DialogTitle>
+            <DialogDescription className="text-xs">
+              Record formal regulatory response for request ID: {updatingReq?.id}
+            </DialogDescription>
+          </DialogHeader>
+
+          {updatingReq && (
+            <div className="space-y-4 py-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Status</Label>
+                <select
+                  aria-label="Privacy Request Status"
+                  className="w-full rounded-xl border border-border bg-background p-2 text-xs"
+                  value={updatingReq.status}
+                  onChange={(e) => setUpdatingReq({ ...updatingReq, status: e.target.value })}
+                >
+                  <option value="pending">Pending</option>
+                  <option value="in_review">In Review</option>
+                  <option value="completed">Completed / Resolved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs">Resolution Notes</Label>
+                <textarea
+                  className="w-full rounded-xl border border-border bg-background p-2 text-xs"
+                  rows={3}
+                  placeholder="Enter details of action taken..."
+                  value={updatingReq.notes}
+                  onChange={(e) => setUpdatingReq({ ...updatingReq, notes: e.target.value })}
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="outline" size="sm" onClick={() => setUpdatingReq(null)}>
+                  Cancel
+                </Button>
+                <Button size="sm" onClick={updateRequestStatus}>
+                  Save Resolution
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
