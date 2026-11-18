@@ -172,14 +172,30 @@ describe("Master Admin Control Center UI Safeguards", () => {
     });
     expect(result.current.role).toBe("master_admin");
 
+    // 4a. Server refuses the save -> price on screen stays unchanged (no fake success)
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ success: false, error: "Database unavailable" }), {
+        status: 500,
+      }),
+    );
+    let failedRes: ActionRes | undefined;
+    await act(async () => {
+      failedRes = await result.current.updateSubscriptionPrice(25, "Rate revision");
+    });
+    expect(failedRes?.success).toBe(false);
+    expect(result.current.settings.membershipPrice).toBe(20);
+
+    // 4b. Server confirms the save -> new price is shown
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ success: true, newPrice: 25 }), { status: 200 }),
+    );
     let masterRes: ActionRes | undefined;
     await act(async () => {
-      masterRes = await result.current.updateSubscriptionPrice(
-        20,
-        "Master Admin periodic rate verification",
-      );
+      masterRes = await result.current.updateSubscriptionPrice(25, "Rate revision");
     });
     expect(masterRes?.success).toBe(true);
-    expect(result.current.settings.membershipPrice).toBe(20);
+    expect(result.current.settings.membershipPrice).toBe(25);
+    fetchSpy.mockRestore();
   });
 });

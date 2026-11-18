@@ -304,8 +304,12 @@ export function MembershipSummary({ customerId }: { customerId: string }) {
             title="Cancel NR OPTICALS Care Plus Membership?"
             description="Your membership benefits and checkup reminders will remain active until the end of your current prepaid billing cycle. No further renewals will be billed."
             confirmLabel="Confirm Cancellation"
-            onConfirm={() => {
-              s.cancelMembership(customerId, "customer");
+            onConfirm={async () => {
+              const res = await s.cancelMembership(customerId, "customer");
+              if (!res.success) {
+                toast.error(res.error || "Membership was not cancelled. Please try again.");
+                return;
+              }
               toast.success(
                 "Membership cancelled. Benefits remain active until current billing period ends.",
               );

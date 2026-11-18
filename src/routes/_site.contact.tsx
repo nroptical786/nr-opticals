@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SectionTitle } from "@/components/public-sections";
 import { useStore } from "@/lib/store";
+import { apiFetch } from "@/lib/api-fetch";
 
 export const Route = createFileRoute("/_site/contact")({
   head: () => ({
@@ -44,7 +45,8 @@ interface ContactFormErrors {
 }
 
 function ContactPage() {
-  const { settings, addAppointment, addCustomer, customerId } = useStore();
+  const { settings } = useStore();
+  const [sending, setSending] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", preferredTime: "", notes: "" });
   const [errors, setErrors] = useState<ContactFormErrors>({});
   const [submitted, setSubmitted] = useState(false);
@@ -62,27 +64,30 @@ function ContactPage() {
     setErrors(err);
     if (Object.keys(err).length) return;
 
-    // Save appointment request for registered customer or new visitor
-    const today = new Date().toISOString().slice(0, 10);
-    let targetCid = customerId;
-    if (!targetCid) {
-      const custRes = await addCustomer({
-        name: form.name.trim(),
-        phone: form.phone.trim(),
-        email: `${form.phone.replace(/\D/g, "") || Date.now()}@inquiry.nropticals.in`,
-        city: "Bengaluru",
-        notes: form.notes ? `Inquiry notes: ${form.notes}` : "Store appointment inquiry",
+    // Save the request in the shop's records; only confirm once it is saved.
+    setSending(true);
+    try {
+      const res = await apiFetch("/api/checkup-requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: form.name.trim(),
+          phone: form.phone.trim(),
+          preferredTime: form.preferredTime,
+          notes: form.notes,
+        }),
       });
-      targetCid = custRes.id;
+      const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+      if (!res.ok || !json.success) {
+        toast.error(json.error || "Your request was not sent. Please call or WhatsApp us.");
+        return;
+      }
+    } catch {
+      toast.error("No connection. Please call or WhatsApp us.");
+      return;
+    } finally {
+      setSending(false);
     }
-
-    await addAppointment({
-      customerId: targetCid,
-      date: today,
-      time: form.preferredTime || "11:00 AM",
-      purpose: `Vision Checkup Request (${form.name} · ${form.phone})`,
-      status: "scheduled",
-    });
 
     setSubmitted(true);
     toast.success("Checkup request received!", {
@@ -300,6 +305,7 @@ function ContactPage() {
               <Button
                 type="submit"
                 size="lg"
+                disabled={sending}
                 className="w-full rounded-xl font-semibold shadow-xs bg-primary hover:bg-primary/90 text-primary-foreground h-12"
               >
                 Submit Checkup Request

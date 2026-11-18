@@ -171,6 +171,50 @@ export type Database = {
           },
         ]
       }
+      checkup_requests: {
+        Row: {
+          created_at: string
+          customer_id: string | null
+          handled_at: string | null
+          id: string
+          name: string
+          notes: string | null
+          phone: string
+          preferred_time: string | null
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          customer_id?: string | null
+          handled_at?: string | null
+          id?: string
+          name: string
+          notes?: string | null
+          phone: string
+          preferred_time?: string | null
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          customer_id?: string | null
+          handled_at?: string | null
+          id?: string
+          name?: string
+          notes?: string | null
+          phone?: string
+          preferred_time?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "checkup_requests_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customer_activations: {
         Row: {
           activated_at: string | null
@@ -1391,6 +1435,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      account_is_disabled: { Args: { _user_id: string }; Returns: boolean }
       current_customer_id: { Args: never; Returns: string }
       has_role: {
         Args: {

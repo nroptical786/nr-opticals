@@ -47,6 +47,7 @@ import { formatDate, formatINR, nextMonthlyBilling } from "@/lib/format";
 import { Editor, Field, Picker, TableFrame } from "./controls";
 import { ProfileEditor, ProfileForm } from "./customer-forms";
 import { CustomerQrModal } from "./customer-qr-modal";
+import { CheckupRequests } from "./checkup-requests";
 import {
   OfferEditor,
   PaymentEditor,
@@ -535,6 +536,9 @@ export function AdminOverview() {
           </div>
           <PaymentTable showCustomer />
         </section>
+      </div>
+      <div className="mt-6">
+        <CheckupRequests />
       </div>
     </>
   );
@@ -1187,14 +1191,18 @@ export function AdminSubscriptions() {
             <Button
               size="sm"
               className="bg-primary text-primary-foreground hover:bg-primary/90"
-              onClick={() => {
-                s.setSubStatus(
+              onClick={async () => {
+                const res = await s.setSubStatus(
                   pending.customerId,
                   pending.status,
                   `Status updated to ${pending.status} by shop admin`,
                 );
                 setPending(null);
-                toast.success("Subscription status updated");
+                if (!res.success) {
+                  toast.error(res.error || "Subscription status was not saved");
+                  return;
+                }
+                toast.success("Subscription status saved");
               }}
             >
               Confirm Change

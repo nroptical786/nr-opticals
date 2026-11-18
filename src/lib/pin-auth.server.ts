@@ -73,7 +73,13 @@ const ROLE_PRIORITY: AppRole[] = ["master_admin", "admin", "customer"];
 /** Replace a user's role rows with a single role. */
 export async function setUserRole(userId: string, role: AppRole): Promise<void> {
   const admin = getAdminClient();
-  await admin.from("user_roles").delete().eq("user_id", userId).neq("role", role);
+  const { error: delErr } = await admin
+    .from("user_roles")
+    .delete()
+    .eq("user_id", userId)
+    .in("role", ["customer", "admin", "master_admin"])
+    .neq("role", role);
+  if (delErr) throw new Error(`Could not save role: ${delErr.message}`);
   const { error } = await admin
     .from("user_roles")
     .upsert({ user_id: userId, role }, { onConflict: "user_id,role" });
@@ -133,9 +139,10 @@ export async function setAccountPin(account: AccountRow, pin: string): Promise<s
 
 export async function setAccountBanned(account: AccountRow, banned: boolean): Promise<void> {
   if (!account.auth_user_id) return;
-  await getAdminClient().auth.admin.updateUserById(account.auth_user_id, {
+  const { error } = await getAdminClient().auth.admin.updateUserById(account.auth_user_id, {
     ban_duration: banned ? "876000h" : "none",
   });
+  if (error) throw new Error(`Could not update sign-in access: ${error.message}`);
 }
 
 export interface PinSession {
@@ -207,6 +214,19 @@ export async function findAccountById(accountId: string): Promise<AccountRow | n
  * Resolve the signed-in caller from the `Authorization: Bearer <access token>` header.
  * The role always comes from the protected roles table, never from the request.
  */
+/**
+ * Disabled accounts and accounts locked by the shop (a lock with no end time) lose access at once.
+ * A temporary lockout from wrong PINs does not end a session that is already signed in.
+ */
+export function accountCanUseSession(account: {
+  status: string | null;
+  locked_until: string | null;
+}): boolean {
+  if (account.status === "disabled") return false;
+  if (account.status === "locked" && !account.locked_until) return false;
+  return true;
+}
+
 export async function getAuthenticatedSession(request: Request): Promise<SessionPayload | null> {
   const authHeader = request.headers.get("authorization") || "";
   if (!authHeader.startsWith("Bearer ")) return null;
@@ -220,9 +240,13 @@ export async function getAuthenticatedSession(request: Request): Promise<Session
 
   const [{ data: roles }, { data: account }] = await Promise.all([
     admin.from("user_roles").select("role").eq("user_id", user.id),
-    admin.from("accounts").select("id, customer_id, status").eq("auth_user_id", user.id).maybeSingle(),
+    admin
+      .from("accounts")
+      .select("id, customer_id, status, locked_until")
+      .eq("auth_user_id", user.id)
+      .maybeSingle(),
   ]);
-  if (!account || account.status === "disabled") return null;
+  if (!account || !accountCanUseSession(account)) return null;
 
   const roleSet = new Set((roles || []).map((r: { role: string }) => r.role));
   const role = ROLE_PRIORITY.find((r) => roleSet.has(r));

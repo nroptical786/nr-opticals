@@ -8,6 +8,20 @@
       "when": 1794969213068,
       "tag": "0000_opticare_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794971956861,
+      "tag": "0001_harden_accounts_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794972277104,
+      "tag": "0002_checkup_requests",
+      "breakpoints": true
     }
   ]
 }

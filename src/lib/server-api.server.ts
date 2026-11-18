@@ -6,6 +6,7 @@ import {
   findAccount,
   findAccountById,
   getAdminClient,
+  accountCanUseSession,
   getAuthenticatedSession,
   isValidPin,
   provisionAuthUser,
@@ -57,6 +58,34 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
     status,
     headers: { "content-type": "application/json", ...headers },
   });
+
+const PUBLIC_ACCOUNT_COLUMNS =
+  "id, mobile, name, role, status, must_change_pin, failed_attempts, locked_until, created_at, updated_at";
+
+function publicAccount(a: AccountRow) {
+  return {
+    id: a.id,
+    mobile: a.mobile,
+    name: a.name,
+    role: a.role,
+    status: a.status,
+    must_change_pin: a.must_change_pin,
+    failed_attempts: a.failed_attempts,
+    locked_until: a.locked_until,
+  };
+}
+
+/** Master Admins other than `excludeId` that can still sign in (temporary lockouts still count). */
+async function countOtherActiveMasterAdmins(excludeId: string): Promise<number> {
+  const { count, error } = await createServerSupabaseClient()
+    .from("accounts")
+    .select("id", { count: "exact", head: true })
+    .eq("role", "master_admin")
+    .neq("status", "disabled")
+    .neq("id", excludeId);
+  if (error) throw new Error(`Could not check Master Admin accounts: ${error.message}`);
+  return count || 0;
+}
 
 // Constant-Time String Comparison (C4)
 export function timingSafeEqualStr(a: string, b: string): boolean {
@@ -250,6 +279,17 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
       if (account.status === "disabled") {
         return json(
           { success: false, error: "This account has been disabled. Please contact Master Admin." },
+          403,
+        );
+      }
+
+      if (account.status === "locked" && !account.locked_until) {
+        return json(
+          {
+            success: false,
+            locked: true,
+            error: "This account has been locked by the store. Please contact the store to unlock it.",
+          },
           403,
         );
       }
@@ -538,11 +578,12 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
     }
   }
 
-  // 5d. Master Admin: change an account's role
+  // 5d. Master Admin: change an account's role (saved in the database before success is reported)
   if (url.pathname === "/api/admin/account-role" && request.method === "POST") {
     try {
       const session = await getAuthenticatedSession(request);
-      if (!session || session.role !== "master_admin") {
+      if (!session) return json({ success: false, error: "Please sign in again." }, 401);
+      if (session.role !== "master_admin") {
         return json({ success: false, error: "Forbidden: Master Admin privilege required" }, 403);
       }
       const body = (await request.json()) as { accountId?: string; role?: AppRole };
@@ -552,15 +593,14 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
       }
       const target = await findAccountById(String(body.accountId || ""));
       if (!target) return json({ success: false, error: "Account not found" }, 404);
+      if (target.role === role) {
+        return json({ success: true, account: publicAccount(target) });
+      }
 
       const supabase = createServerSupabaseClient();
       if (target.role === "master_admin" && role !== "master_admin") {
-        const { count } = await supabase
-          .from("accounts")
-          .select("id", { count: "exact", head: true })
-          .eq("role", "master_admin")
-          .eq("status", "active");
-        if ((count || 0) <= 1) {
+        const others = await countOtherActiveMasterAdmins(target.id);
+        if (others === 0) {
           return json(
             {
               success: false,
@@ -571,10 +611,16 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         }
       }
 
-      await supabase
+      const { data: updated, error: updErr } = await supabase
         .from("accounts")
         .update({ role, updated_at: new Date().toISOString() })
-        .eq("id", target.id);
+        .eq("id", target.id)
+        .select(PUBLIC_ACCOUNT_COLUMNS)
+        .single();
+      if (updErr || !updated) {
+        return json({ success: false, error: updErr?.message || "Could not save the new role" }, 400);
+      }
+      // The database trigger keeps the permission table in step; this is a belt-and-braces resync.
       if (target.auth_user_id) await setUserRole(target.auth_user_id, role);
       await supabase.from("audit_logs").insert({
         actor: session.accountId,
@@ -582,17 +628,19 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         target_account_id: target.id,
         action: `Role changed for ${target.id} from ${target.role} to ${role}`,
       });
-      return json({ success: true });
+      return json({ success: true, account: updated });
     } catch (err: unknown) {
+      console.error("API /api/admin/account-role error:", err);
       return json({ success: false, error: (err as Error).message }, 500);
     }
   }
 
-  // 5e. Admin: activate / disable / unlock an account
+  // 5e. Admin: activate / disable / lock an account (enforced at sign-in and on every request)
   if (url.pathname === "/api/admin/account-status" && request.method === "POST") {
     try {
       const session = await getAuthenticatedSession(request);
-      if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
+      if (!session) return json({ success: false, error: "Please sign in again." }, 401);
+      if (session.role !== "admin" && session.role !== "master_admin") {
         return json({ success: false, error: "Forbidden: Admin privilege required" }, 403);
       }
       const body = (await request.json()) as { accountId?: string; status?: string };
@@ -605,15 +653,14 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
       if (session.role === "admin" && target.role !== "customer") {
         return json({ success: false, error: "Only Master Admin can change staff accounts" }, 403);
       }
+      if (target.id === session.accountId && status !== "active") {
+        return json({ success: false, error: "You cannot disable or lock your own account." }, 400);
+      }
 
       const supabase = createServerSupabaseClient();
       if (target.role === "master_admin" && status === "disabled") {
-        const { count } = await supabase
-          .from("accounts")
-          .select("id", { count: "exact", head: true })
-          .eq("role", "master_admin")
-          .eq("status", "active");
-        if ((count || 0) <= 1) {
+        const others = await countOtherActiveMasterAdmins(target.id);
+        if (others === 0) {
           return json(
             {
               success: false,
@@ -624,24 +671,100 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         }
       }
 
-      await supabase
+      // Cut (or restore) sign-in first so a failed save never leaves a disabled user signed in.
+      await setAccountBanned(target, status !== "active");
+      const { data: updated, error: updErr } = await supabase
         .from("accounts")
         .update({
           status,
           failed_attempts: status === "active" ? 0 : target.failed_attempts,
-          locked_until: status === "active" ? null : target.locked_until,
+          // A shop-applied lock has no end time: it lasts until someone activates the account.
+          locked_until: null,
           updated_at: new Date().toISOString(),
         })
-        .eq("id", target.id);
-      await setAccountBanned(target, status === "disabled");
+        .eq("id", target.id)
+        .select(PUBLIC_ACCOUNT_COLUMNS)
+        .single();
+      if (updErr || !updated) {
+        await setAccountBanned(target, !accountCanUseSession(target)).catch(() => {});
+        return json({ success: false, error: updErr?.message || "Could not save the new status" }, 400);
+      }
       await supabase.from("audit_logs").insert({
         actor: session.accountId,
         actor_role: session.role,
         target_account_id: target.id,
         action: `Account status for ${target.id} changed to ${status}`,
       });
-      return json({ success: true });
+      return json({ success: true, account: updated });
     } catch (err: unknown) {
+      console.error("API /api/admin/account-status error:", err);
+      return json({ success: false, error: (err as Error).message }, 500);
+    }
+  }
+
+  // 5f. Update an account's name / mobile (own account, or Master Admin; Store Admin for customers)
+  if (url.pathname === "/api/admin/account-details" && request.method === "POST") {
+    try {
+      const session = await getAuthenticatedSession(request);
+      if (!session) return json({ success: false, error: "Please sign in again." }, 401);
+      const body = (await request.json()) as { accountId?: string; name?: string; mobile?: string };
+      const target = await findAccountById(String(body.accountId || ""));
+      if (!target) return json({ success: false, error: "Account not found" }, 404);
+      const isSelf = target.id === session.accountId;
+      const allowed =
+        isSelf ||
+        session.role === "master_admin" ||
+        (session.role === "admin" && target.role === "customer");
+      if (!allowed) return json({ success: false, error: "Forbidden" }, 403);
+
+      const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (body.name !== undefined) {
+        const name = String(body.name).trim().slice(0, 120);
+        if (!name) return json({ success: false, error: "Name is required" }, 400);
+        update["name"] = name;
+      }
+      if (body.mobile !== undefined) {
+        const mobile = String(body.mobile).replace(/\D/g, "");
+        if (mobile.length !== 10) {
+          return json({ success: false, error: "A valid 10-digit mobile number is required" }, 400);
+        }
+        if (mobile !== target.mobile) {
+          const supabaseCheck = createServerSupabaseClient();
+          const { data: clash } = await supabaseCheck
+            .from("accounts")
+            .select("id")
+            .eq("mobile", mobile)
+            .neq("id", target.id)
+            .limit(1);
+          if (clash && clash.length > 0) {
+            return json(
+              { success: false, error: `Mobile '${mobile}' is already assigned to another account.` },
+              409,
+            );
+          }
+        }
+        update["mobile"] = mobile;
+      }
+
+      const supabase = createServerSupabaseClient();
+      const { data: updated, error: updErr } = await supabase
+        .from("accounts")
+        .update(update)
+        .eq("id", target.id)
+        .select(PUBLIC_ACCOUNT_COLUMNS)
+        .single();
+      if (updErr || !updated) {
+        return json({ success: false, error: updErr?.message || "Could not save details" }, 400);
+      }
+      await supabase.from("audit_logs").insert({
+        actor: session.accountId,
+        actor_role: session.role,
+        target_account_id: target.id,
+        action: `Account details updated for ${target.id}`,
+      });
+      return json({ success: true, account: updated });
+    } catch (err: unknown) {
+      console.error("API /api/admin/account-details error:", err);
       return json({ success: false, error: (err as Error).message }, 500);
     }
   }
@@ -1344,15 +1467,23 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
 
         const oldPrice = currentSettings?.membership_price || 20;
 
-        if (currentSettings?.id) {
-          await supabase
-            .from("shop_settings")
-            .update({
-              membership_price: body.newPrice,
-              updated_at: new Date().toISOString(),
-            })
-            .eq("id", currentSettings.id);
+        if (!currentSettings?.id) {
+          return json({ success: false, error: "Shop settings are missing. Please save shop settings first." }, 400);
         }
+        const { error: priceErr } = await supabase
+          .from("shop_settings")
+          .update({
+            membership_price: body.newPrice,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", currentSettings.id);
+        if (priceErr) return json({ success: false, error: priceErr.message }, 400);
+
+        const { error: planErr } = await supabase
+          .from("membership_plans")
+          .update({ amount_inr: body.newPrice })
+          .eq("is_active", true);
+        if (planErr) return json({ success: false, error: planErr.message }, 400);
 
         await supabase.from("pricing_history").insert({
           plan_code: body.planCode || "opticare_monthly_20",
@@ -2449,6 +2580,14 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
           supabase.from("offers").select("*"),
           supabase.from("videos").select("*"),
         ]);
+        const adminFailed = [
+          resProfiles, resAccounts, resSubs, resPayments, resVisits, resPrescriptions,
+          resAppointments, resPurchases, resAuditLogs, resShopSettings, resOffers, resVideos,
+        ].find((r) => r.error);
+        if (adminFailed?.error) {
+          console.error("Cloud data sync query error:", adminFailed.error);
+          return json({ success: false, error: "Could not load shop records. Please retry." }, 500);
+        }
 
         return new Response(
           JSON.stringify({
@@ -2532,6 +2671,14 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
           supabase.from("offers").select("*"),
           supabase.from("videos").select("*"),
         ]);
+        const customerFailed = [
+          resProfiles, resSubs, resPayments, resVisits, resPrescriptions,
+          resAppointments, resPurchases, resShopSettings, resOffers, resVideos,
+        ].find((r) => (r as { error?: unknown }).error);
+        if ((customerFailed as { error?: unknown } | undefined)?.error) {
+          console.error("Cloud data sync query error:", (customerFailed as { error?: unknown }).error);
+          return json({ success: false, error: "Could not load your records. Please retry." }, 500);
+        }
 
         return new Response(
           JSON.stringify({
@@ -2592,8 +2739,25 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
       }
 
       const supabase = createServerSupabaseClient();
+      const { data: mobileClash, error: clashErr } = await supabase
+        .from("accounts")
+        .select("id")
+        .eq("mobile", phone)
+        .limit(1);
+      if (clashErr) return json({ success: false, error: clashErr.message }, 500);
+      if (mobileClash && mobileClash.length > 0) {
+        return json(
+          {
+            success: false,
+            error: `Mobile number ${phone} is already registered. Search for the existing customer instead.`,
+          },
+          409,
+        );
+      }
       const customerId =
-        body.id || (crypto.randomUUID ? crypto.randomUUID() : `cust_${Date.now()}`);
+        typeof body.id === "string" && /^[0-9a-f-]{36}$/i.test(body.id)
+          ? body.id
+          : crypto.randomUUID();
       const email =
         body.email && String(body.email).includes("@")
           ? String(body.email).trim()
@@ -2629,7 +2793,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
       };
 
       if (supabase) {
-        const { error: profErr } = await supabase.from("profiles").upsert(profileRow);
+        const { error: profErr } = await supabase.from("profiles").insert(profileRow);
         if (profErr) {
           console.error("Supabase insert profile error:", profErr);
           return new Response(JSON.stringify({ success: false, error: profErr.message }), {
@@ -2638,30 +2802,28 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
           });
         }
 
-        const { error: subErr } = await supabase.from("subscriptions").upsert(subRow);
-        if (subErr) {
-          console.warn("Supabase insert subscription notice:", subErr);
-        }
-
         // Create the customer's sign-in account (no PIN yet: the customer sets one through the
         // activation QR, or the shop sets one with "Reset PIN").
-        const { data: existingAcc } = await supabase
-          .from("accounts")
-          .select("id")
-          .eq("mobile", phone)
-          .maybeSingle();
+        const { error: accErr } = await supabase.from("accounts").insert({
+          id: customerId,
+          customer_id: customerId,
+          mobile: phone,
+          name,
+          role: "customer",
+          must_change_pin: false,
+          failed_attempts: 0,
+          status: "active",
+        });
+        if (accErr) {
+          await supabase.from("profiles").delete().eq("id", customerId);
+          return json({ success: false, error: accErr.message }, 400);
+        }
 
-        if (!existingAcc) {
-          await supabase.from("accounts").insert({
-            id: customerId,
-            customer_id: customerId,
-            mobile: phone,
-            name,
-            role: "customer",
-            must_change_pin: false,
-            failed_attempts: 0,
-            status: "active",
-          });
+        const { error: subErr } = await supabase.from("subscriptions").insert(subRow);
+        if (subErr) {
+          await supabase.from("accounts").delete().eq("id", customerId);
+          await supabase.from("profiles").delete().eq("id", customerId);
+          return json({ success: false, error: subErr.message }, 400);
         }
 
         // Audit log
@@ -2700,6 +2862,9 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
   ) {
     const session = await getAuthenticatedSession(request);
     const targetCustomerId = url.pathname.slice("/api/customers/".length).trim();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetCustomerId)) {
+      return json({ success: false, error: "Invalid customer reference" }, 400);
+    }
 
     if (!session) {
       return new Response(JSON.stringify({ success: false, error: "Unauthorized" }), {
@@ -2732,12 +2897,28 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
       }
 
       if (supabase) {
-        await supabase.from("subscriptions").delete().eq("customer_id", targetCustomerId);
-        await supabase.from("visits").delete().eq("customer_id", targetCustomerId);
-        await supabase.from("prescriptions").delete().eq("customer_id", targetCustomerId);
-        await supabase.from("appointments").delete().eq("customer_id", targetCustomerId);
-        await supabase.from("profiles").delete().eq("id", targetCustomerId);
-        await supabase.from("accounts").delete().eq("id", targetCustomerId);
+        const { data: linkedAccounts, error: findErr } = await supabase
+          .from("accounts")
+          .select("id, role, auth_user_id")
+          .or(`id.eq.${targetCustomerId},customer_id.eq.${targetCustomerId}`);
+        if (findErr) return json({ success: false, error: findErr.message }, 500);
+        if ((linkedAccounts || []).some((a: { role: string }) => a.role !== "customer")) {
+          return json(
+            { success: false, error: "This record belongs to a staff account and cannot be deleted here." },
+            400,
+          );
+        }
+        // Visits, prescriptions, payments, subscriptions and appointments are removed with the profile.
+        const { error: profDelErr } = await supabase
+          .from("profiles")
+          .delete()
+          .eq("id", targetCustomerId);
+        if (profDelErr) return json({ success: false, error: profDelErr.message }, 500);
+        for (const acc of (linkedAccounts || []) as { id: string; auth_user_id: string | null }[]) {
+          const { error: accDelErr } = await supabase.from("accounts").delete().eq("id", acc.id);
+          if (accDelErr) return json({ success: false, error: accDelErr.message }, 500);
+          if (acc.auth_user_id) await supabase.auth.admin.deleteUser(acc.auth_user_id);
+        }
 
         await supabase.from("audit_logs").insert({
           actor: session.accountId,
@@ -2759,8 +2940,47 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         const updateData: Record<string, unknown> = {
           updated_at: new Date().toISOString(),
         };
-        if (body.name !== undefined) updateData["name"] = String(body.name).trim();
-        if (body.phone !== undefined) updateData["phone"] = String(body.phone).trim();
+        let newPhone: string | null = null;
+        if (body.name !== undefined) {
+          const n = String(body.name).trim().slice(0, 120);
+          if (!n) return json({ success: false, error: "Name is required" }, 400);
+          updateData["name"] = n;
+        }
+        if (body.phone !== undefined) {
+          const digits = String(body.phone).replace(/\D/g, "").slice(-10);
+          if (digits.length !== 10) {
+            return json({ success: false, error: "A valid 10-digit mobile number is required" }, 400);
+          }
+          const { data: current } = await supabase
+            .from("profiles")
+            .select("phone")
+            .eq("id", targetCustomerId)
+            .maybeSingle();
+          if (current && String(current.phone).replace(/\D/g, "").slice(-10) !== digits) {
+            // The mobile number is the customer's sign-in ID: only the shop may change it.
+            if (!isAdmin) {
+              return json(
+                { success: false, error: "Please ask the store to change your mobile number." },
+                403,
+              );
+            }
+            const { data: clash } = await supabase
+              .from("accounts")
+              .select("id")
+              .eq("mobile", digits)
+              .neq("id", targetCustomerId)
+              .neq("customer_id", targetCustomerId)
+              .limit(1);
+            if (clash && clash.length > 0) {
+              return json(
+                { success: false, error: `Mobile ${digits} is already registered to another account.` },
+                409,
+              );
+            }
+            newPhone = digits;
+          }
+          updateData["phone"] = digits;
+        }
         if (body.email !== undefined) updateData["email"] = String(body.email).trim();
         if (body.city !== undefined) updateData["city"] = String(body.city).trim();
         if (body.address !== undefined) updateData["address"] = String(body.address).trim();
@@ -2773,11 +2993,16 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
             .eq("id", targetCustomerId);
           if (updateErr) throw updateErr;
 
-          if (body.name || body.phone) {
+          if (updateData["name"] !== undefined || newPhone) {
             const accUpdate: Record<string, unknown> = { updated_at: new Date().toISOString() };
-            if (body.name) accUpdate["name"] = String(body.name).trim();
-            if (body.phone) accUpdate["mobile"] = String(body.phone).trim();
-            await supabase.from("accounts").update(accUpdate).eq("id", targetCustomerId);
+            if (updateData["name"] !== undefined) accUpdate["name"] = updateData["name"];
+            if (newPhone) accUpdate["mobile"] = newPhone;
+            const { error: accErr } = await supabase
+              .from("accounts")
+              .update(accUpdate)
+              .or(`id.eq.${targetCustomerId},customer_id.eq.${targetCustomerId}`)
+              .eq("role", "customer");
+            if (accErr) throw accErr;
           }
         }
 
@@ -2948,6 +3173,41 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         status: 500,
         headers: { "content-type": "application/json" },
       });
+    }
+  }
+
+  // Public: eye-checkup request from the Contact page (no sign-in; validated and rate limited)
+  if (url.pathname === "/api/checkup-requests" && request.method === "POST") {
+    if (!checkRateLimit(`checkup_${getClientIp(request)}`, 5, 10 * 60_000)) {
+      return json({ success: false, error: "Too many requests. Please call or WhatsApp the store." }, 429);
+    }
+    try {
+      const body = (await request.json()) as {
+        name?: string;
+        phone?: string;
+        preferredTime?: string;
+        notes?: string;
+      };
+      const name = String(body.name || "").trim().slice(0, 120);
+      const phone = String(body.phone || "").replace(/\D/g, "").slice(-10);
+      if (name.length < 2) return json({ success: false, error: "Please enter your name" }, 400);
+      if (phone.length !== 10) {
+        return json({ success: false, error: "Please enter a 10-digit mobile number" }, 400);
+      }
+      const session = await getAuthenticatedSession(request);
+      const { error } = await createServerSupabaseClient()
+        .from("checkup_requests")
+        .insert({
+          name,
+          phone,
+          preferred_time: String(body.preferredTime || "").trim().slice(0, 40) || null,
+          notes: String(body.notes || "").trim().slice(0, 500) || null,
+          customer_id: session?.role === "customer" && session.customerId ? session.customerId : null,
+        });
+      if (error) return json({ success: false, error: "Could not save your request. Please try again." }, 500);
+      return json({ success: true });
+    } catch {
+      return json({ success: false, error: "Could not save your request. Please try again." }, 500);
     }
   }
 

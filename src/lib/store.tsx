@@ -71,15 +71,6 @@ const getApiUrl = (path: string): string => {
   return path;
 };
 
-function createHybridResult<T extends { success: boolean; error?: string }>(
-  promise: Promise<T>,
-  initial: T,
-): Promise<T> & T {
-  const p = promise as Promise<T> & T;
-  Object.assign(p, initial);
-  return p;
-}
-
 interface StoredData {
   role: Role;
   currentAccountId: string | null;
@@ -116,8 +107,8 @@ function loadInitialData(): StoredData {
     purchases: [],
     appointments: [],
     subEvents: [],
-    offers: demo.demoOffers,
-    videos: demo.demoVideos,
+    offers: [],
+    videos: [],
     auditLogs: [],
   };
 
@@ -160,6 +151,9 @@ function loadInitialData(): StoredData {
 
 function useAppState() {
   const [data, setData] = useState<StoredData>(loadInitialData);
+  // Bumped to re-read everything from the database (after saves, on tab focus, every minute).
+  const [syncNonce, setSyncNonce] = useState(0);
+  const refreshData = () => setSyncNonce((n) => n + 1);
 
   // Sync session authentication state to sessionStorage (strict cloud database model: no customer records in localStorage)
   useEffect(() => {
@@ -210,14 +204,24 @@ function useAppState() {
         };
         if (cancelled) return;
         if (info.authenticated && info.role) {
-          setData((d) => ({
-            ...d,
-            role: info.role as Role,
-            currentAccountId: info.accountId || d.currentAccountId,
-            customerId: info.customerId ?? d.customerId,
-            sessionToken: sess.session?.access_token || d.sessionToken,
-          }));
-        } else {
+          setData((d) => {
+            const next = {
+              role: info.role as Role,
+              currentAccountId: info.accountId || d.currentAccountId,
+              customerId: info.customerId ?? d.customerId,
+              sessionToken: sess.session?.access_token || d.sessionToken,
+            };
+            if (
+              d.role === next.role &&
+              d.currentAccountId === next.currentAccountId &&
+              d.customerId === next.customerId &&
+              d.sessionToken === next.sessionToken
+            ) {
+              return d;
+            }
+            return { ...d, ...next };
+          });
+        } else if (res.status === 200) {
           await supabase.auth.signOut();
         }
       } catch {
@@ -225,6 +229,16 @@ function useAppState() {
       }
     };
     void restore();
+
+    // Pick up role or status changes made by a Master Admin on another device without a reload.
+    const revalidate = () => {
+      if (document.visibilityState !== "visible") return;
+      void restore();
+      setSyncNonce((n) => n + 1);
+    };
+    const interval = window.setInterval(revalidate, 60_000);
+    window.addEventListener("focus", revalidate);
+    document.addEventListener("visibilitychange", revalidate);
 
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") {
@@ -239,6 +253,9 @@ function useAppState() {
     });
     return () => {
       cancelled = true;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", revalidate);
+      document.removeEventListener("visibilitychange", revalidate);
       sub.subscription.unsubscribe();
     };
   }, []);
@@ -274,15 +291,15 @@ function useAppState() {
                     ? rowToShopSettings(d.shopSettings, prev.settings)
                     : prev.settings;
                   const nextOffers =
-                    d.offers && d.offers.length > 0 ? d.offers.map(rowToOffer) : prev.offers;
+                    Array.isArray(d.offers) ? d.offers.map(rowToOffer) : prev.offers;
                   const nextVideos =
-                    d.videos && d.videos.length > 0 ? d.videos.map(rowToVideo) : prev.videos;
+                    Array.isArray(d.videos) ? d.videos.map(rowToVideo) : prev.videos;
                   const nextCustomers =
-                    d.profiles && d.profiles.length > 0
+                    Array.isArray(d.profiles)
                       ? d.profiles.map(rowToCustomer)
                       : prev.customers;
                   const nextAccounts =
-                    d.accounts && d.accounts.length > 0
+                    Array.isArray(d.accounts)
                       ? d.accounts.map(rowToAccount)
                       : prev.accounts;
                   const nextSubscriptions = Array.isArray(d.subscriptions)
@@ -306,7 +323,7 @@ function useAppState() {
                     ? d.purchases.map(rowToPurchase)
                     : prev.purchases;
                   const nextAuditLogs: AuditLog[] =
-                    Array.isArray(d.auditLogs) && d.auditLogs.length > 0
+                    Array.isArray(d.auditLogs)
                       ? d.auditLogs.map((l: Record<string, unknown>) => ({
                           id: String(l["id"] ?? ""),
                           date: l["created_at"] ? String(l["created_at"]).slice(0, 10) : today(),
@@ -474,20 +491,14 @@ function useAppState() {
 
         setData((prev) => {
           const nextSettings = sett ? rowToShopSettings(sett, prev.settings) : prev.settings;
-          const nextOffers = offs && offs.length > 0 ? offs.map(rowToOffer) : prev.offers;
-          const nextVideos = vids && vids.length > 0 ? vids.map(rowToVideo) : prev.videos;
+          const nextOffers = Array.isArray(offs) ? offs.map(rowToOffer) : prev.offers;
+          const nextVideos = Array.isArray(vids) ? vids.map(rowToVideo) : prev.videos;
 
-          const firstProf = Array.isArray(profs) && profs.length > 0 ? profs[0] : null;
-          const nextCustomers = firstProf
-            ? data.role === "customer"
-              ? [
-                  rowToCustomer(firstProf),
-                  ...prev.customers.filter((c) => c.id !== String(firstProf["id"])),
-                ]
-              : (profs || []).map(rowToCustomer)
+          const nextCustomers = Array.isArray(profs)
+            ? profs.map(rowToCustomer)
             : prev.customers;
 
-          const nextAccounts = accs && accs.length > 0 ? accs.map(rowToAccount) : prev.accounts;
+          const nextAccounts = Array.isArray(accs) ? accs.map(rowToAccount) : prev.accounts;
 
           const nextSubscriptions = Array.isArray(subs)
             ? subs.map((s) => rowToSubscription(s, nextSettings.membershipPrice))
@@ -506,7 +517,7 @@ function useAppState() {
           const nextPurchases = Array.isArray(purchs) ? purchs.map(rowToPurchase) : prev.purchases;
 
           const nextAuditLogs: AuditLog[] =
-            logs && logs.length > 0
+            Array.isArray(logs)
               ? logs.map((l: Record<string, unknown>) => ({
                   id: String(l["id"] ?? ""),
                   date: l["created_at"] ? String(l["created_at"]).slice(0, 10) : today(),
@@ -545,7 +556,7 @@ function useAppState() {
     return () => {
       isMounted = false;
     };
-  }, [data.role, data.customerId]);
+  }, [data.role, data.customerId, syncNonce]);
 
   // Real-time synchronization across devices and browser sessions
   useEffect(() => {
@@ -817,6 +828,40 @@ function useAppState() {
     return { success: true };
   };
 
+  /** Send an account change to the server and apply the saved row it returns. */
+  const saveAccountChange = async (
+    path: string,
+    body: Record<string, unknown>,
+  ): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const res = await apiFetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      let json: { success?: boolean; error?: string; account?: Record<string, unknown> } = {};
+      try {
+        json = await res.json();
+      } catch {
+        return { success: false, error: "The server sent an unexpected reply. Please try again." };
+      }
+      if (!res.ok || !json.success) {
+        return { success: false, error: json.error || "The change was not saved." };
+      }
+      if (json.account) {
+        const saved = rowToAccount(json.account);
+        setData((d) => ({
+          ...d,
+          accounts: d.accounts.map((a) => (a.id === saved.id ? { ...a, ...saved } : a)),
+        }));
+      }
+      refreshData();
+      return { success: true };
+    } catch {
+      return { success: false, error: "Unable to reach the server. Please try again." };
+    }
+  };
+
   const currentAccount = useMemo(() => {
     if (!data.currentAccountId) return undefined;
     return data.accounts.find((a) => a.id === data.currentAccountId);
@@ -842,6 +887,7 @@ function useAppState() {
     videos: data.videos,
     auditLogs: data.auditLogs,
     isSupabaseLive: isSupabaseConfigured,
+    refreshData,
 
     /**
      * Authenticate with account ID or 10-digit mobile number and 6-digit PIN.
@@ -1239,124 +1285,42 @@ function useAppState() {
     },
 
     /**
-     * Role management: Update role with safeguard protecting the last Master Admin.
+     * Role management. Nothing changes on screen until the database confirms the new role;
+     * the server protects the last Master Admin and re-checks Master Admin rights.
      */
-    updateAccountRole: (targetAccountId: string, newRole: Role) => {
+    updateAccountRole: async (
+      targetAccountId: string,
+      newRole: Role,
+    ): Promise<{ success: boolean; error?: string }> => {
       const target = data.accounts.find((a) => a.id === targetAccountId);
-      if (!target) {
-        const res = { success: false, error: "Account not found" };
-        return createHybridResult(Promise.resolve(res), res);
+      if (!target) return { success: false, error: "Account not found" };
+      const result = await saveAccountChange("/api/admin/account-role", {
+        accountId: targetAccountId,
+        role: newRole,
+      });
+      if (result.success) {
+        logAuditEvent(`Role changed for account ${targetAccountId} from ${target.role} to ${newRole}`);
       }
-
-      // Protection: cannot demote the only Master Admin
-      if (target.role === "master_admin" && newRole !== "master_admin") {
-        const masterCount = data.accounts.filter(
-          (a) => a.role === "master_admin" && a.status === "active",
-        ).length;
-        if (masterCount <= 1) {
-          const res = {
-            success: false,
-            error: "Security restriction: Cannot demote the last active Master Admin account.",
-          };
-          return createHybridResult(Promise.resolve(res), res);
-        }
-      }
-
-      setData((d) => ({
-        ...d,
-        accounts: d.accounts.map((a) =>
-          a.id === targetAccountId
-            ? { ...a, role: newRole as "customer" | "admin" | "master_admin", updatedAt: today() }
-            : a,
-        ),
-      }));
-
-      logAuditEvent(
-        `Role changed for account ${targetAccountId} from ${target.role} to ${newRole}`,
-      );
-
-      const asyncWork = (async () => {
-        try {
-          const res = await apiFetch("/api/admin/account-role", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ accountId: targetAccountId, role: newRole }),
-          });
-          const json = (await res.json()) as { success: boolean; error?: string };
-          if (!res.ok || !json.success) throw new Error(json.error || "Could not change role");
-        } catch (error) {
-          setData((d) => ({
-            ...d,
-            accounts: d.accounts.map((a) => (a.id === targetAccountId ? target : a)),
-          }));
-          return { success: false, error: (error as Error).message };
-        }
-        return { success: true };
-      })();
-
-      return createHybridResult(asyncWork, { success: true });
+      return result;
     },
 
     /**
-     * Account status management: Activate, Disable, or Unlock account.
+     * Account status management: Activate, Disable, or Lock. Saved before it is shown.
      */
-    updateAccountStatus: (targetAccountId: string, newStatus: AccountStatus) => {
+    updateAccountStatus: async (
+      targetAccountId: string,
+      newStatus: AccountStatus,
+    ): Promise<{ success: boolean; error?: string }> => {
       const target = data.accounts.find((a) => a.id === targetAccountId);
-      if (!target) {
-        const res = { success: false, error: "Account not found" };
-        return createHybridResult(Promise.resolve(res), res);
+      if (!target) return { success: false, error: "Account not found" };
+      const result = await saveAccountChange("/api/admin/account-status", {
+        accountId: targetAccountId,
+        status: newStatus,
+      });
+      if (result.success) {
+        logAuditEvent(`Account status for ${targetAccountId} changed to ${newStatus}`);
       }
-
-      if (target.role === "master_admin" && newStatus === "disabled") {
-        const masterCount = data.accounts.filter(
-          (a) => a.role === "master_admin" && a.status === "active",
-        ).length;
-        if (masterCount <= 1) {
-          const res = {
-            success: false,
-            error: "Security restriction: Cannot disable the last active Master Admin account.",
-          };
-          return createHybridResult(Promise.resolve(res), res);
-        }
-      }
-
-      setData((d) => ({
-        ...d,
-        accounts: d.accounts.map((a) =>
-          a.id === targetAccountId
-            ? {
-                ...a,
-                status: newStatus,
-                failedAttempts: newStatus === "active" ? 0 : a.failedAttempts || 0,
-                lockedUntil: newStatus === "active" ? null : a.lockedUntil,
-                updatedAt: today(),
-              }
-            : a,
-        ),
-      }));
-
-      logAuditEvent(`Account status for ${targetAccountId} changed to ${newStatus}`);
-
-      const asyncWork = (async () => {
-        try {
-          const res = await apiFetch("/api/admin/account-status", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ accountId: targetAccountId, status: newStatus }),
-          });
-          const json = (await res.json()) as { success: boolean; error?: string };
-          if (!res.ok || !json.success) throw new Error(json.error || "Could not change status");
-        } catch (error) {
-          setData((d) => ({
-            ...d,
-            accounts: d.accounts.map((a) => (a.id === targetAccountId ? target : a)),
-          }));
-          return { success: false, error: (error as Error).message };
-        }
-        return { success: true };
-      })();
-
-      return createHybridResult(asyncWork, { success: true });
+      return result;
     },
 
     /**
@@ -1424,73 +1388,20 @@ function useAppState() {
       }));
 
       logAuditEvent(`New account created: ${newAccount.id} (${newAccount.role})`);
+      refreshData();
       return { success: true };
     },
 
     /**
-     * Update account name or mobile
+     * Update account name or mobile (saved on the server before it is shown)
      */
-    updateAccountDetails: (accountId: string, updates: { name?: string; mobile?: string }) => {
+    updateAccountDetails: async (
+      accountId: string,
+      updates: { name?: string; mobile?: string },
+    ): Promise<{ success: boolean; error?: string }> => {
       const target = data.accounts.find((a) => a.id === accountId);
-      if (!target) {
-        const res = { success: false, error: "Account not found" };
-        return createHybridResult(Promise.resolve(res), res);
-      }
-
-      if (updates.mobile) {
-        const cleanMobile = updates.mobile.replace(/\D/g, "");
-        if (data.accounts.some((a) => a.id !== accountId && a.mobile === cleanMobile)) {
-          const res = {
-            success: false,
-            error: `Mobile '${cleanMobile}' is already assigned to another account.`,
-          };
-          return createHybridResult(Promise.resolve(res), res);
-        }
-      }
-
-      const updatedName = updates.name ? updates.name.trim() : target.name;
-      const updatedMobile = updates.mobile ? updates.mobile.replace(/\D/g, "") : target.mobile;
-
-      setData((d) => ({
-        ...d,
-        accounts: d.accounts.map((a) =>
-          a.id === accountId
-            ? {
-                ...a,
-                name: updatedName,
-                mobile: updatedMobile,
-                updatedAt: today(),
-              }
-            : a,
-        ),
-      }));
-
-      logAuditEvent(`Account profile updated for ${accountId}`);
-
-      const asyncWork = (async () => {
-        if (isSupabaseConfigured && supabase) {
-          const { error: sbErr } = await supabase
-            .from("accounts")
-            .update({
-              name: updatedName,
-              mobile: updatedMobile,
-              updated_at: new Date().toISOString(),
-            })
-            .eq("id", accountId);
-
-          if (sbErr) {
-            console.warn("Supabase update details error:", sbErr);
-            setData((d) => ({
-              ...d,
-              accounts: d.accounts.map((a) => (a.id === accountId ? target : a)),
-            }));
-            return { success: false, error: sbErr.message };
-          }
-        }
-        return { success: true };
-      })();
-
-      return createHybridResult(asyncWork, { success: true });
+      if (!target) return { success: false, error: "Account not found" };
+      return saveAccountChange("/api/admin/account-details", { accountId, ...updates });
     },
 
     resetPassword: async (email: string) => {
@@ -1513,9 +1424,6 @@ function useAppState() {
         );
         effectiveSettings = { ...s, membershipPrice: data.settings.membershipPrice };
       }
-
-      setData((d) => ({ ...d, settings: effectiveSettings }));
-      logAuditEvent("Shop settings updated");
 
       if (isSupabaseConfigured && supabase) {
         try {
@@ -1557,13 +1465,15 @@ function useAppState() {
               return { success: false, error: insErr.message };
             }
           }
+          setData((d) => ({ ...d, settings: effectiveSettings }));
+          logAuditEvent("Shop settings updated");
           return { success: true };
         } catch (err: unknown) {
           console.error("Settings persistence error:", err);
           return { success: false, error: (err as Error).message };
         }
       }
-      return { success: true };
+      return { success: false, error: "The database is not reachable. Settings were not saved." };
     },
 
     /**
@@ -1593,87 +1503,30 @@ function useAppState() {
       }
 
       const oldPrice = data.settings.membershipPrice;
-
-      setData((d) => ({
-        ...d,
-        settings: { ...d.settings, membershipPrice: newPrice },
-      }));
-
+      try {
+        const res = await apiFetch("/api/admin/subscription-price", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            newPrice,
+            effectiveDate: effectiveDate || today(),
+            reason: reason || "Master Admin price revision",
+          }),
+        });
+        const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+        if (!res.ok || !json.success) {
+          return { success: false, error: json.error || "The new price was not saved." };
+        }
+      } catch {
+        return { success: false, error: "Unable to reach the server. Please try again." };
+      }
+      setData((d) => ({ ...d, settings: { ...d.settings, membershipPrice: newPrice } }));
       logAuditEvent(
         `Subscription pricing updated from ₹${oldPrice} to ₹${newPrice}`,
         undefined,
         `Reason: ${reason || "Master Admin update"}`,
       );
-
-      try {
-        if (typeof window !== "undefined") {
-          const res = await apiFetch("/api/admin/subscription-price", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-user-role": "master_admin",
-              "x-user-id": data.currentAccountId || "master_admin",
-            },
-            body: JSON.stringify({
-              newPrice,
-              effectiveDate: effectiveDate || today(),
-              reason: reason || "Master Admin price revision",
-            }),
-          });
-          const json = await res.json();
-          if (!res.ok) {
-            return { success: false, error: json.error || "Failed to update price on server" };
-          }
-        }
-      } catch (err: unknown) {
-        console.warn(
-          "Pricing update server call exception:",
-          err instanceof Error ? err.message : String(err),
-        );
-      }
-
-      const client = supabase;
-      if (isSupabaseConfigured && client && !process.env["VITEST"]) {
-        try {
-          const timeoutPromise = new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error("Supabase update timeout")), 2000),
-          );
-          const { data: row } = await Promise.race([
-            client.from("shop_settings").select("id").limit(1).maybeSingle(),
-            timeoutPromise,
-          ]);
-
-          if (row?.id) {
-            const { error: settErr } = await client
-              .from("shop_settings")
-              .update({
-                membership_price: newPrice,
-                updated_at: new Date().toISOString(),
-              })
-              .eq("id", row.id);
-
-            if (settErr) {
-              console.warn("Supabase update price error:", settErr);
-              return { success: false, error: settErr.message };
-            }
-          }
-
-          const { error: planErr } = await client
-            .from("membership_plans")
-            .update({
-              amount_inr: newPrice,
-              updated_at: new Date().toISOString(),
-            })
-            .eq("is_active", true);
-
-          if (planErr) {
-            console.warn("Supabase update membership plan error:", planErr);
-          }
-        } catch (err) {
-          console.warn("Supabase pricing sync notice:", err);
-        }
-      }
-
+      refreshData();
       return { success: true };
     },
 
@@ -1705,8 +1558,14 @@ function useAppState() {
             return { success: false, error: json.error };
           }
           return { success: true };
-        } catch (fetchErr) {
-          console.warn("Server API update customer notice, falling back:", fetchErr);
+        } catch {
+          if (prevCustomer) {
+            setData((d) => ({
+              ...d,
+              customers: d.customers.map((x) => (x.id === c.id ? prevCustomer : x)),
+            }));
+          }
+          return { success: false, error: "Unable to reach the server. Changes were not saved." };
         }
       }
 
@@ -1786,11 +1645,13 @@ function useAppState() {
             return { success: false, id, error: json.error };
           }
           return { success: true, id };
-        } catch (fetchErr) {
-          console.warn(
-            "Server API customer endpoint error, falling back to direct client:",
-            fetchErr,
-          );
+        } catch {
+          setData((d) => ({
+            ...d,
+            customers: d.customers.filter((x) => x.id !== id),
+            subscriptions: d.subscriptions.filter((x) => x.customerId !== id),
+          }));
+          return { success: false, id, error: "Unable to reach the server. Customer was not saved." };
         }
       }
 
@@ -1847,8 +1708,9 @@ function useAppState() {
             return { success: false, error: json.error };
           }
           return { success: true };
-        } catch (fetchErr) {
-          console.warn("Server delete customer failed, falling back to direct client:", fetchErr);
+        } catch {
+          setData(prevData);
+          return { success: false, error: "Unable to reach the server. Customer was not deleted." };
         }
       }
 
@@ -1887,10 +1749,13 @@ function useAppState() {
             },
             body: JSON.stringify(newVisit),
           });
-          const json = await res.json();
-          if (json.success) return { success: true, id };
-        } catch (fetchErr) {
-          console.warn("Server API add visit notice, falling back:", fetchErr);
+          const json = await res.json().catch(() => ({}));
+          if (res.ok && json.success) return { success: true, id };
+          setData((d) => ({ ...d, visits: d.visits.filter((x) => x.id !== id) }));
+          return { success: false, id, error: json.error || "Visit was not saved." };
+        } catch {
+          setData((d) => ({ ...d, visits: d.visits.filter((x) => x.id !== id) }));
+          return { success: false, id, error: "Unable to reach the server. Visit was not saved." };
         }
       }
 
@@ -1929,10 +1794,13 @@ function useAppState() {
             },
             body: JSON.stringify(newRx),
           });
-          const json = await res.json();
-          if (json.success) return { success: true, id };
-        } catch (fetchErr) {
-          console.warn("Server API add prescription notice, falling back:", fetchErr);
+          const json = await res.json().catch(() => ({}));
+          if (res.ok && json.success) return { success: true, id };
+          setData((d) => ({ ...d, prescriptions: d.prescriptions.filter((x) => x.id !== id) }));
+          return { success: false, id, error: json.error || "Prescription was not saved." };
+        } catch {
+          setData((d) => ({ ...d, prescriptions: d.prescriptions.filter((x) => x.id !== id) }));
+          return { success: false, id, error: "Unable to reach the server. Prescription was not saved." };
         }
       }
 
@@ -1957,7 +1825,11 @@ function useAppState() {
       setData((d) => ({ ...d, payments: [newPayment, ...d.payments] }));
       logAuditEvent(`Payment recorded: ₹${p.amount} (${p.purpose})`, p.customerId, `Ref: ${ref}`);
 
-      if (isSupabaseConfigured && supabase && isUuid(p.customerId)) {
+      if (!isUuid(p.customerId)) {
+        setData((d) => ({ ...d, payments: d.payments.filter((x) => x.id !== newPayment.id) }));
+        return { success: false, payment: newPayment, error: "Unknown customer. Payment not saved." };
+      }
+      if (isSupabaseConfigured && supabase) {
         const row = paymentToRow(newPayment);
         const { error } = await supabase.from("payments").insert(row);
         if (error) {
@@ -2088,10 +1960,13 @@ function useAppState() {
             },
             body: JSON.stringify(newAppt),
           });
-          const json = await res.json();
-          if (json.success) return { success: true, id };
-        } catch (fetchErr) {
-          console.warn("Server API add appointment notice, falling back:", fetchErr);
+          const json = await res.json().catch(() => ({}));
+          if (res.ok && json.success) return { success: true, id };
+          setData((d) => ({ ...d, appointments: d.appointments.filter((x) => x.id !== id) }));
+          return { success: false, id, error: json.error || "Appointment was not saved." };
+        } catch {
+          setData((d) => ({ ...d, appointments: d.appointments.filter((x) => x.id !== id) }));
+          return { success: false, id, error: "Unable to reach the server. Appointment was not saved." };
         }
       }
 
@@ -2134,10 +2009,13 @@ function useAppState() {
             },
             body: JSON.stringify(newAppt),
           });
-          const json = await res.json();
-          if (json.success) return { success: true, id };
-        } catch (fetchErr) {
-          console.warn("Server API add appointment notice, falling back:", fetchErr);
+          const json = await res.json().catch(() => ({}));
+          if (res.ok && json.success) return { success: true, id };
+          setData((d) => ({ ...d, appointments: d.appointments.filter((x) => x.id !== id) }));
+          return { success: false, id, error: json.error || "Appointment was not saved." };
+        } catch {
+          setData((d) => ({ ...d, appointments: d.appointments.filter((x) => x.id !== id) }));
+          return { success: false, id, error: "Unable to reach the server. Appointment was not saved." };
         }
       }
 

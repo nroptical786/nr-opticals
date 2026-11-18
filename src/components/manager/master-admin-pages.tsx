@@ -510,21 +510,47 @@ function MasterAccountsManagement() {
     });
   }, [accounts, search, filterRole, filterStatus]);
 
-  const handleRoleChange = (accountId: string, newRole: Role) => {
-    const res = updateAccountRole(accountId, newRole);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const roleLabel = (r: Role) =>
+    r === "master_admin" ? "Master Admin" : r === "admin" ? "Store Admin" : "Customer";
+
+  const handleRoleChange = async (accountId: string, currentRole: Role, newRole: Role) => {
+    if (newRole === currentRole) return;
+    const acc = accounts.find((a) => a.id === accountId);
+    const highImpact = newRole === "master_admin" || currentRole !== "customer";
+    if (
+      highImpact &&
+      !window.confirm(
+        `Change ${acc?.name || accountId} from ${roleLabel(currentRole)} to ${roleLabel(newRole)}?`,
+      )
+    ) {
+      return;
+    }
+    setSavingId(accountId);
+    const res = await updateAccountRole(accountId, newRole);
+    setSavingId(null);
     if (!res.success) {
       toast.error(res.error || "Cannot change role");
     } else {
-      toast.success(`Role updated to ${newRole}`);
+      toast.success(`Role saved: ${roleLabel(newRole)}`);
     }
   };
 
-  const handleStatusChange = (accountId: string, newStatus: AccountStatus) => {
-    const res = updateAccountStatus(accountId, newStatus);
+  const handleStatusChange = async (accountId: string, newStatus: AccountStatus) => {
+    const acc = accounts.find((a) => a.id === accountId);
+    if (
+      newStatus === "disabled" &&
+      !window.confirm(`Disable ${acc?.name || accountId}? They will be signed out and cannot sign in.`)
+    ) {
+      return;
+    }
+    setSavingId(accountId);
+    const res = await updateAccountStatus(accountId, newStatus);
+    setSavingId(null);
     if (!res.success) {
       toast.error(res.error || "Cannot change status");
     } else {
-      toast.success(`Account status changed to ${newStatus}`);
+      toast.success(`Account status saved: ${newStatus}`);
     }
   };
 
@@ -593,7 +619,9 @@ function MasterAccountsManagement() {
                   <td className="px-4 py-3">
                     <select
                       value={acc.role}
-                      onChange={(e) => handleRoleChange(acc.id, e.target.value as Role)}
+                      disabled={savingId === acc.id}
+                      aria-label={`Role for ${acc.name}`}
+                      onChange={(e) => void handleRoleChange(acc.id, acc.role, e.target.value as Role)}
                       className={`h-7 rounded-md border px-2 text-[11px] font-bold ${
                         acc.role === "master_admin"
                           ? "bg-indigo-500/10 text-indigo-600 border-indigo-500/30"
@@ -629,7 +657,8 @@ function MasterAccountsManagement() {
                           variant="ghost"
                           size="sm"
                           className="h-7 text-xs text-destructive hover:bg-destructive/10"
-                          onClick={() => handleStatusChange(acc.id, "disabled")}
+                          disabled={savingId === acc.id}
+                          onClick={() => void handleStatusChange(acc.id, "disabled")}
                         >
                           <UserX className="size-3 mr-1" /> Disable
                         </Button>
@@ -638,7 +667,8 @@ function MasterAccountsManagement() {
                           variant="ghost"
                           size="sm"
                           className="h-7 text-xs text-emerald-600 hover:bg-emerald-500/10"
-                          onClick={() => handleStatusChange(acc.id, "active")}
+                          disabled={savingId === acc.id}
+                          onClick={() => void handleStatusChange(acc.id, "active")}
                         >
                           <Unlock className="size-3 mr-1" /> Activate
                         </Button>
@@ -692,10 +722,10 @@ function MasterCredentialsManagement() {
     setConfirmPin("");
   };
 
-  const handleProfileUpdate = (e: React.FormEvent) => {
+  const handleProfileUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentAccount) return;
-    const res = updateAccountDetails(currentAccount.id, { name: editName, mobile: editMobile });
+    const res = await updateAccountDetails(currentAccount.id, { name: editName, mobile: editMobile });
     if (!res.success) {
       toast.error(res.error || "Failed to update details");
     } else {
@@ -804,10 +834,17 @@ function MasterSettingsManagement() {
   const { settings, updateSettings } = useStore();
   const [f, setF] = useState({ ...settings });
 
-  const handleSave = (e: React.FormEvent) => {
+  const [saving, setSaving] = useState(false);
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateSettings(f);
-    toast.success("Application configuration successfully persisted!");
+    setSaving(true);
+    const res = await updateSettings(f);
+    setSaving(false);
+    if (!res.success) {
+      toast.error(res.error || "Settings were not saved");
+      return;
+    }
+    toast.success("Settings saved");
   };
 
   return (
@@ -893,7 +930,7 @@ function MasterSettingsManagement() {
         </div>
 
         <div className="sm:col-span-2 pt-2">
-          <Button type="submit" className="w-full sm:w-auto text-xs">
+          <Button type="submit" disabled={saving} className="w-full sm:w-auto text-xs">
             <Save className="size-3.5 mr-1.5" /> Save Application Settings
           </Button>
         </div>
