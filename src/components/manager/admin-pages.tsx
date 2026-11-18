@@ -1240,7 +1240,7 @@ export function AdminOffers() {
     <>
       <PageHeader
         title="Promotional Offers Management"
-        description="Create and manage seasonal campaigns shown on the public NR OPTICALS website."
+        description="Create and manage seasonal campaigns shown on the public OptiCare website."
         actions={<OfferEditor />}
       />
       {s.offers.length ? (
@@ -1388,7 +1388,7 @@ export function AdminSettings() {
         className="max-w-3xl space-y-8"
       >
         <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
-          <h2 className="text-base font-bold text-foreground">NR OPTICALS Store Information</h2>
+          <h2 className="text-base font-bold text-foreground">OptiCare Store Information</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             {(
               [

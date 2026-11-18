@@ -182,7 +182,7 @@ export function MembershipCard() {
     <div className="mx-auto mt-6 max-w-md rounded-3xl border border-border/80 bg-card p-6 sm:p-8 shadow-lift">
       <div className="flex items-center justify-center gap-2">
         <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
-          NR OPTICALS Care Plus
+          OptiCare Care Plus
         </span>
         {isActiveMember && (
           <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-bold text-emerald-600">

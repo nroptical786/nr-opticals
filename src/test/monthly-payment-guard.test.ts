@@ -26,7 +26,7 @@ describe("Monthly Payment Guard & IST Billing Period", () => {
       body: JSON.stringify({
         customerId,
         amount: 20,
-        purpose: "NR OPTICALS Care Plus Membership (₹20/mo)",
+        purpose: "OptiCare Care Plus Membership (₹20/mo)",
       }),
     });
 

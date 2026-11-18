@@ -45,11 +45,11 @@ export const Route = createFileRoute("/_site/activate")({
   },
   head: () => ({
     meta: [
-      { title: "Account Activation & Onboarding — NR OPTICALS" },
+      { title: "Account Activation & Onboarding — OptiCare" },
       {
         name: "description",
         content:
-          "Activate your NR OPTICALS optical account, review DPDP consents, and set your 6-digit PIN.",
+          "Activate your OptiCare optical account, review DPDP consents, and set your 6-digit PIN.",
       },
     ],
   }),
@@ -61,7 +61,7 @@ const MANDATORY_DOCS = [
     id: "terms",
     title: "Terms and Conditions",
     version: "1.0",
-    description: "Governing use of NR OPTICALS shop services, bookings, and digital records.",
+    description: "Governing use of OptiCare shop services, bookings, and digital records.",
   },
   {
     id: "privacy",
@@ -202,7 +202,7 @@ function ActivatePage() {
     setActiveDoc({
       id: docId,
       title,
-      content: `This document outlines the legal terms, conditions, data protections, and obligations under Indian law including the DPDP Act 2023, IT Act 2000, and Consumer Protection Act 2019 for NR OPTICALS optical services. Full text is accessible in store or on the NR OPTICALS legal portal.`,
+      content: `This document outlines the legal terms, conditions, data protections, and obligations under Indian law including the DPDP Act 2023, IT Act 2000, and Consumer Protection Act 2019 for OptiCare optical services. Full text is accessible in store or on the OptiCare legal portal.`,
     });
     setDocLoading(false);
   };
@@ -273,7 +273,7 @@ function ActivatePage() {
       <div className="flex min-h-[60vh] flex-col items-center justify-center space-y-4 px-4 text-center">
         <Loader2 className="size-10 animate-spin text-primary" />
         <h2 className="text-base font-semibold text-foreground">Verifying Optical Access Pass…</h2>
-        <p className="text-xs text-muted-foreground">Connecting with NR OPTICALS secure servers.</p>
+        <p className="text-xs text-muted-foreground">Connecting with OptiCare secure servers.</p>
       </div>
     );
   }
@@ -292,7 +292,7 @@ function ActivatePage() {
             <p className="font-semibold text-foreground">What to do next:</p>
             <p>1. If you already set your 6-digit PIN, sign in to your customer portal directly.</p>
             <p>
-              2. If you need a new QR code pass, visit the NR OPTICALS shop counter to generate one.
+              2. If you need a new QR code pass, visit the OptiCare shop counter to generate one.
             </p>
           </div>
 
@@ -320,7 +320,7 @@ function ActivatePage() {
 
           <div>
             <h1 className="text-2xl font-bold text-foreground">
-              Welcome to NR OPTICALS, {customer.name}!
+              Welcome to OptiCare, {customer.name}!
             </h1>
             <p className="text-xs text-muted-foreground mt-1">
               Your confidential 6-digit PIN and DPDP consent agreements have been securely recorded.
@@ -388,7 +388,7 @@ function ActivatePage() {
                       const rzp = new RazorpayClass({
                         key: data.keyId,
                         subscription_id: data.subscriptionId,
-                        name: "NR OPTICALS",
+                        name: "OptiCare",
                         description: `Care Plus Membership (₹${activePrice}/month recurring AutoPay)`,
                         prefill: {
                           name: customer.name,
@@ -410,7 +410,7 @@ function ActivatePage() {
                                 resp.razorpay_subscription_id || data.subscriptionId,
                               customerId: customer.id,
                               amount: activePrice,
-                              purpose: `NR OPTICALS Care Plus Membership (₹${activePrice}/mo)`,
+                              purpose: `OptiCare Care Plus Membership (₹${activePrice}/mo)`,
                             }),
                           });
                           const verifyData = await verifyRes.json();
@@ -496,7 +496,7 @@ function ActivatePage() {
                 className="w-full h-11 text-xs"
                 onClick={() => promptInstall()}
               >
-                <Download className="mr-1.5 size-4" /> Install NR OPTICALS App to Home Screen
+                <Download className="mr-1.5 size-4" /> Install OptiCare App to Home Screen
               </Button>
             )}
           </div>
@@ -513,7 +513,7 @@ function ActivatePage() {
           <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
             <QrCode className="size-6" />
           </div>
-          <h1 className="text-2xl font-bold text-foreground">Welcome to NR OPTICALS</h1>
+          <h1 className="text-2xl font-bold text-foreground">Welcome to OptiCare</h1>
           <p className="text-xs text-muted-foreground">
             Complete your single-step onboarding to access your digital vision records.
           </p>

@@ -1,5 +1,5 @@
 /**
- * NR OPTICALS Secure PIN Cryptographic Helpers
+ * OptiCare Secure PIN Cryptographic Helpers
  * Implements hardened PBKDF2 (100,000 iterations, HMAC-SHA256, 256-bit key) for 6-digit PIN credentials
  * with Web Crypto API and Node.js crypto fallback, plus backwards-compatible verification.
  */

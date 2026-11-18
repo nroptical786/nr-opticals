@@ -100,7 +100,7 @@ interface StoredData {
 }
 
 function loadInitialData(): StoredData {
-  const fallback: StoredData = {
+  return {
     role: "guest",
     currentAccountId: null,
     customerId: "",
@@ -119,46 +119,39 @@ function loadInitialData(): StoredData {
     videos: demo.demoVideos,
     auditLogs: [],
   };
-
-  let initialRole: Role = "guest";
-  let initialAccountId: string | null = null;
-  let initialCustomerId = "";
-  let initialToken = "";
-
-  if (typeof window !== "undefined") {
-    try {
-      // Purge legacy v1 and v2 formats
-      localStorage.removeItem(LEGACY_STORAGE_KEY_V1);
-      localStorage.removeItem(LEGACY_STORAGE_KEY_V2);
-      // NOTE: Never wipe current active user data on startup!
-
-      // Restore active user session across browser refreshes from sessionStorage
-      const savedSession = sessionStorage.getItem(SESSION_STORAGE_KEY);
-      if (savedSession) {
-        const parsed = JSON.parse(savedSession);
-        if (parsed && typeof parsed.role === "string") {
-          initialRole = parsed.role as Role;
-          initialAccountId = parsed.currentAccountId || null;
-          initialCustomerId = parsed.customerId || "";
-        }
-      }
-      initialToken = sessionStorage.getItem("opticare_session_token") || "";
-    } catch (e) {
-      console.warn("Storage cleanup/session initialization warning:", e);
-    }
-  }
-
-  return {
-    ...fallback,
-    role: initialRole,
-    currentAccountId: initialAccountId,
-    customerId: initialCustomerId,
-    sessionToken: initialToken,
-  };
 }
 
 function useAppState() {
   const [data, setData] = useState<StoredData>(loadInitialData);
+
+  // Restore authenticated session after client mounts (eliminates SSR hydration mismatch)
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.removeItem(LEGACY_STORAGE_KEY_V1);
+        localStorage.removeItem(LEGACY_STORAGE_KEY_V2);
+
+        const savedSession = sessionStorage.getItem(SESSION_STORAGE_KEY);
+        const token = sessionStorage.getItem("opticare_session_token") || "";
+        if (savedSession) {
+          const parsed = JSON.parse(savedSession);
+          if (parsed && typeof parsed.role === "string") {
+            setData((prev) => ({
+              ...prev,
+              role: parsed.role as Role,
+              currentAccountId: parsed.currentAccountId || null,
+              customerId: parsed.customerId || "",
+              sessionToken: token || prev.sessionToken,
+            }));
+          }
+        } else if (token) {
+          setData((prev) => ({ ...prev, sessionToken: token }));
+        }
+      } catch (e) {
+        console.warn("Storage cleanup/session initialization warning:", e);
+      }
+    }
+  }, []);
 
   // Sync session authentication state to sessionStorage (strict cloud database model: no customer records in localStorage)
   useEffect(() => {
@@ -277,6 +270,11 @@ function useAppState() {
                 });
                 return;
               }
+            } else if (syncRes.status === 503) {
+              console.warn(
+                "Cloud sync reports database service unconfigured or unavailable (503). Retaining local state.",
+              );
+              return;
             }
           } catch (syncErr) {
             console.warn("Cloud sync fetch notice, attempting client query:", syncErr);
@@ -1681,20 +1679,33 @@ function useAppState() {
             },
             body: JSON.stringify(c),
           });
-          const json = await res.json();
-          if (!json.success) {
-            console.error("Server API update customer error:", json.error);
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok || !json.success) {
+            console.error("Server API update customer error:", json.error || res.statusText);
             if (prevCustomer) {
               setData((d) => ({
                 ...d,
                 customers: d.customers.map((x) => (x.id === c.id ? prevCustomer : x)),
               }));
             }
-            return { success: false, error: json.error };
+            return {
+              success: false,
+              error: json.error || `Failed to update customer (HTTP ${res.status})`,
+            };
           }
           return { success: true };
         } catch (fetchErr) {
-          console.warn("Server API update customer notice, falling back:", fetchErr);
+          console.error("Server API update customer error:", fetchErr);
+          if (prevCustomer) {
+            setData((d) => ({
+              ...d,
+              customers: d.customers.map((x) => (x.id === c.id ? prevCustomer : x)),
+            }));
+          }
+          return {
+            success: false,
+            error: (fetchErr as Error)?.message || "Failed to update customer: Network/Server error",
+          };
         }
       }
 
@@ -1763,22 +1774,33 @@ function useAppState() {
               membershipPrice: data.settings.membershipPrice,
             }),
           });
-          const json = await res.json();
-          if (!json.success) {
-            console.error("Server API add customer error:", json.error);
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok || !json.success) {
+            console.error("Server API add customer error:", json.error || res.statusText);
             setData((d) => ({
               ...d,
               customers: d.customers.filter((x) => x.id !== id),
               subscriptions: d.subscriptions.filter((x) => x.customerId !== id),
             }));
-            return { success: false, id, error: json.error };
+            return {
+              success: false,
+              id,
+              error: json.error || `Failed to create customer (HTTP ${res.status})`,
+            };
           }
-          return { success: true, id };
+          return { success: true, id: json.id || id };
         } catch (fetchErr) {
-          console.warn(
-            "Server API customer endpoint error, falling back to direct client:",
-            fetchErr,
-          );
+          console.error("Server API add customer exception:", fetchErr);
+          setData((d) => ({
+            ...d,
+            customers: d.customers.filter((x) => x.id !== id),
+            subscriptions: d.subscriptions.filter((x) => x.customerId !== id),
+          }));
+          return {
+            success: false,
+            id,
+            error: (fetchErr as Error)?.message || "Failed to create customer: Network error",
+          };
         }
       }
 
@@ -1828,15 +1850,23 @@ function useAppState() {
               ...(token ? { Authorization: `Bearer ${token}` } : {}),
             },
           });
-          const json = await res.json();
-          if (!json.success) {
-            console.error("Server delete customer error:", json.error);
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok || !json.success) {
+            console.error("Server delete customer error:", json.error || res.statusText);
             setData(prevData);
-            return { success: false, error: json.error };
+            return {
+              success: false,
+              error: json.error || `Failed to delete customer (HTTP ${res.status})`,
+            };
           }
           return { success: true };
         } catch (fetchErr) {
-          console.warn("Server delete customer failed, falling back to direct client:", fetchErr);
+          console.error("Server delete customer exception:", fetchErr);
+          setData(prevData);
+          return {
+            success: false,
+            error: (fetchErr as Error)?.message || "Failed to delete customer: Network error",
+          };
         }
       }
 
@@ -1875,10 +1905,25 @@ function useAppState() {
             },
             body: JSON.stringify(newVisit),
           });
-          const json = await res.json();
-          if (json.success) return { success: true, id };
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok || !json.success) {
+            console.error("Server API add visit error:", json.error || res.statusText);
+            setData((d) => ({ ...d, visits: d.visits.filter((x) => x.id !== id) }));
+            return {
+              success: false,
+              id,
+              error: json.error || `Failed to record visit (HTTP ${res.status})`,
+            };
+          }
+          return { success: true, id: json.id || id };
         } catch (fetchErr) {
-          console.warn("Server API add visit notice, falling back:", fetchErr);
+          console.error("Server API add visit exception:", fetchErr);
+          setData((d) => ({ ...d, visits: d.visits.filter((x) => x.id !== id) }));
+          return {
+            success: false,
+            id,
+            error: (fetchErr as Error)?.message || "Failed to record visit: Network error",
+          };
         }
       }
 
@@ -1917,10 +1962,25 @@ function useAppState() {
             },
             body: JSON.stringify(newRx),
           });
-          const json = await res.json();
-          if (json.success) return { success: true, id };
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok || !json.success) {
+            console.error("Server API add prescription error:", json.error || res.statusText);
+            setData((d) => ({ ...d, prescriptions: d.prescriptions.filter((x) => x.id !== id) }));
+            return {
+              success: false,
+              id,
+              error: json.error || `Failed to record prescription (HTTP ${res.status})`,
+            };
+          }
+          return { success: true, id: json.id || id };
         } catch (fetchErr) {
-          console.warn("Server API add prescription notice, falling back:", fetchErr);
+          console.error("Server API add prescription exception:", fetchErr);
+          setData((d) => ({ ...d, prescriptions: d.prescriptions.filter((x) => x.id !== id) }));
+          return {
+            success: false,
+            id,
+            error: (fetchErr as Error)?.message || "Failed to record prescription: Network error",
+          };
         }
       }
 
@@ -2076,10 +2136,31 @@ function useAppState() {
             },
             body: JSON.stringify(newAppt),
           });
-          const json = await res.json();
-          if (json.success) return { success: true, id };
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok || !json.success) {
+            console.error("Server API add appointment error:", json.error || res.statusText);
+            setData((d) => ({
+              ...d,
+              appointments: d.appointments.filter((x) => x.id !== id),
+            }));
+            return {
+              success: false,
+              id,
+              error: json.error || `Failed to schedule appointment (HTTP ${res.status})`,
+            };
+          }
+          return { success: true, id: json.id || id };
         } catch (fetchErr) {
-          console.warn("Server API add appointment notice, falling back:", fetchErr);
+          console.error("Server API add appointment exception:", fetchErr);
+          setData((d) => ({
+            ...d,
+            appointments: d.appointments.filter((x) => x.id !== id),
+          }));
+          return {
+            success: false,
+            id,
+            error: (fetchErr as Error)?.message || "Failed to schedule appointment: Network error",
+          };
         }
       }
 
@@ -2122,10 +2203,31 @@ function useAppState() {
             },
             body: JSON.stringify(newAppt),
           });
-          const json = await res.json();
-          if (json.success) return { success: true, id };
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok || !json.success) {
+            console.error("Server API add appointment error:", json.error || res.statusText);
+            setData((d) => ({
+              ...d,
+              appointments: d.appointments.filter((x) => x.id !== id),
+            }));
+            return {
+              success: false,
+              id,
+              error: json.error || `Failed to schedule appointment (HTTP ${res.status})`,
+            };
+          }
+          return { success: true, id: json.id || id };
         } catch (fetchErr) {
-          console.warn("Server API add appointment notice, falling back:", fetchErr);
+          console.error("Server API add appointment exception:", fetchErr);
+          setData((d) => ({
+            ...d,
+            appointments: d.appointments.filter((x) => x.id !== id),
+          }));
+          return {
+            success: false,
+            id,
+            error: (fetchErr as Error)?.message || "Failed to schedule appointment: Network error",
+          };
         }
       }
 

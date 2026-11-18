@@ -3,13 +3,13 @@ import { AdminSubscriptions } from "@/components/manager/admin-pages";
 export const Route = createFileRoute("/admin/subscriptions")({
   head: () => ({
     meta: [
-      { title: "Subscriptions — NR OPTICALS Shop Manager" },
+      { title: "Subscriptions — OptiCare Shop Manager" },
       {
         name: "description",
-        content: "NR OPTICALS shop manager: subscriptions using sample records.",
+        content: "OptiCare shop manager: subscriptions using sample records.",
       },
-      { property: "og:title", content: "Subscriptions — NR OPTICALS" },
-      { property: "og:description", content: "NR OPTICALS shop administration — subscriptions." },
+      { property: "og:title", content: "Subscriptions — OptiCare" },
+      { property: "og:description", content: "OptiCare shop administration — subscriptions." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },

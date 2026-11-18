@@ -83,13 +83,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "theme-color", content: "#172B4D" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
-      { name: "apple-mobile-web-app-title", content: "NR OPTICALS" },
-      { title: "NR OPTICALS — Premium Vision Care & Eyewear" },
+      { name: "apple-mobile-web-app-title", content: "OptiCare" },
+      { title: "OptiCare — Optical Shop & Eye Care & Eyewear" },
       {
         name: "description",
-        content: "NR OPTICALS: Computerised eye checkups, designer frames, precision lenses, and ₹20/month Care Plus vision membership.",
+        content: "OptiCare: Computerised eye checkups, designer frames, precision lenses, and ₹20/month Care Plus vision membership.",
       },
-      { property: "og:title", content: "NR OPTICALS — Premium Vision Care & Eyewear" },
+      { property: "og:title", content: "OptiCare — Optical Shop & Eye Care & Eyewear" },
       {
         property: "og:description",
         content: "Computerised eye checkups, designer frames, precision lenses, and ₹20/month Care Plus membership.",
@@ -146,8 +146,8 @@ function RootComponent() {
       navigator.serviceWorker
         .register("/sw.js")
         .then((reg) => {
-          if (reg.installing) console.log("NR OPTICALS PWA: Service worker installing");
-          else if (reg.active) console.log("NR OPTICALS PWA: Service worker active");
+          if (reg.installing) console.log("OptiCare PWA: Service worker installing");
+          else if (reg.active) console.log("OptiCare PWA: Service worker active");
         })
         .catch((err) => {
           console.debug("PWA service worker registration skipped:", err);

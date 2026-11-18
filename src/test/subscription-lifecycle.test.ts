@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { formatINR, formatPower, validPD, validateEye } from "@/lib/format";
 import type { SubscriptionStatus, Payment } from "@/lib/types";
 
-describe("NR OPTICALS Business Logic & Optical Verification", () => {
+describe("OptiCare Business Logic & Optical Verification", () => {
   it("formats Indian Rupees currency accurately", () => {
     expect(formatINR(10)).toBe("₹10");
     expect(formatINR(1250)).toBe("₹1,250");

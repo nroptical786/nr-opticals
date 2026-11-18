@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mapRazorpayStatus, verifyWebhookSignature } from "@/lib/razorpay";
 
 describe("Razorpay Integration & Security", () => {
-  it("maps provider subscription states accurately to NR OPTICALS statuses", () => {
+  it("maps provider subscription states accurately to OptiCare statuses", () => {
     expect(mapRazorpayStatus("active")).toBe("active");
     expect(mapRazorpayStatus("authenticated")).toBe("pending_auth");
     expect(mapRazorpayStatus("created")).toBe("pending_auth");

@@ -71,7 +71,7 @@ export function ReceiptDialog({ payment }: { payment: Payment }) {
           <div className="flex items-center justify-between">
             <div>
               <DialogTitle className="text-xl font-bold text-foreground">
-                NR OPTICALS Receipt
+                OptiCare Receipt
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground">
                 {settings.shopName} · {settings.address}
@@ -134,7 +134,7 @@ export function ReceiptDialog({ payment }: { payment: Payment }) {
           )}
 
           <div className="rounded-lg bg-muted/60 p-2 text-center text-[11px] text-muted-foreground">
-            Thank you for choosing NR OPTICALS. Computerized optical receipt.
+            Thank you for choosing OptiCare. Computerized optical receipt.
           </div>
         </div>
 
@@ -248,7 +248,7 @@ export function MembershipSummary({ customerId }: { customerId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-sky/20 bg-background/80 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-sky">
-            <ShieldCheck className="size-3.5" /> NR OPTICALS Care Plus
+            <ShieldCheck className="size-3.5" /> OptiCare Care Plus
           </span>
           <p className="mt-2 font-display text-3xl font-extrabold text-foreground">
             {formatINR(price)}
@@ -300,7 +300,7 @@ export function MembershipSummary({ customerId }: { customerId: string }) {
                 Cancel Membership
               </Button>
             }
-            title="Cancel NR OPTICALS Care Plus Membership?"
+            title="Cancel OptiCare Care Plus Membership?"
             description="Your membership benefits and checkup reminders will remain active until the end of your current prepaid billing cycle. No further renewals will be billed."
             confirmLabel="Confirm Cancellation"
             onConfirm={() => {
@@ -698,7 +698,7 @@ export function CustomerRecords() {
                   <span className="font-semibold text-foreground text-sm">
                     {formatDate(rx.date)}
                   </span>
-                  <span className="text-xs text-muted-foreground">NR OPTICALS Rx</span>
+                  <span className="text-xs text-muted-foreground">OptiCare Rx</span>
                 </div>
                 <PrescriptionCard rx={rx} />
               </article>
@@ -881,7 +881,7 @@ export function CustomerBenefits() {
     <>
       <PageHeader
         title="Offers & Member Benefits"
-        description="Exclusive discounts on lenses and frames for active NR OPTICALS members."
+        description="Exclusive discounts on lenses and frames for active OptiCare members."
       />
       <div className="flex items-start gap-3 rounded-2xl border border-border bg-card p-5 shadow-xs">
         <span className="grid size-8 place-items-center rounded-lg bg-sky-soft text-primary shrink-0">

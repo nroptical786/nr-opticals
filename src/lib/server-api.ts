@@ -5,7 +5,7 @@ import { verifyWebhookSignature } from "./razorpay";
 import { generateSalt, hashPin, verifyPin } from "./auth-crypto";
 
 /**
- * NR OPTICALS Server-Side API Router & Security Architecture
+ * OptiCare Server-Side API Router & Security Architecture
  * Built by Ibrahim Labs
  * Covers Server-Side PIN Authentication, HMAC Signed Sessions, Constant-Time Signatures,
  * Razorpay Subscriptions, Master Admin Pricing Governance, QR Onboarding, and DPDP Legal Compliance.
@@ -20,6 +20,14 @@ export function timingSafeEqualStr(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+export function isTestEnvironment(): boolean {
+  return (
+    process.env["NODE_ENV"] === "test" ||
+    process.env["VITEST"] === "true" ||
+    process.env["VITEST_WORKER_ID"] !== undefined
+  );
+}
+
 // Authenticated Session Model (C1 / M1)
 export interface SessionPayload {
   accountId: string;
@@ -29,13 +37,30 @@ export interface SessionPayload {
   iat: number;
 }
 
+let _ephemeralSecret: string | null = null;
+
 function getSessionSecret(): string {
-  return (
+  const secret =
+    process.env["AUTH_SESSION_SECRET"] ||
     process.env["SESSION_SECRET"] ||
-    process.env["SUPABASE_SERVICE_ROLE_KEY"] ||
-    process.env["RAZORPAY_KEY_SECRET"] ||
-    "opticare_master_session_signing_secret_2026_production"
-  );
+    process.env["SUPABASE_SERVICE_ROLE_KEY"];
+
+  if (secret) {
+    return secret;
+  }
+
+  // In production, missing AUTH_SESSION_SECRET / SESSION_SECRET must fail safely
+  if (process.env["NODE_ENV"] === "production") {
+    throw new Error(
+      "CRITICAL SECURITY CONFIGURATION ERROR: AUTH_SESSION_SECRET or SESSION_SECRET must be configured in production environment.",
+    );
+  }
+
+  // Development/Test fallback: Generate a non-deterministic ephemeral 256-bit secret in memory
+  if (!_ephemeralSecret) {
+    _ephemeralSecret = crypto.randomBytes(32).toString("hex");
+  }
+  return _ephemeralSecret;
 }
 
 export function createSessionToken(
@@ -671,7 +696,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
           receipt: `rcpt_${Date.now().toString().slice(-8)}`,
           notes: {
             customerId: body.customerId || "anonymous",
-            purpose: body.purpose || `NR OPTICALS Care Plus Membership (₹${amountINR}/mo)`,
+            purpose: body.purpose || `OptiCare Care Plus Membership (₹${amountINR}/mo)`,
             planCode: body.planCode || "opticare_monthly_20",
           },
         }),
@@ -811,7 +836,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
           const foundPlan = plansData.items.find(
             (p) =>
               p.item.amount === amountPaise &&
-              (p.item.name.includes("NR OPTICALS") || p.item.name.includes("NR OPTICALS")),
+              (p.item.name.includes("OptiCare") || p.item.name.includes("OptiCare")),
           );
           if (foundPlan) {
             planId = foundPlan.id;
@@ -828,7 +853,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
                 period: "monthly",
                 interval: 1,
                 item: {
-                  name: `NR OPTICALS Care Plus Membership (₹${activePrice}/mo)`,
+                  name: `OptiCare Care Plus Membership (₹${activePrice}/mo)`,
                   amount: amountPaise,
                   currency: "INR",
                   description:
@@ -1061,7 +1086,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
           .insert({
             customer_id: body.customerId,
             amount_inr: amount,
-            purpose: body.purpose || "NR OPTICALS Care Plus Membership (₹20/mo)",
+            purpose: body.purpose || "OptiCare Care Plus Membership (₹20/mo)",
             billing_period: currentBillingPeriod,
             status: "paid",
             provider_payment_id: body.razorpay_payment_id,
@@ -1348,12 +1373,22 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
 
       const supabase = createServerSupabaseClient();
       if (!supabase) {
+        if (!isTestEnvironment()) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: "Backend database service is not configured or unavailable.",
+              code: "DATABASE_UNAVAILABLE",
+            }),
+            { status: 503, headers: { "content-type": "application/json" } },
+          );
+        }
         return new Response(
           JSON.stringify({
             activeSubscribers: 0,
-            mrr: 0,
             pastDueSubscribers: 0,
             activePrice: 20,
+            mrr: 0,
           }),
           { headers: { "content-type": "application/json" } },
         );
@@ -1405,6 +1440,16 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
 
       const supabase = createServerSupabaseClient();
       if (!supabase) {
+        if (!isTestEnvironment()) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: "Backend database service is not configured or unavailable.",
+              code: "DATABASE_UNAVAILABLE",
+            }),
+            { status: 503, headers: { "content-type": "application/json" } },
+          );
+        }
         return new Response(
           JSON.stringify({
             totalCollections: 0,
@@ -2265,7 +2310,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
               .insert({
                 customer_id: custId,
                 amount_inr: amountInr,
-                purpose: "NR OPTICALS Care Plus Membership (₹20/mo)",
+                purpose: "OptiCare Care Plus Membership (₹20/mo)",
                 status: "paid",
                 provider_payment_id: payment.id,
                 reference: `PAY-${Date.now().toString().slice(-6)}`,
@@ -2321,6 +2366,16 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
 
     const supabase = createServerSupabaseClient();
     if (!supabase) {
+      if (!isTestEnvironment()) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: "Backend database service is not configured or unavailable.",
+            code: "DATABASE_UNAVAILABLE",
+          }),
+          { status: 503, headers: { "content-type": "application/json" } },
+        );
+      }
       return new Response(
         JSON.stringify({
           success: true,
@@ -2531,6 +2586,17 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
       }
 
       const supabase = createServerSupabaseClient();
+      if (!supabase && !isTestEnvironment()) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: "Backend database service is not configured or unavailable.",
+            code: "DATABASE_UNAVAILABLE",
+          }),
+          { status: 503, headers: { "content-type": "application/json" } },
+        );
+      }
+
       const customerId =
         body.id || (crypto.randomUUID ? crypto.randomUUID() : `cust_${Date.now()}`);
       const email =
@@ -2663,6 +2729,16 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
     }
 
     const supabase = createServerSupabaseClient();
+    if (!supabase && !isTestEnvironment()) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "Backend database service is not configured or unavailable.",
+          code: "DATABASE_UNAVAILABLE",
+        }),
+        { status: 503, headers: { "content-type": "application/json" } },
+      );
+    }
 
     if (request.method === "DELETE") {
       if (!isAdmin) {
@@ -2749,6 +2825,16 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
     try {
       const body = await request.json();
       const supabase = createServerSupabaseClient();
+      if (!supabase && !isTestEnvironment()) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: "Backend database service is not configured or unavailable.",
+            code: "DATABASE_UNAVAILABLE",
+          }),
+          { status: 503, headers: { "content-type": "application/json" } },
+        );
+      }
       const id = body.id || (crypto.randomUUID ? crypto.randomUUID() : `rx_${Date.now()}`);
       const row = {
         id,
@@ -2808,6 +2894,16 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
     try {
       const body = await request.json();
       const supabase = createServerSupabaseClient();
+      if (!supabase && !isTestEnvironment()) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: "Backend database service is not configured or unavailable.",
+            code: "DATABASE_UNAVAILABLE",
+          }),
+          { status: 503, headers: { "content-type": "application/json" } },
+        );
+      }
       const id = body.id || (crypto.randomUUID ? crypto.randomUUID() : `vst_${Date.now()}`);
       const row = {
         id,
@@ -2860,6 +2956,16 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         });
       }
       const supabase = createServerSupabaseClient();
+      if (!supabase && !isTestEnvironment()) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: "Backend database service is not configured or unavailable.",
+            code: "DATABASE_UNAVAILABLE",
+          }),
+          { status: 503, headers: { "content-type": "application/json" } },
+        );
+      }
       const id = body.id || (crypto.randomUUID ? crypto.randomUUID() : `appt_${Date.now()}`);
       const row = {
         id,
@@ -2924,7 +3030,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
 }
 
 /**
- * Main HTTP Entry Point for NR OPTICALS Server APIs.
+ * Main HTTP Entry Point for OptiCare Server APIs.
  * Enforces Origin validation, CORS headers, preflight responses, and security headers on every API response.
  */
 export async function handleApiRequest(

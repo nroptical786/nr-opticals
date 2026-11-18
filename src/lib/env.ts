@@ -1,5 +1,5 @@
 /**
- * NR OPTICALS Environment Variable Validation & Configuration
+ * OptiCare Environment Variable Validation & Configuration
  * Provides strict typing, runtime schema checks, and safe redaction for logs.
  */
 
@@ -40,8 +40,7 @@ export function getClientEnv(): ClientEnv {
   const procEnv = typeof process !== "undefined" ? process.env : undefined;
   const env: Record<string, unknown> = metaEnv || procEnv || {};
 
-  const supabaseUrl =
-    (env["VITE_SUPABASE_URL"] as string) || "https://mofgohnpnnlstfddemme.supabase.co";
+  const supabaseUrl = (env["VITE_SUPABASE_URL"] as string) || "";
   const supabaseAnon = (env["VITE_SUPABASE_ANON_KEY"] as string) || "";
   const supabasePub = (env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string) || undefined;
   const razorpayKey = (env["VITE_RAZORPAY_KEY_ID"] as string) || "";
@@ -74,7 +73,9 @@ export function inspectServerEnv(): {
   const serviceRoleSet = Boolean(env["SUPABASE_SERVICE_ROLE_KEY"]);
   const razorpaySecretSet = Boolean(env["RAZORPAY_KEY_SECRET"]);
   const webhookSecretSet = Boolean(env["RAZORPAY_WEBHOOK_SECRET"]);
-  const sessionSecretSet = Boolean(env["AUTH_SESSION_SECRET"]);
+  const sessionSecretSet = Boolean(
+    env["AUTH_SESSION_SECRET"] || env["SESSION_SECRET"] || env["SUPABASE_SERVICE_ROLE_KEY"],
+  );
 
   return {
     isConfigured: serviceRoleSet && razorpaySecretSet && webhookSecretSet,
@@ -86,7 +87,7 @@ export function inspectServerEnv(): {
       SUPABASE_SERVICE_ROLE_KEY: maskSecret(env["SUPABASE_SERVICE_ROLE_KEY"]),
       RAZORPAY_KEY_SECRET: maskSecret(env["RAZORPAY_KEY_SECRET"]),
       RAZORPAY_WEBHOOK_SECRET: maskSecret(env["RAZORPAY_WEBHOOK_SECRET"]),
-      AUTH_SESSION_SECRET: maskSecret(env["AUTH_SESSION_SECRET"]),
+      AUTH_SESSION_SECRET: maskSecret(env["AUTH_SESSION_SECRET"] || env["SESSION_SECRET"]),
     },
   };
 }

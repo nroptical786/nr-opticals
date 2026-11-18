@@ -7,14 +7,14 @@ export const Route = createFileRoute("/_site/register")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { title: "In-Store Account Activation — NR OPTICALS" },
+      { title: "In-Store Account Activation — OptiCare" },
       {
         name: "description",
         content:
-          "NR OPTICALS optical accounts are created and verified in-store by authorized store personnel.",
+          "OptiCare optical accounts are created and verified in-store by authorized store personnel.",
       },
-      { property: "og:title", content: "In-Store Account Activation — NR OPTICALS" },
-      { property: "og:description", content: "NR OPTICALS in-store onboarding notice." },
+      { property: "og:title", content: "In-Store Account Activation — OptiCare" },
+      { property: "og:description", content: "OptiCare in-store onboarding notice." },
     ],
   }),
   component: RegisterNoticePage,
@@ -49,7 +49,7 @@ function RegisterNoticePage() {
           </p>
           <ol className="list-decimal list-inside space-y-2 text-muted-foreground">
             <li>
-              <strong className="text-foreground">Visit NR OPTICALS:</strong> Our certified store
+              <strong className="text-foreground">Visit OptiCare:</strong> Our certified store
               technicians record your refraction and create your account.
             </li>
             <li>

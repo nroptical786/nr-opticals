@@ -149,7 +149,7 @@ export function CustomerQrModal({ customer, open, onOpenChange }: CustomerQrModa
       <!DOCTYPE html>
       <html>
         <head>
-          <title>NR OPTICALS Access Pass — ${customer.name}</title>
+          <title>OptiCare Access Pass — ${customer.name}</title>
           <style>
             body {
               font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -235,7 +235,7 @@ export function CustomerQrModal({ customer, open, onOpenChange }: CustomerQrModa
         </head>
         <body>
           <div class="card">
-            <div class="brand">NR OPTICALS</div>
+            <div class="brand">OptiCare</div>
             <div class="subtitle">Digital Optical Pass & Membership</div>
             <div class="qr-wrap">
               <img src="${qrUrl}" alt="Activation QR" />
@@ -250,7 +250,7 @@ export function CustomerQrModal({ customer, open, onOpenChange }: CustomerQrModa
                 <li>Set your 6-digit PIN & claim Care Plus benefits</li>
               </ol>
             </div>
-            <div class="footer">NR OPTICALS · Powered by Ibrahim Labs</div>
+            <div class="footer">OptiCare · Powered by Ibrahim Labs</div>
           </div>
           <script>
             window.onload = function() {

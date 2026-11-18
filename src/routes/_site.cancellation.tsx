@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/_site/cancellation")({
   head: () => ({
     meta: [
-      { title: "Membership Billing, Cancellation & Refund Policy — NR OPTICALS" },
+      { title: "Membership Billing, Cancellation & Refund Policy — OptiCare" },
       {
         name: "description",
         content:
@@ -36,7 +36,7 @@ function CancellationPage() {
         </span>
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Billing, Cancellation & Refunds</h1>
-          <p className="text-sm text-muted-foreground">NR OPTICALS ₹20/Month Membership Plan</p>
+          <p className="text-sm text-muted-foreground">OptiCare ₹20/Month Membership Plan</p>
         </div>
       </div>
 
@@ -44,7 +44,7 @@ function CancellationPage() {
         <section className="space-y-3">
           <h2 className="text-lg font-semibold text-foreground">1. Membership Plan Overview</h2>
           <p className="text-muted-foreground">
-            The NR OPTICALS Care Plus membership is billed at <strong>₹20 per month</strong> (inclusive
+            The OptiCare Care Plus membership is billed at <strong>₹20 per month</strong> (inclusive
             of applicable taxes). It includes:
           </p>
           <ul className="space-y-2 text-muted-foreground">

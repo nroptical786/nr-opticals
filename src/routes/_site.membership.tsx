@@ -6,13 +6,13 @@ export const Route = createFileRoute("/_site/membership")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { title: "Membership ₹20/month — NR OPTICALS" },
+      { title: "Membership ₹20/month — OptiCare" },
       {
         name: "description",
         content:
-          "Join NR OPTICALS membership for ₹20 a month: free checkups, member offers and saved eye records.",
+          "Join OptiCare membership for ₹20 a month: free checkups, member offers and saved eye records.",
       },
-      { property: "og:title", content: "Membership ₹20/month — NR OPTICALS" },
+      { property: "og:title", content: "Membership ₹20/month — OptiCare" },
       {
         property: "og:description",
         content: "Free checkups, member offers and saved eye records for ₹20/month.",

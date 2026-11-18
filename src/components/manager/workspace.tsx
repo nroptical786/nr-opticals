@@ -15,7 +15,7 @@ import {
   Menu,
   ShieldAlert,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Logo, OfflineNotice } from "@/components/shared";
@@ -46,6 +46,22 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
   const s = useStore();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted) {
+    return (
+      <div className="container-page flex min-h-screen flex-col items-center justify-center gap-4 text-center p-6">
+        <div className="flex flex-col items-center gap-3">
+          <div className="size-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          <p className="text-xs text-muted-foreground font-medium">Loading workspace...</p>
+        </div>
+      </div>
+    );
+  }
 
   // Authorization check: master_admin has administrative privileges
   const isAuthorized =
@@ -82,10 +98,10 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
     return (
       <div className="container-page flex min-h-screen flex-col items-center justify-center gap-4 text-center p-6">
         <div className="relative mb-2 flex size-24 items-center justify-center rounded-[24px] bg-gradient-to-br from-sky-500 via-sky-600 to-slate-900 p-3.5 shadow-xl ring-1 ring-white/10 dark:bg-card">
-          <img src="/nr-opticals-logo.svg" alt="NR OPTICALS" className="size-full object-contain" />
+          <img src="/opticare-logo.png" alt="OptiCare" className="size-full object-contain" />
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          {kind === "admin" ? "NR OPTICALS Shop Manager" : "NR OPTICALS Customer Portal"}
+          {kind === "admin" ? "OptiCare Shop Manager" : "OptiCare Customer Portal"}
         </h1>
         <p className="max-w-md text-sm text-muted-foreground leading-relaxed">
           You are currently in guest mode. Please sign in to access your{" "}
@@ -210,7 +226,7 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
             <div className="flex items-center gap-2.5">
               <img
                 src="/nr-opticals-logo.svg"
-                alt="NR OPTICALS"
+                alt="OptiCare"
                 className="size-7 rounded-lg object-contain bg-gradient-to-br from-sky-500 to-slate-900 p-0.5 shadow-2xs ring-1 ring-sky-500/20"
                 width={28}
                 height={28}

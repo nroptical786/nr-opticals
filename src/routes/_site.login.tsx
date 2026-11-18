@@ -33,15 +33,15 @@ export const Route = createFileRoute("/_site/login")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { title: "Sign In — NR OPTICALS" },
+      { title: "Sign In — OptiCare" },
       {
         name: "description",
-        content: "Sign in with your NR OPTICALS account ID or registered mobile and 6-digit PIN.",
+        content: "Sign in with your OptiCare account ID or registered mobile and 6-digit PIN.",
       },
-      { property: "og:title", content: "Sign In — NR OPTICALS" },
+      { property: "og:title", content: "Sign In — OptiCare" },
       {
         property: "og:description",
-        content: "Secure 6-digit PIN mobile authentication for NR OPTICALS.",
+        content: "Secure 6-digit PIN mobile authentication for OptiCare.",
       },
     ],
   }),
@@ -131,7 +131,7 @@ function ForgotPinDialog() {
                 <p className="font-semibold text-warning">Account verification</p>
                 <p className="text-[11px] text-muted-foreground">
                   If this account exists, recovery can be initiated by contacting your Shop
-                  Administrator or visiting NR OPTICALS in person.
+                  Administrator or visiting OptiCare in person.
                 </p>
               </div>
             )}
@@ -139,7 +139,7 @@ function ForgotPinDialog() {
             <div className="rounded-xl border border-border bg-secondary/50 p-3 space-y-1 text-[11px]">
               <p className="font-bold text-foreground">In-Store Reset Support:</p>
               <p>
-                Visit the NR OPTICALS shop counter with your registered mobile phone. Your store
+                Visit the OptiCare shop counter with your registered mobile phone. Your store
                 administrator will verify your optical record and issue a secure single-use PIN
                 reset.
               </p>
@@ -276,7 +276,7 @@ function LoginPage() {
         return;
       }
 
-      toast.success("New PIN established successfully! Welcome to NR OPTICALS.");
+      toast.success("New PIN established successfully! Welcome to OptiCare.");
       const role = mustChangePinAccount.role;
       setMustChangePinAccount(null);
 
@@ -301,8 +301,8 @@ function LoginPage() {
           <Link to="/" className="group mb-3 transition-transform duration-200 active:scale-95">
             <div className="flex size-18 sm:size-20 items-center justify-center rounded-[22px] bg-gradient-to-br from-sky-500 via-sky-600 to-slate-900 p-2.5 shadow-md ring-1 ring-white/10">
               <img
-                src="/nr-opticals-logo.svg"
-                alt="NR OPTICALS"
+                src="/opticare-logo.png"
+                alt="OptiCare"
                 className="size-full object-contain"
                 width={80}
                 height={80}
@@ -310,7 +310,7 @@ function LoginPage() {
             </div>
           </Link>
           <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Welcome to NR <span className="text-primary font-black">OPTICALS</span>
+            Welcome to Opti<span className="text-primary font-black">Care</span>
           </h1>
           <p className="mt-1 text-xs text-muted-foreground sm:text-sm">Sign in to continue.</p>
         </div>
@@ -442,7 +442,7 @@ function LoginPage() {
           {/* Secure Optical Provisioning Notice */}
           <div className="mt-5 border-t border-border/70 pt-4 text-center">
             <p className="text-xs text-muted-foreground leading-relaxed">
-              New customer? NR OPTICALS accounts are provisioned exclusively at the shop counter with
+              New customer? OptiCare accounts are provisioned exclusively at the shop counter with
               your optical pass QR code.
             </p>
           </div>

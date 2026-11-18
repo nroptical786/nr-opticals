@@ -89,8 +89,8 @@ export function BrandLogo({
       {showWordmark && (
         <div className="flex flex-col leading-none">
           <div className="flex items-center gap-1">
-            <span className="font-extrabold tracking-tight text-foreground">NR</span>
-            <span className="font-black tracking-wide text-primary">OPTICALS</span>
+            <span className="font-extrabold tracking-tight text-foreground">Opti</span>
+            <span className="font-black tracking-wide text-primary">Care</span>
           </div>
           <span
             className={cn(
@@ -98,7 +98,7 @@ export function BrandLogo({
               sizeMap.sub,
             )}
           >
-            Vision Wellness
+            Optical Shop & Eye Care
           </span>
         </div>
       )}
@@ -125,7 +125,7 @@ export function BrandBadge({ size = 96, className }: { size?: number; className?
       )}
       style={{ width: size, height: size }}
     >
-      <img src="/nr-opticals-logo.svg" alt="NR OPTICALS" className="size-full object-contain" />
+      <img src="/opticare-logo.png" alt="OptiCare" className="size-full object-contain" />
     </div>
   );
 }

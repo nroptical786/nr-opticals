@@ -27,13 +27,13 @@ export const Route = createFileRoute("/_site/")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { title: "NR OPTICALS — Premium Vision Care" },
+      { title: "OptiCare — Optical Shop & Eye Care" },
       {
         name: "description",
         content:
           "Friendly computerized eye checkups, quality frames & lenses, and ₹20/month membership with member perks.",
       },
-      { property: "og:title", content: "NR OPTICALS — Premium Vision Care" },
+      { property: "og:title", content: "OptiCare — Optical Shop & Eye Care" },
       {
         property: "og:description",
         content: "Eye checkups, frames, lenses and ₹20/month membership.",
@@ -58,7 +58,7 @@ function Home() {
         <section className="relative overflow-hidden bg-card">
           <img
             src={heroImg}
-            alt="Eyeglass frames on display in NR OPTICALS shop"
+            alt="Eyeglass frames on display in OptiCare shop"
             width={1600}
             height={1104}
             className="hero-image"
@@ -69,7 +69,7 @@ function Home() {
               <div className="flex items-center gap-3.5 mb-5">
                 <img
                   src="/nr-opticals-logo.svg"
-                  alt="NR OPTICALS"
+                  alt="OptiCare"
                   className="size-16 sm:size-20 shrink-0 rounded-[20px] bg-gradient-to-br from-sky-500 via-sky-600 to-slate-900 p-2 shadow-lg ring-1 ring-white/10 object-contain"
                   width={80}
                   height={80}
@@ -80,7 +80,7 @@ function Home() {
                     <span>EYE CARE · SPECTACLES · {formatINR(settings.membershipPrice)}/MO</span>
                   </div>
                   <p className="text-xs text-muted-foreground font-medium">
-                    NR OPTICALS — Premium Vision Care
+                    OptiCare — Optical Shop & Eye Care
                   </p>
                 </div>
               </div>
@@ -163,7 +163,7 @@ function Home() {
         {/* Membership Card Section */}
         <section className="container-page py-16 text-center">
           <div className="mx-auto max-w-2xl">
-            <SectionTitle eyebrow="NR OPTICALS Care Plus" title="Small fee. Big optical benefits." />
+            <SectionTitle eyebrow="OptiCare Care Plus" title="Small fee. Big optical benefits." />
           </div>
           <MembershipCard />
         </section>
@@ -197,7 +197,7 @@ function Home() {
                   <div className="flex items-start gap-3">
                     <MapPin className="mt-1 size-5 shrink-0 text-primary" />
                     <div>
-                      <p className="font-semibold text-foreground">NR OPTICALS Clinic & Store</p>
+                      <p className="font-semibold text-foreground">OptiCare Clinic & Store</p>
                       <p className="mt-0.5">{settings.address}</p>
                     </div>
                   </div>
