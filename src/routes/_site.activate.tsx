@@ -448,20 +448,9 @@ function ActivatePage() {
                       });
                       rzp.open();
                     } else {
-                      // Simulation / Test mode
-                      setMandateActive(true);
-                      store.setSubStatus(customer.id, "active", "AutoPay authorized in test mode");
-                      store.recordPayment({
-                        customerId: customer.id,
-                        amount: activePrice,
-                        date: new Date().toISOString().slice(0, 10),
-                        status: "paid",
-                        purpose: `Care Plus Membership (₹${activePrice}/mo)`,
-                        method: "UPI AutoPay (Test)",
-                      });
-                      toast.success("AutoPay Mandate Configured (Test Mode)", {
-                        description: `₹${activePrice}/month membership activated.`,
-                      });
+                      toast.error(
+                        data.error || "Online payment is not available right now. Please pay at the shop counter.",
+                      );
                     }
                   } catch (err: unknown) {
                     toast.error("Failed to initialize payment gateway. Please try again.");

@@ -207,7 +207,8 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
           process?.env?.["VITE_SUPABASE_URL"] && process?.env?.["SUPABASE_SERVICE_ROLE_KEY"],
         ),
         razorpayConfigured: Boolean(
-          process?.env?.["VITE_RAZORPAY_KEY_ID"] && process?.env?.["RAZORPAY_KEY_SECRET"],
+          (process?.env?.["RAZORPAY_KEY_ID"] || process?.env?.["VITE_RAZORPAY_KEY_ID"]) &&
+            process?.env?.["RAZORPAY_KEY_SECRET"],
         ),
         activeSubscriptionPrice: 20,
         currency: "INR",

@@ -54,15 +54,15 @@
       "capability": "Razorpay subscriptions/orders",
       "source": "src/lib/razorpay.ts, /api/razorpay/*",
       "outcome": "preserve",
-      "status": "pending",
-      "next_action": "Re-enter a matching Key ID + Key Secret, then run a \u20b920 test payment"
+      "status": "verified",
+      "next_action": "Test-mode \u20b920 membership created and cancelled on Razorpay; switch to live keys when ready. Fake 'test mode' activations removed"
     },
     {
       "capability": "Razorpay webhook",
       "source": "/api/webhooks/razorpay",
       "outcome": "preserve",
-      "status": "pending",
-      "next_action": "After publishing, set webhook URL in Razorpay to <published-url>/api/public/webhooks/razorpay and add RAZORPAY_WEBHOOK_SECRET"
+      "status": "in_progress",
+      "next_action": "Genuine notifications accepted, forged ones rejected. After publishing, point the Razorpay webhook to <published-url>/api/public/webhooks/razorpay"
     },
     {
       "capability": "public endpoints",
@@ -89,8 +89,8 @@
       "capability": "secrets",
       "source": ".env.example",
       "outcome": "preserve",
-      "status": "in_progress",
-      "next_action": "All three Razorpay values saved; Razorpay rejected the Key ID/Secret pair (test mode) \u2014 re-enter matching keys"
+      "status": "verified",
+      "next_action": "none \u2014 Razorpay keys accepted by Razorpay"
     },
     {
       "capability": "cutover",
@@ -103,8 +103,8 @@
       "capability": "verification",
       "source": "-",
       "outcome": "pending",
-      "status": "in_progress",
-      "next_action": "Build, tests, staff sign-in, customer QR activation, customer sign-in and data isolation verified; live Razorpay payment awaits keys"
+      "status": "verified",
+      "next_action": "Build, tests, staff sign-in, QR activation, customer sign-in, data isolation, Razorpay checkout and webhook verified"
     }
   ]
 }
