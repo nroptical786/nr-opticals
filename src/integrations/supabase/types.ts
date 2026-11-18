@@ -16,7 +16,6 @@ export type Database = {
     Tables: {
       accounts: {
         Row: {
-          auth_user_id: string | null
           created_at: string
           customer_id: string | null
           failed_attempts: number
@@ -25,14 +24,13 @@ export type Database = {
           mobile: string
           must_change_pin: boolean
           name: string
-          pin_hash: string | null
+          pin_hash: string
           role: Database["public"]["Enums"]["user_role"]
-          salt: string | null
+          salt: string
           status: Database["public"]["Enums"]["account_status"]
           updated_at: string
         }
         Insert: {
-          auth_user_id?: string | null
           created_at?: string
           customer_id?: string | null
           failed_attempts?: number
@@ -41,14 +39,13 @@ export type Database = {
           mobile: string
           must_change_pin?: boolean
           name: string
-          pin_hash?: string | null
+          pin_hash: string
           role?: Database["public"]["Enums"]["user_role"]
-          salt?: string | null
+          salt: string
           status?: Database["public"]["Enums"]["account_status"]
           updated_at?: string
         }
         Update: {
-          auth_user_id?: string | null
           created_at?: string
           customer_id?: string | null
           failed_attempts?: number
@@ -57,9 +54,9 @@ export type Database = {
           mobile?: string
           must_change_pin?: boolean
           name?: string
-          pin_hash?: string | null
+          pin_hash?: string
           role?: Database["public"]["Enums"]["user_role"]
-          salt?: string | null
+          salt?: string
           status?: Database["public"]["Enums"]["account_status"]
           updated_at?: string
         }
@@ -165,50 +162,6 @@ export type Database = {
           {
             foreignKeyName: "audit_logs_target_customer_id_fkey"
             columns: ["target_customer_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      checkup_requests: {
-        Row: {
-          created_at: string
-          customer_id: string | null
-          handled_at: string | null
-          id: string
-          name: string
-          notes: string | null
-          phone: string
-          preferred_time: string | null
-          status: string
-        }
-        Insert: {
-          created_at?: string
-          customer_id?: string | null
-          handled_at?: string | null
-          id?: string
-          name: string
-          notes?: string | null
-          phone: string
-          preferred_time?: string | null
-          status?: string
-        }
-        Update: {
-          created_at?: string
-          customer_id?: string | null
-          handled_at?: string | null
-          id?: string
-          name?: string
-          notes?: string | null
-          phone?: string
-          preferred_time?: string | null
-          status?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "checkup_requests_customer_id_fkey"
-            columns: ["customer_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -585,6 +538,916 @@ export type Database = {
           },
         ]
       }
+      nr_appointments: {
+        Row: {
+          appointment_date: string
+          appointment_time: string
+          cancellation_reason: string | null
+          created_at: string
+          customer_id: string
+          id: string
+          notes: string | null
+          service_type: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          appointment_date: string
+          appointment_time: string
+          cancellation_reason?: string | null
+          created_at?: string
+          customer_id: string
+          id?: string
+          notes?: string | null
+          service_type?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          appointment_date?: string
+          appointment_time?: string
+          cancellation_reason?: string | null
+          created_at?: string
+          customer_id?: string
+          id?: string
+          notes?: string | null
+          service_type?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nr_appointments_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "nr_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nr_audit_logs: {
+        Row: {
+          action: string
+          actor_email: string | null
+          actor_id: string | null
+          actor_role: string
+          change_summary: string | null
+          correlation_id: string | null
+          created_at: string
+          id: string
+          ip_address: string | null
+          new_state: Json | null
+          previous_state: Json | null
+          target_id: string | null
+          target_table: string
+          user_agent: string | null
+        }
+        Insert: {
+          action: string
+          actor_email?: string | null
+          actor_id?: string | null
+          actor_role?: string
+          change_summary?: string | null
+          correlation_id?: string | null
+          created_at?: string
+          id?: string
+          ip_address?: string | null
+          new_state?: Json | null
+          previous_state?: Json | null
+          target_id?: string | null
+          target_table: string
+          user_agent?: string | null
+        }
+        Update: {
+          action?: string
+          actor_email?: string | null
+          actor_id?: string | null
+          actor_role?: string
+          change_summary?: string | null
+          correlation_id?: string | null
+          created_at?: string
+          id?: string
+          ip_address?: string | null
+          new_state?: Json | null
+          previous_state?: Json | null
+          target_id?: string | null
+          target_table?: string
+          user_agent?: string | null
+        }
+        Relationships: []
+      }
+      nr_business_settings: {
+        Row: {
+          description: string | null
+          id: string
+          setting_key: string
+          setting_value: Json
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          description?: string | null
+          id?: string
+          setting_key: string
+          setting_value: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          description?: string | null
+          id?: string
+          setting_key?: string
+          setting_value?: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      nr_grievances: {
+        Row: {
+          category: string
+          created_at: string
+          customer_id: string
+          description: string
+          id: string
+          resolution_notes: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          status: string
+          subject: string
+          ticket_number: string
+          updated_at: string
+        }
+        Insert: {
+          category?: string
+          created_at?: string
+          customer_id: string
+          description: string
+          id?: string
+          resolution_notes?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+          subject: string
+          ticket_number: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          customer_id?: string
+          description?: string
+          id?: string
+          resolution_notes?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+          subject?: string
+          ticket_number?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nr_grievances_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "nr_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nr_legal_consents: {
+        Row: {
+          accepted: boolean
+          accepted_at_ist: string
+          consent_type: string
+          created_at: string
+          customer_id: string
+          id: string
+          ip_address: string | null
+          policy_slug: string
+          policy_version: string
+          timestamp_utc: string
+          user_agent: string | null
+          withdrawal_at: string | null
+          withdrawal_reason: string | null
+        }
+        Insert: {
+          accepted?: boolean
+          accepted_at_ist: string
+          consent_type: string
+          created_at?: string
+          customer_id: string
+          id?: string
+          ip_address?: string | null
+          policy_slug: string
+          policy_version: string
+          timestamp_utc?: string
+          user_agent?: string | null
+          withdrawal_at?: string | null
+          withdrawal_reason?: string | null
+        }
+        Update: {
+          accepted?: boolean
+          accepted_at_ist?: string
+          consent_type?: string
+          created_at?: string
+          customer_id?: string
+          id?: string
+          ip_address?: string | null
+          policy_slug?: string
+          policy_version?: string
+          timestamp_utc?: string
+          user_agent?: string | null
+          withdrawal_at?: string | null
+          withdrawal_reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nr_legal_consents_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "nr_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nr_membership_plans: {
+        Row: {
+          benefits: Json
+          billing_interval: string
+          created_at: string
+          description: string
+          effective_date: string
+          id: string
+          is_active: boolean
+          name: string
+          plan_code: string
+          price_inr: number
+          razorpay_plan_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          benefits?: Json
+          billing_interval?: string
+          created_at?: string
+          description?: string
+          effective_date?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          plan_code?: string
+          price_inr?: number
+          razorpay_plan_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          benefits?: Json
+          billing_interval?: string
+          created_at?: string
+          description?: string
+          effective_date?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          plan_code?: string
+          price_inr?: number
+          razorpay_plan_id?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      nr_notifications: {
+        Row: {
+          action_url: string | null
+          created_at: string
+          id: string
+          is_read: boolean
+          message: string
+          title: string
+          type: string
+          user_id: string
+        }
+        Insert: {
+          action_url?: string | null
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          message: string
+          title: string
+          type: string
+          user_id: string
+        }
+        Update: {
+          action_url?: string | null
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          message?: string
+          title?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nr_notifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "nr_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nr_offers: {
+        Row: {
+          code: string
+          created_at: string
+          description: string
+          discount_type: string
+          discount_value: number
+          id: string
+          is_active: boolean
+          is_member_only: boolean
+          title: string
+          valid_from: string
+          valid_until: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          description: string
+          discount_type: string
+          discount_value?: number
+          id?: string
+          is_active?: boolean
+          is_member_only?: boolean
+          title: string
+          valid_from?: string
+          valid_until: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          description?: string
+          discount_type?: string
+          discount_value?: number
+          id?: string
+          is_active?: boolean
+          is_member_only?: boolean
+          title?: string
+          valid_from?: string
+          valid_until?: string
+        }
+        Relationships: []
+      }
+      nr_orders: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          customer_id: string
+          id: string
+          invoice_url: string | null
+          items: Json
+          notes: string | null
+          order_number: string
+          order_status: string
+          payment_status: string
+          total_amount: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          customer_id: string
+          id?: string
+          invoice_url?: string | null
+          items?: Json
+          notes?: string | null
+          order_number: string
+          order_status?: string
+          payment_status?: string
+          total_amount?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string
+          id?: string
+          invoice_url?: string | null
+          items?: Json
+          notes?: string | null
+          order_number?: string
+          order_status?: string
+          payment_status?: string
+          total_amount?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nr_orders_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "nr_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nr_payments: {
+        Row: {
+          amount_inr: number
+          billing_cycle_end: string | null
+          billing_cycle_start: string | null
+          created_at: string
+          currency: string
+          customer_id: string
+          error_code: string | null
+          error_description: string | null
+          id: string
+          metadata: Json | null
+          payment_method: string | null
+          razorpay_order_id: string | null
+          razorpay_payment_id: string | null
+          razorpay_signature: string | null
+          receipt_number: string
+          status: string
+          subscription_id: string | null
+        }
+        Insert: {
+          amount_inr?: number
+          billing_cycle_end?: string | null
+          billing_cycle_start?: string | null
+          created_at?: string
+          currency?: string
+          customer_id: string
+          error_code?: string | null
+          error_description?: string | null
+          id?: string
+          metadata?: Json | null
+          payment_method?: string | null
+          razorpay_order_id?: string | null
+          razorpay_payment_id?: string | null
+          razorpay_signature?: string | null
+          receipt_number: string
+          status?: string
+          subscription_id?: string | null
+        }
+        Update: {
+          amount_inr?: number
+          billing_cycle_end?: string | null
+          billing_cycle_start?: string | null
+          created_at?: string
+          currency?: string
+          customer_id?: string
+          error_code?: string | null
+          error_description?: string | null
+          id?: string
+          metadata?: Json | null
+          payment_method?: string | null
+          razorpay_order_id?: string | null
+          razorpay_payment_id?: string | null
+          razorpay_signature?: string | null
+          receipt_number?: string
+          status?: string
+          subscription_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nr_payments_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "nr_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nr_payments_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "nr_subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nr_policy_versions: {
+        Row: {
+          content_markdown: string
+          created_at: string
+          document_hash: string
+          effective_date: string
+          id: string
+          is_current: boolean
+          slug: string
+          title: string
+          version: string
+        }
+        Insert: {
+          content_markdown: string
+          created_at?: string
+          document_hash: string
+          effective_date?: string
+          id?: string
+          is_current?: boolean
+          slug: string
+          title: string
+          version: string
+        }
+        Update: {
+          content_markdown?: string
+          created_at?: string
+          document_hash?: string
+          effective_date?: string
+          id?: string
+          is_current?: boolean
+          slug?: string
+          title?: string
+          version?: string
+        }
+        Relationships: []
+      }
+      nr_prescriptions: {
+        Row: {
+          attachment_url: string | null
+          clinical_notes: string | null
+          created_at: string
+          created_by: string | null
+          customer_id: string
+          follow_up_recommendation: string | null
+          id: string
+          left_eye_os: Json
+          near_addition_add: string | null
+          optometrist_name: string
+          prescription_date: string
+          pupillary_distance_pd: number | null
+          right_eye_od: Json
+          updated_at: string
+        }
+        Insert: {
+          attachment_url?: string | null
+          clinical_notes?: string | null
+          created_at?: string
+          created_by?: string | null
+          customer_id: string
+          follow_up_recommendation?: string | null
+          id?: string
+          left_eye_os?: Json
+          near_addition_add?: string | null
+          optometrist_name?: string
+          prescription_date?: string
+          pupillary_distance_pd?: number | null
+          right_eye_od?: Json
+          updated_at?: string
+        }
+        Update: {
+          attachment_url?: string | null
+          clinical_notes?: string | null
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string
+          follow_up_recommendation?: string | null
+          id?: string
+          left_eye_os?: Json
+          near_addition_add?: string | null
+          optometrist_name?: string
+          prescription_date?: string
+          pupillary_distance_pd?: number | null
+          right_eye_od?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nr_prescriptions_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "nr_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nr_products: {
+        Row: {
+          brand: string
+          category: string
+          created_at: string
+          description: string | null
+          id: string
+          is_active: boolean
+          min_stock_alert: number
+          name: string
+          purchase_price: number
+          selling_price: number
+          sku: string
+          stock_quantity: number
+          updated_at: string
+        }
+        Insert: {
+          brand: string
+          category: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          min_stock_alert?: number
+          name: string
+          purchase_price?: number
+          selling_price?: number
+          sku: string
+          stock_quantity?: number
+          updated_at?: string
+        }
+        Update: {
+          brand?: string
+          category?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          min_stock_alert?: number
+          name?: string
+          purchase_price?: number
+          selling_price?: number
+          sku?: string
+          stock_quantity?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      nr_profiles: {
+        Row: {
+          address: string | null
+          created_at: string
+          date_of_birth: string | null
+          email: string | null
+          failed_pin_attempts: number
+          full_name: string
+          id: string
+          metadata: Json | null
+          mobile_number: string
+          pin_hash: string | null
+          pin_locked_until: string | null
+          pin_salt: string | null
+          role: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          address?: string | null
+          created_at?: string
+          date_of_birth?: string | null
+          email?: string | null
+          failed_pin_attempts?: number
+          full_name: string
+          id: string
+          metadata?: Json | null
+          mobile_number: string
+          pin_hash?: string | null
+          pin_locked_until?: string | null
+          pin_salt?: string | null
+          role?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          date_of_birth?: string | null
+          email?: string | null
+          failed_pin_attempts?: number
+          full_name?: string
+          id?: string
+          metadata?: Json | null
+          mobile_number?: string
+          pin_hash?: string | null
+          pin_locked_until?: string | null
+          pin_salt?: string | null
+          role?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      nr_qr_tokens: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          customer_id: string | null
+          customer_metadata: Json | null
+          expires_at: string
+          id: string
+          is_used: boolean
+          token: string
+          used_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string | null
+          customer_metadata?: Json | null
+          expires_at: string
+          id?: string
+          is_used?: boolean
+          token: string
+          used_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string | null
+          customer_metadata?: Json | null
+          expires_at?: string
+          id?: string
+          is_used?: boolean
+          token?: string
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nr_qr_tokens_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "nr_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nr_services: {
+        Row: {
+          created_at: string
+          description: string
+          duration_minutes: number
+          id: string
+          is_active: boolean
+          is_free_for_members: boolean
+          price_inr: number
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          description: string
+          duration_minutes?: number
+          id?: string
+          is_active?: boolean
+          is_free_for_members?: boolean
+          price_inr?: number
+          title: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          duration_minutes?: number
+          id?: string
+          is_active?: boolean
+          is_free_for_members?: boolean
+          price_inr?: number
+          title?: string
+        }
+        Relationships: []
+      }
+      nr_subscriptions: {
+        Row: {
+          cancellation_reason: string | null
+          cancelled_at: string | null
+          created_at: string
+          current_period_end: string | null
+          current_period_start: string | null
+          customer_id: string
+          failure_reason: string | null
+          id: string
+          last_payment_date: string | null
+          metadata: Json | null
+          next_billing_at: string | null
+          plan_id: string
+          razorpay_customer_id: string | null
+          razorpay_subscription_id: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          cancellation_reason?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          current_period_end?: string | null
+          current_period_start?: string | null
+          customer_id: string
+          failure_reason?: string | null
+          id?: string
+          last_payment_date?: string | null
+          metadata?: Json | null
+          next_billing_at?: string | null
+          plan_id: string
+          razorpay_customer_id?: string | null
+          razorpay_subscription_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          cancellation_reason?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          current_period_end?: string | null
+          current_period_start?: string | null
+          customer_id?: string
+          failure_reason?: string | null
+          id?: string
+          last_payment_date?: string | null
+          metadata?: Json | null
+          next_billing_at?: string | null
+          plan_id?: string
+          razorpay_customer_id?: string | null
+          razorpay_subscription_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nr_subscriptions_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "nr_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nr_subscriptions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "nr_membership_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nr_visits: {
+        Row: {
+          conducted_by: string
+          created_at: string
+          customer_id: string
+          findings: string | null
+          id: string
+          next_recommended_visit: string | null
+          purpose: string
+          visit_date: string
+        }
+        Insert: {
+          conducted_by?: string
+          created_at?: string
+          customer_id: string
+          findings?: string | null
+          id?: string
+          next_recommended_visit?: string | null
+          purpose?: string
+          visit_date?: string
+        }
+        Update: {
+          conducted_by?: string
+          created_at?: string
+          customer_id?: string
+          findings?: string | null
+          id?: string
+          next_recommended_visit?: string | null
+          purpose?: string
+          visit_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nr_visits_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "nr_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nr_webhook_events: {
+        Row: {
+          created_at: string
+          error_message: string | null
+          event_id: string
+          event_type: string
+          id: string
+          payload: Json
+          processed_at: string | null
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          error_message?: string | null
+          event_id: string
+          event_type: string
+          id?: string
+          payload: Json
+          processed_at?: string | null
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          error_message?: string | null
+          event_id?: string
+          event_type?: string
+          id?: string
+          payload?: Json
+          processed_at?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
       offers: {
         Row: {
           created_at: string
@@ -731,7 +1594,6 @@ export type Database = {
       payments: {
         Row: {
           amount_inr: number
-          billing_period: string | null
           created_at: string
           customer_id: string
           failure_reason: string | null
@@ -748,7 +1610,6 @@ export type Database = {
         }
         Insert: {
           amount_inr: number
-          billing_period?: string | null
           created_at?: string
           customer_id: string
           failure_reason?: string | null
@@ -765,7 +1626,6 @@ export type Database = {
         }
         Update: {
           amount_inr?: number
-          billing_period?: string | null
           created_at?: string
           customer_id?: string
           failure_reason?: string | null
@@ -1293,27 +2153,6 @@ export type Database = {
           },
         ]
       }
-      user_roles: {
-        Row: {
-          created_at: string
-          id: string
-          role: Database["public"]["Enums"]["app_role"]
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          role: Database["public"]["Enums"]["app_role"]
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          role?: Database["public"]["Enums"]["app_role"]
-          user_id?: string
-        }
-        Relationships: []
-      }
       videos: {
         Row: {
           category: string | null
@@ -1435,22 +2274,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      account_is_disabled: { Args: { _user_id: string }; Returns: boolean }
-      current_customer_id: { Args: never; Returns: string }
-      has_role: {
-        Args: {
-          _role: Database["public"]["Enums"]["app_role"]
-          _user_id: string
-        }
-        Returns: boolean
-      }
       is_admin: { Args: never; Returns: boolean }
       is_master_admin: { Args: never; Returns: boolean }
       is_staff: { Args: never; Returns: boolean }
+      is_supervisor: { Args: never; Returns: boolean }
+      nr_current_user_role: { Args: never; Returns: string }
+      nr_is_admin: { Args: never; Returns: boolean }
+      nr_is_master_admin: { Args: never; Returns: boolean }
     }
     Enums: {
       account_status: "active" | "disabled" | "locked"
-      app_role: "customer" | "staff" | "supervisor" | "admin" | "master_admin"
       appointment_status: "scheduled" | "completed" | "cancelled"
       payment_status: "paid" | "failed" | "pending" | "refunded"
       subscription_status:
@@ -1595,7 +2428,6 @@ export const Constants = {
   public: {
     Enums: {
       account_status: ["active", "disabled", "locked"],
-      app_role: ["customer", "staff", "supervisor", "admin", "master_admin"],
       appointment_status: ["scheduled", "completed", "cancelled"],
       payment_status: ["paid", "failed", "pending", "refunded"],
       subscription_status: [
