@@ -55,7 +55,7 @@
       "source": "src/lib/razorpay.ts, /api/razorpay/*",
       "outcome": "preserve",
       "status": "pending",
-      "next_action": "Add RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET, then run a live \u20b920 test payment"
+      "next_action": "Re-enter a matching Key ID + Key Secret, then run a \u20b920 test payment"
     },
     {
       "capability": "Razorpay webhook",
@@ -89,8 +89,8 @@
       "capability": "secrets",
       "source": ".env.example",
       "outcome": "preserve",
-      "status": "pending",
-      "next_action": "RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET via secure form"
+      "status": "in_progress",
+      "next_action": "All three Razorpay values saved; Razorpay rejected the Key ID/Secret pair (test mode) \u2014 re-enter matching keys"
     },
     {
       "capability": "cutover",
