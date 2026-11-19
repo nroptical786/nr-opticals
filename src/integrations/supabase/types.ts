@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       accounts: {
         Row: {
+          auth_user_id: string | null
           created_at: string
           customer_id: string | null
           failed_attempts: number
@@ -24,13 +25,14 @@ export type Database = {
           mobile: string
           must_change_pin: boolean
           name: string
-          pin_hash: string
+          pin_hash: string | null
           role: Database["public"]["Enums"]["user_role"]
-          salt: string
+          salt: string | null
           status: Database["public"]["Enums"]["account_status"]
           updated_at: string
         }
         Insert: {
+          auth_user_id?: string | null
           created_at?: string
           customer_id?: string | null
           failed_attempts?: number
@@ -39,13 +41,14 @@ export type Database = {
           mobile: string
           must_change_pin?: boolean
           name: string
-          pin_hash: string
+          pin_hash?: string | null
           role?: Database["public"]["Enums"]["user_role"]
-          salt: string
+          salt?: string | null
           status?: Database["public"]["Enums"]["account_status"]
           updated_at?: string
         }
         Update: {
+          auth_user_id?: string | null
           created_at?: string
           customer_id?: string | null
           failed_attempts?: number
@@ -54,9 +57,9 @@ export type Database = {
           mobile?: string
           must_change_pin?: boolean
           name?: string
-          pin_hash?: string
+          pin_hash?: string | null
           role?: Database["public"]["Enums"]["user_role"]
-          salt?: string
+          salt?: string | null
           status?: Database["public"]["Enums"]["account_status"]
           updated_at?: string
         }
@@ -2197,6 +2200,27 @@ export type Database = {
           },
         ]
       }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
       videos: {
         Row: {
           category: string | null
@@ -2335,6 +2359,13 @@ export type Database = {
           updated_at: string
         }[]
       }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
       is_admin: { Args: never; Returns: boolean }
       is_master_admin: { Args: never; Returns: boolean }
       is_staff: { Args: never; Returns: boolean }
@@ -2345,6 +2376,7 @@ export type Database = {
     }
     Enums: {
       account_status: "active" | "disabled" | "locked"
+      app_role: "customer" | "staff" | "supervisor" | "admin" | "master_admin"
       appointment_status: "scheduled" | "completed" | "cancelled"
       payment_status: "paid" | "failed" | "pending" | "refunded"
       subscription_status:
@@ -2489,6 +2521,7 @@ export const Constants = {
   public: {
     Enums: {
       account_status: ["active", "disabled", "locked"],
+      app_role: ["customer", "staff", "supervisor", "admin", "master_admin"],
       appointment_status: ["scheduled", "completed", "cancelled"],
       payment_status: ["paid", "failed", "pending", "refunded"],
       subscription_status: [
