@@ -97,7 +97,7 @@ export function AutoPayDialog({
           subscription_id: subData.subscriptionId,
           name: "NR OPTICALS",
           description: `Care Plus Membership (${formatINR(effectivePrice)}/month recurring)`,
-          image: "/nr-opticals-mark.svg",
+          image: `${window.location.origin}/icon-512.png`,
           prefill: {
             name: currentCust?.name || "",
             email: currentCust?.email || "",

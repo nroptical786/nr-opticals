@@ -74,8 +74,8 @@ function InstallLandingPage() {
       <div className="mx-auto max-w-lg">
         {/* iOS App Icon & Hero Header */}
         <div className="flex flex-col items-center text-center">
-          <div className="relative mb-5 flex size-28 items-center justify-center rounded-[28px] bg-gradient-to-br from-sky-500 via-sky-600 to-slate-900 p-3 shadow-xl ring-1 ring-white/10 dark:bg-card">
-            <img src="/nr-opticals-logo.svg" alt="NR OPTICALS" className="size-full object-contain" />
+          <div className="relative mb-5 flex size-28 items-center justify-center rounded-[28px] bg-card p-3 shadow-xl ring-1 ring-border">
+            <img src="/icon-512.png" alt="NR Optical app icon" className="size-full rounded-[20px] object-contain" />
             <div className="absolute -bottom-1 -right-1 rounded-full bg-emerald-500 p-1 text-white shadow-xs">
               <Sparkles className="size-3.5" />
             </div>

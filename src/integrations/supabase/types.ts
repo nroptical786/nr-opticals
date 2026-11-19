@@ -1641,6 +1641,7 @@ export type Database = {
       payments: {
         Row: {
           amount_inr: number
+          billing_period: string | null
           created_at: string
           customer_id: string
           failure_reason: string | null
@@ -1657,6 +1658,7 @@ export type Database = {
         }
         Insert: {
           amount_inr: number
+          billing_period?: string | null
           created_at?: string
           customer_id: string
           failure_reason?: string | null
@@ -1673,6 +1675,7 @@ export type Database = {
         }
         Update: {
           amount_inr?: number
+          billing_period?: string | null
           created_at?: string
           customer_id?: string
           failure_reason?: string | null
@@ -1899,6 +1902,7 @@ export type Database = {
       profiles: {
         Row: {
           address: string | null
+          age: number | null
           auth_user_id: string | null
           city: string | null
           created_at: string
@@ -1912,10 +1916,11 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          age?: number | null
           auth_user_id?: string | null
           city?: string | null
           created_at?: string
-          email: string
+          email?: string
           id?: string
           name: string
           notes?: string | null
@@ -1925,6 +1930,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          age?: number | null
           auth_user_id?: string | null
           city?: string | null
           created_at?: string
@@ -2035,6 +2041,7 @@ export type Database = {
       shop_settings: {
         Row: {
           address: string | null
+          closing_time: string | null
           email: string | null
           hours: string | null
           id: string
@@ -2043,14 +2050,18 @@ export type Database = {
           map_query: string | null
           membership_price: number
           membership_terms: string | null
+          opening_time: string | null
           phone: string | null
           razorpay_key_id: string | null
           shop_name: string
           tagline: string | null
           updated_at: string
+          weekly_holiday: string | null
+          whatsapp: string | null
         }
         Insert: {
           address?: string | null
+          closing_time?: string | null
           email?: string | null
           hours?: string | null
           id?: string
@@ -2059,14 +2070,18 @@ export type Database = {
           map_query?: string | null
           membership_price?: number
           membership_terms?: string | null
+          opening_time?: string | null
           phone?: string | null
           razorpay_key_id?: string | null
           shop_name?: string
           tagline?: string | null
           updated_at?: string
+          weekly_holiday?: string | null
+          whatsapp?: string | null
         }
         Update: {
           address?: string | null
+          closing_time?: string | null
           email?: string | null
           hours?: string | null
           id?: string
@@ -2075,11 +2090,14 @@ export type Database = {
           map_query?: string | null
           membership_price?: number
           membership_terms?: string | null
+          opening_time?: string | null
           phone?: string | null
           razorpay_key_id?: string | null
           shop_name?: string
           tagline?: string | null
           updated_at?: string
+          weekly_holiday?: string | null
+          whatsapp?: string | null
         }
         Relationships: []
       }
@@ -2139,6 +2157,7 @@ export type Database = {
       }
       subscriptions: {
         Row: {
+          activated_at: string | null
           cancellation_reason: string | null
           cancelled_at: string | null
           created_at: string
@@ -2154,6 +2173,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          activated_at?: string | null
           cancellation_reason?: string | null
           cancelled_at?: string | null
           created_at?: string
@@ -2169,6 +2189,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          activated_at?: string | null
           cancellation_reason?: string | null
           cancelled_at?: string | null
           created_at?: string
@@ -2346,17 +2367,21 @@ export type Database = {
         Args: never
         Returns: {
           address: string
+          closing_time: string
           email: string
           hours: string
           id: string
           map_query: string
           membership_price: number
           membership_terms: string
+          opening_time: string
           phone: string
           razorpay_key_id: string
           shop_name: string
           tagline: string
           updated_at: string
+          weekly_holiday: string
+          whatsapp: string
         }[]
       }
       has_role: {

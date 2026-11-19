@@ -299,18 +299,10 @@ function LoginPage() {
         {/* App-like Header */}
         <div className="flex flex-col items-center text-center">
           <Link to="/" className="group mb-3 transition-transform duration-200 active:scale-95">
-            <div className="flex size-18 sm:size-20 items-center justify-center rounded-[22px] bg-gradient-to-br from-sky-500 via-sky-600 to-slate-900 p-2.5 shadow-md ring-1 ring-white/10">
-              <img
-                src="/nr-opticals-logo.svg"
-                alt="NR OPTICALS"
-                className="size-full object-contain"
-                width={80}
-                height={80}
-              />
-            </div>
+            <FullBrandLogo size={88} />
           </Link>
           <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Welcome to NR <span className="text-primary font-black">OPTICALS</span>
+            Welcome to NR Optical
           </h1>
           <p className="mt-1 text-xs text-muted-foreground sm:text-sm">Sign in to continue.</p>
         </div>

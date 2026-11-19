@@ -13,6 +13,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+import { BRAND_NAME, LOGO_FULL_URL, LOGO_HORIZONTAL_URL, LOGO_MARK_URL } from "@/lib/brand";
 import { formatPower } from "@/lib/format";
 import type {
   AppointmentStatus,
@@ -30,51 +31,38 @@ export function Logo({
   size?: "sm" | "md" | "lg" | "xl";
   showWordmark?: boolean;
 }) {
-  const sizeMap = {
-    sm: { img: "size-7 rounded-lg", text: "text-base", px: 28 },
-    md: { img: "size-9 rounded-xl", text: "text-xl", px: 36 },
-    lg: { img: "size-12 rounded-2xl", text: "text-2xl", px: 48 },
-    xl: { img: "size-16 rounded-[22px]", text: "text-3xl", px: 64 },
-  }[size];
-
+  const height = { sm: 34, md: 42, lg: 52, xl: 68 }[size];
+  const src = showWordmark ? LOGO_HORIZONTAL_URL : LOGO_MARK_URL;
+  const ratio = showWordmark ? 4.83 : 2.24;
   return (
     <Link
       to="/"
-      className={cn(
-        "inline-flex items-center gap-2.5 font-display font-bold tracking-tight select-none transition-opacity hover:opacity-95",
-        sizeMap.text,
-        className,
-      )}
+      aria-label={`${BRAND_NAME} home`}
+      className={cn("inline-flex shrink-0 items-center select-none rounded-md", className)}
     >
       <img
-        src="/nr-opticals-logo.svg"
-        alt="NR OPTICALS"
-        className={cn(
-          sizeMap.img,
-          "shrink-0 object-contain shadow-2xs ring-1 ring-sky-500/20 transition-transform hover:scale-105",
-        )}
-        width={sizeMap.px}
-        height={sizeMap.px}
+        src={src}
+        alt={BRAND_NAME}
+        className="block w-auto max-w-full object-contain"
+        style={{ height }}
+        width={Math.round(height * ratio)}
+        height={height}
       />
-      {showWordmark && (
-        <span className="text-foreground font-black tracking-tight">
-          NR <span className="text-primary font-black">OPTICALS</span>
-        </span>
-      )}
     </Link>
   );
 }
 
+/** The official stacked NR Optical logo (glasses above the wordmark), never stretched. */
 export function FullBrandLogo({ className, size = 112 }: { className?: string; size?: number }) {
   return (
-    <div className={cn("flex flex-col items-center justify-center text-center", className)}>
-      <div
-        className="relative flex items-center justify-center rounded-[28px] bg-gradient-to-br from-sky-500 via-sky-600 to-slate-900 p-3.5 shadow-xl ring-1 ring-white/10 dark:bg-card"
-        style={{ width: size, height: size }}
-      >
-        <img src="/nr-opticals-logo.svg" alt="NR OPTICALS" className="size-full object-contain" />
-      </div>
-    </div>
+    <img
+      src={LOGO_FULL_URL}
+      alt={BRAND_NAME}
+      className={cn("block h-auto max-w-full object-contain", className)}
+      style={{ width: Math.round(size * 1.55) }}
+      width={Math.round(size * 1.55)}
+      height={size}
+    />
   );
 }
 
@@ -238,9 +226,7 @@ export function EmptyState({
   return (
     <div className="flex flex-col items-center rounded-2xl border border-dashed border-border/80 bg-card/40 px-6 py-10 text-center">
       {showLogo || !Icon ? (
-        <div className="mb-2 flex size-12 items-center justify-center rounded-xl bg-white p-2 shadow-xs ring-1 ring-black/5 dark:bg-card">
-          <img src="/nr-opticals-logo.svg" alt="NR OPTICALS" className="size-full object-contain" />
-        </div>
+        <img src={LOGO_MARK_URL} alt={BRAND_NAME} className="mb-2 h-10 w-auto object-contain" />
       ) : (
         <span className="grid size-10 place-items-center rounded-full bg-muted text-muted-foreground">
           <Icon className="size-5" />
