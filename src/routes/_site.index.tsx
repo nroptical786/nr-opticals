@@ -68,7 +68,7 @@ function Home() {
             <div className="fade-up max-w-xl">
               <div className="flex items-center gap-3.5 mb-5">
                 <img
-                  src="/nr-opticals-logo.svg"
+                  src="/icon-512.png"
                   alt="NR OPTICALS"
                   className="size-16 sm:size-20 shrink-0 rounded-[20px] bg-gradient-to-br from-sky-500 via-sky-600 to-slate-900 p-2 shadow-lg ring-1 ring-white/10 object-contain"
                   width={80}

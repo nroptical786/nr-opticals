@@ -1,3 +1,4 @@
+import { FullBrandLogo } from "@/components/shared";
 import { useState, useRef } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import {

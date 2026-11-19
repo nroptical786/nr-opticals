@@ -5,7 +5,7 @@ const STATIC_ASSETS = [
   "/favicon.ico",
   "/icon-192.png",
   "/icon-512.png",
-  "/opticare-logo.png",
+  "/favicon.png",
 ];
 
 // Install: Cache core static assets resiliently

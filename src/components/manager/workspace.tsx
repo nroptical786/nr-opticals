@@ -18,7 +18,8 @@ import {
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { Logo, OfflineNotice } from "@/components/shared";
+import { FullBrandLogo, Logo, OfflineNotice } from "@/components/shared";
+import { BRAND_NAME, LOGO_MARK_URL } from "@/lib/brand";
 import { MobileFloatingNav } from "@/components/mobile-floating-nav";
 import { useStore } from "@/lib/store";
 

@@ -27,7 +27,7 @@ export function Logo({
   size = "md",
   showWordmark = true,
 }: {
-  className?: string;
+  className?: string | undefined;
   size?: "sm" | "md" | "lg" | "xl";
   showWordmark?: boolean;
 }) {
@@ -53,7 +53,7 @@ export function Logo({
 }
 
 /** The official stacked NR Optical logo (glasses above the wordmark), never stretched. */
-export function FullBrandLogo({ className, size = 112 }: { className?: string; size?: number }) {
+export function FullBrandLogo({ className, size = 112 }: { className?: string | undefined; size?: number }) {
   return (
     <img
       src={LOGO_FULL_URL}
