@@ -361,9 +361,24 @@ function useAppState() {
           }
         }
 
-        // Base public records: shop_settings, offers, videos
+        // Base public records: shop_settings, offers, videos.
+        // Staff read the full settings row; everyone else gets only the public
+        // shop details through get_public_shop_settings (internal settings stay hidden).
+        const isStaffRole = data.role === "admin" || data.role === "master_admin";
+        const loadSettings = (): PromiseLike<{ data: Record<string, unknown> | null }> =>
+          isStaffRole
+            ? supabase!.from("shop_settings").select("*").limit(1).maybeSingle()
+            : (
+                supabase as unknown as {
+                  rpc: (fn: string) => {
+                    maybeSingle: () => PromiseLike<{ data: Record<string, unknown> | null }>;
+                  };
+                }
+              )
+                .rpc("get_public_shop_settings")
+                .maybeSingle();
         const [{ data: sett }, { data: offs }, { data: vids }] = await Promise.all([
-          supabase!.from("shop_settings").select("*").limit(1).maybeSingle(),
+          loadSettings(),
           supabase!.from("offers").select("*").order("created_at", { ascending: false }),
           supabase!.from("videos").select("*").order("display_order", { ascending: true }),
         ]);

@@ -2274,6 +2274,23 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_public_shop_settings: {
+        Args: never
+        Returns: {
+          address: string
+          email: string
+          hours: string
+          id: string
+          map_query: string
+          membership_price: number
+          membership_terms: string
+          phone: string
+          razorpay_key_id: string
+          shop_name: string
+          tagline: string
+          updated_at: string
+        }[]
+      }
       is_admin: { Args: never; Returns: boolean }
       is_master_admin: { Args: never; Returns: boolean }
       is_staff: { Args: never; Returns: boolean }
