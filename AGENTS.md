@@ -35,3 +35,4 @@ use the editor.
 - Roles live in `public.user_roles` and are synced from `accounts.role` on the server; never trust role headers or body fields. Why: client-supplied roles were the main privilege-escalation risk in the original app.
 - Privileged app actions go through `/api/*` handled by `src/lib/server-api.server.ts`, which re-checks the bearer session on every call; the browser attaches it via `apiFetch`. Why: one audited entry point for staff and payment actions.
 - Customer QR links must use a publicly reachable origin (`src/lib/app-url.ts`); never localhost or the editor preview. Why: customers scan them on their own phones.
+- Shop logins are created only by `provisionAuthUser` with a private `@accounts.opticare.app` email; the shared database's older nr signup trigger skips that domain. Why: otherwise the nr trigger inserts a duplicate empty mobile number and every new login fails — keep the domain in step with the trigger.
