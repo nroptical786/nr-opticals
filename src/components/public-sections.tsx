@@ -248,49 +248,49 @@ export function VideoEmbed({ url, title }: { url: string; title: string }) {
   const id = youtubeId(url);
   if (!id) {
     return (
-      <div className="relative aspect-video w-full min-h-[180px] grid place-items-center rounded-xl bg-muted text-center text-sm text-muted-foreground overflow-hidden">
-        <span className="flex items-center gap-2">
-          <AlertTriangle className="size-4" /> Video link not recognised
-        </span>
-      </div>
-    );
+        <div className="relative aspect-video w-full min-h-[180px] grid place-items-center rounded-xl bg-muted text-center text-sm text-muted-foreground overflow-hidden">
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="size-4" /> Video link not recognised
+          </span>
+        </div>
+        );
   }
-  return (
-    <div className="relative aspect-video w-full min-h-[180px] rounded-xl bg-muted/60 overflow-hidden isolate">
-      <iframe
-        className="absolute inset-0 size-full rounded-xl border-0"
-        src={`https://www.youtube-nocookie.com/embed/${id}`}
-        title={title}
-        loading="lazy"
-        width="100%"
-        height="100%"
-        allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
-        allowFullScreen
-      />
-    </div>
-  );
+        return (
+        <div className="relative aspect-video w-full min-h-[180px] rounded-xl bg-muted/60 overflow-hidden isolate">
+          <iframe
+            className="absolute inset-0 size-full rounded-xl border-0"
+            src={`https://www.youtube-nocookie.com/embed/${id}`}
+            title={title}
+            loading="lazy"
+            width="100%"
+            height="100%"
+            allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+          />
+        </div>
+        );
 }
 
-export function VideoGrid({ limit }: { limit?: number }) {
+        export function VideoGrid({limit}: {limit ?: number}) {
   const videos = useStore().videos.slice(0, limit);
-  if (!videos.length)
-    return (
-      <div className="mt-8">
-        <EmptyState
-          icon={Play}
-          title="No videos yet"
-          text="Our team will add helpful eye-care videos soon."
-        />
-      </div>
-    );
-  return (
-    <div className="mt-8 grid gap-6 md:grid-cols-3">
-      {videos.map((v) => (
-        <div key={v.id}>
-          <VideoEmbed url={v.url} title={v.title} />
-          <p className="mt-3 font-semibold">{v.title}</p>
+        if (!videos.length)
+        return (
+        <div className="mt-8">
+          <EmptyState
+            icon={Play}
+            title="No videos yet"
+            text="Our team will add helpful eye-care videos soon."
+          />
         </div>
-      ))}
-    </div>
-  );
+        );
+        return (
+        <div className="mt-8 grid gap-6 md:grid-cols-3">
+          {videos.map((v) => (
+            <div key={v.id}>
+              <VideoEmbed url={v.url} title={v.title} />
+              <p className="mt-3 font-semibold">{v.title}</p>
+            </div>
+          ))}
+        </div>
+        );
 }

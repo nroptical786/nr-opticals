@@ -282,7 +282,7 @@ function HomePage() {
         </section>
 
         <ContactStrip />
-    </div >
-            </>
-            );
+      </div >
+    </>
+  );
 }
