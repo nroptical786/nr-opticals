@@ -47,7 +47,7 @@ export const Route = createFileRoute("/_site/")({
 });
 
 function HomePage() {
-  const { videos } = useStore();
+  const { videos, settings } = useStore();
   const displayVideos = videos.length > 0 ? videos.slice(0, 3) : [];
 
   return (
