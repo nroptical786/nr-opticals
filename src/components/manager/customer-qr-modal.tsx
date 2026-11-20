@@ -1,3 +1,5 @@
+import { apiFetch } from "@/lib/api-fetch";
+import { PUBLISHED_APP_URL, isPrivateAppOrigin } from "@/lib/app-url";
 import { useState, useEffect } from "react";
 import QRCode from "qrcode";
 import {
@@ -37,14 +39,11 @@ function getClientCanonicalUrl(): string {
     return clean.replace(/\/+$/, "");
   }
 
-  if (typeof window !== "undefined") {
-    const hostname = window.location.hostname;
-    if (hostname !== "localhost" && hostname !== "127.0.0.1" && hostname !== "0.0.0.0") {
-      return window.location.origin.replace(/\/+$/, "");
-    }
+  if (typeof window !== "undefined" && !isPrivateAppOrigin(window.location.origin)) {
+    return window.location.origin.replace(/\/+$/, "");
   }
 
-  return "https://opticare-shop-manager.vercel.app";
+  return PUBLISHED_APP_URL;
 }
 
 export function CustomerQrModal({ customer, open, onOpenChange }: CustomerQrModalProps) {
@@ -77,7 +76,7 @@ export function CustomerQrModal({ customer, open, onOpenChange }: CustomerQrModa
           headers["authorization"] = `Bearer ${token}`;
         }
 
-        const res = await fetch("/api/customer/generate-activation-qr", {
+        const res = await apiFetch("/api/customer/generate-activation-qr", {
           method: "POST",
           credentials: "include",
           headers,
@@ -149,7 +148,7 @@ export function CustomerQrModal({ customer, open, onOpenChange }: CustomerQrModa
       <!DOCTYPE html>
       <html>
         <head>
-          <title>OptiCare Access Pass — ${customer.name}</title>
+          <title>NR OPTICALS Access Pass — ${customer.name}</title>
           <style>
             body {
               font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -235,7 +234,7 @@ export function CustomerQrModal({ customer, open, onOpenChange }: CustomerQrModa
         </head>
         <body>
           <div class="card">
-            <div class="brand">OptiCare</div>
+            <div class="brand">NR OPTICALS</div>
             <div class="subtitle">Digital Optical Pass & Membership</div>
             <div class="qr-wrap">
               <img src="${qrUrl}" alt="Activation QR" />
@@ -250,7 +249,7 @@ export function CustomerQrModal({ customer, open, onOpenChange }: CustomerQrModa
                 <li>Set your 6-digit PIN & claim Care Plus benefits</li>
               </ol>
             </div>
-            <div class="footer">OptiCare · Powered by Ibrahim Labs</div>
+            <div class="footer">NR OPTICALS · Powered by Ibrahim Labs</div>
           </div>
           <script>
             window.onload = function() {

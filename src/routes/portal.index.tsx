@@ -3,13 +3,13 @@ import { CustomerOverview } from "@/components/manager/customer-pages";
 export const Route = createFileRoute("/portal/")({
   head: () => ({
     meta: [
-      { title: "My overview — OptiCare" },
+      { title: "My overview — NR OPTICALS" },
       {
         name: "description",
-        content: "OptiCare customer account: my overview with clearly labelled sample data.",
+        content: "NR OPTICALS customer account: my overview with clearly labelled sample data.",
       },
-      { property: "og:title", content: "My overview — OptiCare" },
-      { property: "og:description", content: "OptiCare customer account — my overview." },
+      { property: "og:title", content: "My overview — NR OPTICALS" },
+      { property: "og:description", content: "NR OPTICALS customer account — my overview." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },

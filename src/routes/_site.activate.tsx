@@ -1,3 +1,4 @@
+import { apiFetch } from "@/lib/api-fetch";
 import { useState, useEffect } from "react";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import {
@@ -45,11 +46,11 @@ export const Route = createFileRoute("/_site/activate")({
   },
   head: () => ({
     meta: [
-      { title: "Account Activation & Onboarding — OptiCare" },
+      { title: "Account Activation & Onboarding — NR OPTICALS" },
       {
         name: "description",
         content:
-          "Activate your OptiCare optical account, review DPDP consents, and set your 6-digit PIN.",
+          "Activate your NR OPTICALS optical account, review DPDP consents, and set your 6-digit PIN.",
       },
     ],
   }),
@@ -61,7 +62,7 @@ const MANDATORY_DOCS = [
     id: "terms",
     title: "Terms and Conditions",
     version: "1.0",
-    description: "Governing use of OptiCare shop services, bookings, and digital records.",
+    description: "Governing use of NR OPTICALS shop services, bookings, and digital records.",
   },
   {
     id: "privacy",
@@ -134,7 +135,7 @@ function ActivatePage() {
 
     async function validateToken() {
       try {
-        const res = await fetch("/api/customer/validate-activation", {
+        const res = await apiFetch("/api/customer/validate-activation", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ token }),
@@ -179,14 +180,16 @@ function ActivatePage() {
     return () => {
       isMounted = false;
     };
-  }, [token, store.customers]);
+    // Validate once per token: re-running after activation would report the now-used code.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
 
   const viewDocument = async (docId: string, title: string) => {
     setDocLoading(true);
     setActiveDoc({ id: docId, title, content: "Loading full legal document..." });
 
     try {
-      const res = await fetch(`/api/legal/documents/${docId}`);
+      const res = await apiFetch(`/api/legal/documents/${docId}`);
       if (res.ok) {
         const data = await res.json();
         if (data.document?.content_markdown) {
@@ -202,7 +205,7 @@ function ActivatePage() {
     setActiveDoc({
       id: docId,
       title,
-      content: `This document outlines the legal terms, conditions, data protections, and obligations under Indian law including the DPDP Act 2023, IT Act 2000, and Consumer Protection Act 2019 for OptiCare optical services. Full text is accessible in store or on the OptiCare legal portal.`,
+      content: `This document outlines the legal terms, conditions, data protections, and obligations under Indian law including the DPDP Act 2023, IT Act 2000, and Consumer Protection Act 2019 for NR OPTICALS optical services. Full text is accessible in store or on the NR OPTICALS legal portal.`,
     });
     setDocLoading(false);
   };
@@ -234,7 +237,7 @@ function ActivatePage() {
     setSubmitting(true);
 
     try {
-      const res = await fetch("/api/customer/complete-activation", {
+      const res = await apiFetch("/api/customer/complete-activation", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -251,10 +254,11 @@ function ActivatePage() {
       if (res.ok && data.success) {
         toast.success("Account activated successfully!");
         if (customer) {
-          store.setAuthenticatedSession({
+          await store.setAuthenticatedSession({
             role: "customer",
-            accountId: customer.id,
-            customerId: customer.id,
+            accountId: data.accountId || customer.id,
+            customerId: data.customerId || customer.id,
+            session: data.session || undefined,
           });
         }
         setCompleted(true);
@@ -273,7 +277,7 @@ function ActivatePage() {
       <div className="flex min-h-[60vh] flex-col items-center justify-center space-y-4 px-4 text-center">
         <Loader2 className="size-10 animate-spin text-primary" />
         <h2 className="text-base font-semibold text-foreground">Verifying Optical Access Pass…</h2>
-        <p className="text-xs text-muted-foreground">Connecting with OptiCare secure servers.</p>
+        <p className="text-xs text-muted-foreground">Connecting with NR OPTICALS secure servers.</p>
       </div>
     );
   }
@@ -292,7 +296,7 @@ function ActivatePage() {
             <p className="font-semibold text-foreground">What to do next:</p>
             <p>1. If you already set your 6-digit PIN, sign in to your customer portal directly.</p>
             <p>
-              2. If you need a new QR code pass, visit the OptiCare shop counter to generate one.
+              2. If you need a new QR code pass, visit the NR OPTICALS shop counter to generate one.
             </p>
           </div>
 
@@ -320,7 +324,7 @@ function ActivatePage() {
 
           <div>
             <h1 className="text-2xl font-bold text-foreground">
-              Welcome to OptiCare, {customer.name}!
+              Welcome to NR OPTICALS, {customer.name}!
             </h1>
             <p className="text-xs text-muted-foreground mt-1">
               Your confidential 6-digit PIN and DPDP consent agreements have been securely recorded.
@@ -344,7 +348,7 @@ function ActivatePage() {
             </div>
 
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Enjoy 20% discount on frames, unlimited prescription history vault, and free
+              Enjoy 70% discount on frames and glasses, unlimited prescription history vault, and free
               semi-annual optical health checkups with convenient auto-renewal.
             </p>
           </div>
@@ -359,7 +363,7 @@ function ActivatePage() {
                   setPaying(true);
                   try {
                     const activePrice = store.settings.membershipPrice || 20;
-                    const res = await fetch("/api/razorpay/create-subscription", {
+                    const res = await apiFetch("/api/razorpay/create-subscription", {
                       method: "POST",
                       headers: { "content-type": "application/json" },
                       body: JSON.stringify({
@@ -388,7 +392,7 @@ function ActivatePage() {
                       const rzp = new RazorpayClass({
                         key: data.keyId,
                         subscription_id: data.subscriptionId,
-                        name: "OptiCare",
+                        name: "NR OPTICALS",
                         description: `Care Plus Membership (₹${activePrice}/month recurring AutoPay)`,
                         prefill: {
                           name: customer.name,
@@ -401,7 +405,7 @@ function ActivatePage() {
                           razorpay_subscription_id?: string;
                           razorpay_signature: string;
                         }) => {
-                          const verifyRes = await fetch("/api/razorpay/verify-payment", {
+                          const verifyRes = await apiFetch("/api/razorpay/verify-payment", {
                             method: "POST",
                             headers: { "content-type": "application/json" },
                             body: JSON.stringify({
@@ -410,7 +414,7 @@ function ActivatePage() {
                                 resp.razorpay_subscription_id || data.subscriptionId,
                               customerId: customer.id,
                               amount: activePrice,
-                              purpose: `OptiCare Care Plus Membership (₹${activePrice}/mo)`,
+                              purpose: `NR OPTICALS Care Plus Membership (₹${activePrice}/mo)`,
                             }),
                           });
                           const verifyData = await verifyRes.json();
@@ -444,20 +448,9 @@ function ActivatePage() {
                       });
                       rzp.open();
                     } else {
-                      // Simulation / Test mode
-                      setMandateActive(true);
-                      store.setSubStatus(customer.id, "active", "AutoPay authorized in test mode");
-                      store.recordPayment({
-                        customerId: customer.id,
-                        amount: activePrice,
-                        date: new Date().toISOString().slice(0, 10),
-                        status: "paid",
-                        purpose: `Care Plus Membership (₹${activePrice}/mo)`,
-                        method: "UPI AutoPay (Test)",
-                      });
-                      toast.success("AutoPay Mandate Configured (Test Mode)", {
-                        description: `₹${activePrice}/month membership activated.`,
-                      });
+                      toast.error(
+                        data.error || "Online payment is not available right now. Please pay at the shop counter.",
+                      );
                     }
                   } catch (err: unknown) {
                     toast.error("Failed to initialize payment gateway. Please try again.");
@@ -496,7 +489,7 @@ function ActivatePage() {
                 className="w-full h-11 text-xs"
                 onClick={() => promptInstall()}
               >
-                <Download className="mr-1.5 size-4" /> Install OptiCare App to Home Screen
+                <Download className="mr-1.5 size-4" /> Install NR OPTICALS App to Home Screen
               </Button>
             )}
           </div>
@@ -513,7 +506,7 @@ function ActivatePage() {
           <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
             <QrCode className="size-6" />
           </div>
-          <h1 className="text-2xl font-bold text-foreground">Welcome to OptiCare</h1>
+          <h1 className="text-2xl font-bold text-foreground">Welcome to NR OPTICALS</h1>
           <p className="text-xs text-muted-foreground">
             Complete your single-step onboarding to access your digital vision records.
           </p>
@@ -547,7 +540,7 @@ function ActivatePage() {
         <div className="grid grid-cols-2 gap-2 text-[11px] text-muted-foreground">
           <div className="flex items-center gap-2 rounded-xl border border-border/80 bg-secondary/20 p-2.5">
             <Sparkles className="size-3.5 text-primary shrink-0" />
-            <span>20% off all designer frames</span>
+            <span>70% off frames and glasses</span>
           </div>
           <div className="flex items-center gap-2 rounded-xl border border-border/80 bg-secondary/20 p-2.5">
             <ShieldCheck className="size-3.5 text-emerald-500 shrink-0" />

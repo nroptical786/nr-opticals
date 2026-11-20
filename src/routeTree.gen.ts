@@ -13,9 +13,11 @@ import { Route as SiteRouteImport } from './routes/_site'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as PortalRouteImport } from './routes/portal'
 import { Route as SiteIndexRouteImport } from './routes/_site.index'
+import { Route as SiteAboutRouteImport } from './routes/_site.about'
 import { Route as SiteActivateRouteImport } from './routes/_site.activate'
 import { Route as SiteCancellationRouteImport } from './routes/_site.cancellation'
 import { Route as SiteContactRouteImport } from './routes/_site.contact'
+import { Route as SiteEyeCareRouteImport } from './routes/_site.eye-care'
 import { Route as SiteInstallRouteImport } from './routes/_site.install'
 import { Route as SiteLoginRouteImport } from './routes/_site.login'
 import { Route as SiteMembershipRouteImport } from './routes/_site.membership'
@@ -28,10 +30,12 @@ import { Route as SiteVideosRouteImport } from './routes/_site.videos'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminMasterRouteImport } from './routes/admin.master'
 import { Route as AdminOffersRouteImport } from './routes/admin.offers'
+import { Route as AdminPartnershipRouteImport } from './routes/admin.partnership'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminSubscriptionsRouteImport } from './routes/admin.subscriptions'
 import { Route as AdminVideosRouteImport } from './routes/admin.videos'
+import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as PortalIndexRouteImport } from './routes/portal.index'
 import { Route as PortalAppointmentsRouteImport } from './routes/portal.appointments'
 import { Route as PortalBenefitsRouteImport } from './routes/portal.benefits'
@@ -41,6 +45,7 @@ import { Route as PortalProfileRouteImport } from './routes/portal.profile'
 import { Route as PortalRecordsRouteImport } from './routes/portal.records'
 import { Route as AdminCustomersIndexRouteImport } from './routes/admin.customers.index'
 import { Route as AdminCustomersCustomerIdRouteImport } from './routes/admin.customers.$customerId'
+import { Route as ApiPublicWebhooksRazorpayRouteImport } from './routes/api/public/webhooks/razorpay'
 
 const SiteRoute = SiteRouteImport.update({
   id: '/_site',
@@ -61,6 +66,11 @@ const SiteIndexRoute = SiteIndexRouteImport.update({
   path: '/',
   getParentRoute: () => SiteRoute,
 } as any)
+const SiteAboutRoute = SiteAboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => SiteRoute,
+} as any)
 const SiteActivateRoute = SiteActivateRouteImport.update({
   id: '/activate',
   path: '/activate',
@@ -74,6 +84,11 @@ const SiteCancellationRoute = SiteCancellationRouteImport.update({
 const SiteContactRoute = SiteContactRouteImport.update({
   id: '/contact',
   path: '/contact',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteEyeCareRoute = SiteEyeCareRouteImport.update({
+  id: '/eye-care',
+  path: '/eye-care',
   getParentRoute: () => SiteRoute,
 } as any)
 const SiteInstallRoute = SiteInstallRouteImport.update({
@@ -136,6 +151,11 @@ const AdminOffersRoute = AdminOffersRouteImport.update({
   path: '/offers',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminPartnershipRoute = AdminPartnershipRouteImport.update({
+  id: '/partnership',
+  path: '/partnership',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
   id: '/payments',
   path: '/payments',
@@ -155,6 +175,11 @@ const AdminVideosRoute = AdminVideosRouteImport.update({
   id: '/videos',
   path: '/videos',
   getParentRoute: () => AdminRoute,
+} as any)
+const ApiSplatRoute = ApiSplatRouteImport.update({
+  id: '/api/$',
+  path: '/api/$',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const PortalIndexRoute = PortalIndexRouteImport.update({
   id: '/',
@@ -202,14 +227,22 @@ const AdminCustomersCustomerIdRoute =
     path: '/customers/$customerId',
     getParentRoute: () => AdminRoute,
   } as any)
+const ApiPublicWebhooksRazorpayRoute =
+  ApiPublicWebhooksRazorpayRouteImport.update({
+    id: '/api/public/webhooks/razorpay',
+    path: '/api/public/webhooks/razorpay',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof SiteIndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/portal': typeof PortalRouteWithChildren
+  '/about': typeof SiteAboutRoute
   '/activate': typeof SiteActivateRoute
   '/cancellation': typeof SiteCancellationRoute
   '/contact': typeof SiteContactRoute
+  '/eye-care': typeof SiteEyeCareRoute
   '/install': typeof SiteInstallRoute
   '/login': typeof SiteLoginRoute
   '/membership': typeof SiteMembershipRoute
@@ -221,10 +254,12 @@ export interface FileRoutesByFullPath {
   '/videos': typeof SiteVideosRoute
   '/admin/master': typeof AdminMasterRoute
   '/admin/offers': typeof AdminOffersRoute
+  '/admin/partnership': typeof AdminPartnershipRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/admin/videos': typeof AdminVideosRoute
+  '/api/$': typeof ApiSplatRoute
   '/portal/appointments': typeof PortalAppointmentsRoute
   '/portal/benefits': typeof PortalBenefitsRoute
   '/portal/membership': typeof PortalMembershipRoute
@@ -235,11 +270,14 @@ export interface FileRoutesByFullPath {
   '/portal/': typeof PortalIndexRoute
   '/admin/customers/$customerId': typeof AdminCustomersCustomerIdRoute
   '/admin/customers/': typeof AdminCustomersIndexRoute
+  '/api/public/webhooks/razorpay': typeof ApiPublicWebhooksRazorpayRoute
 }
 export interface FileRoutesByTo {
+  '/about': typeof SiteAboutRoute
   '/activate': typeof SiteActivateRoute
   '/cancellation': typeof SiteCancellationRoute
   '/contact': typeof SiteContactRoute
+  '/eye-care': typeof SiteEyeCareRoute
   '/install': typeof SiteInstallRoute
   '/login': typeof SiteLoginRoute
   '/membership': typeof SiteMembershipRoute
@@ -251,10 +289,12 @@ export interface FileRoutesByTo {
   '/videos': typeof SiteVideosRoute
   '/admin/master': typeof AdminMasterRoute
   '/admin/offers': typeof AdminOffersRoute
+  '/admin/partnership': typeof AdminPartnershipRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/admin/videos': typeof AdminVideosRoute
+  '/api/$': typeof ApiSplatRoute
   '/portal/appointments': typeof PortalAppointmentsRoute
   '/portal/benefits': typeof PortalBenefitsRoute
   '/portal/membership': typeof PortalMembershipRoute
@@ -266,15 +306,18 @@ export interface FileRoutesByTo {
   '/portal': typeof PortalIndexRoute
   '/admin/customers/$customerId': typeof AdminCustomersCustomerIdRoute
   '/admin/customers': typeof AdminCustomersIndexRoute
+  '/api/public/webhooks/razorpay': typeof ApiPublicWebhooksRazorpayRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_site': typeof SiteRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
   '/portal': typeof PortalRouteWithChildren
+  '/_site/about': typeof SiteAboutRoute
   '/_site/activate': typeof SiteActivateRoute
   '/_site/cancellation': typeof SiteCancellationRoute
   '/_site/contact': typeof SiteContactRoute
+  '/_site/eye-care': typeof SiteEyeCareRoute
   '/_site/install': typeof SiteInstallRoute
   '/_site/login': typeof SiteLoginRoute
   '/_site/membership': typeof SiteMembershipRoute
@@ -286,10 +329,12 @@ export interface FileRoutesById {
   '/_site/videos': typeof SiteVideosRoute
   '/admin/master': typeof AdminMasterRoute
   '/admin/offers': typeof AdminOffersRoute
+  '/admin/partnership': typeof AdminPartnershipRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/admin/videos': typeof AdminVideosRoute
+  '/api/$': typeof ApiSplatRoute
   '/portal/appointments': typeof PortalAppointmentsRoute
   '/portal/benefits': typeof PortalBenefitsRoute
   '/portal/membership': typeof PortalMembershipRoute
@@ -301,6 +346,7 @@ export interface FileRoutesById {
   '/portal/': typeof PortalIndexRoute
   '/admin/customers/$customerId': typeof AdminCustomersCustomerIdRoute
   '/admin/customers/': typeof AdminCustomersIndexRoute
+  '/api/public/webhooks/razorpay': typeof ApiPublicWebhooksRazorpayRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -308,9 +354,11 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/portal'
+    | '/about'
     | '/activate'
     | '/cancellation'
     | '/contact'
+    | '/eye-care'
     | '/install'
     | '/login'
     | '/membership'
@@ -322,10 +370,12 @@ export interface FileRouteTypes {
     | '/videos'
     | '/admin/master'
     | '/admin/offers'
+    | '/admin/partnership'
     | '/admin/payments'
     | '/admin/settings'
     | '/admin/subscriptions'
     | '/admin/videos'
+    | '/api/$'
     | '/portal/appointments'
     | '/portal/benefits'
     | '/portal/membership'
@@ -336,11 +386,14 @@ export interface FileRouteTypes {
     | '/portal/'
     | '/admin/customers/$customerId'
     | '/admin/customers/'
+    | '/api/public/webhooks/razorpay'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/about'
     | '/activate'
     | '/cancellation'
     | '/contact'
+    | '/eye-care'
     | '/install'
     | '/login'
     | '/membership'
@@ -352,10 +405,12 @@ export interface FileRouteTypes {
     | '/videos'
     | '/admin/master'
     | '/admin/offers'
+    | '/admin/partnership'
     | '/admin/payments'
     | '/admin/settings'
     | '/admin/subscriptions'
     | '/admin/videos'
+    | '/api/$'
     | '/portal/appointments'
     | '/portal/benefits'
     | '/portal/membership'
@@ -367,14 +422,17 @@ export interface FileRouteTypes {
     | '/portal'
     | '/admin/customers/$customerId'
     | '/admin/customers'
+    | '/api/public/webhooks/razorpay'
   id:
     | '__root__'
     | '/_site'
     | '/admin'
     | '/portal'
+    | '/_site/about'
     | '/_site/activate'
     | '/_site/cancellation'
     | '/_site/contact'
+    | '/_site/eye-care'
     | '/_site/install'
     | '/_site/login'
     | '/_site/membership'
@@ -386,10 +444,12 @@ export interface FileRouteTypes {
     | '/_site/videos'
     | '/admin/master'
     | '/admin/offers'
+    | '/admin/partnership'
     | '/admin/payments'
     | '/admin/settings'
     | '/admin/subscriptions'
     | '/admin/videos'
+    | '/api/$'
     | '/portal/appointments'
     | '/portal/benefits'
     | '/portal/membership'
@@ -401,12 +461,15 @@ export interface FileRouteTypes {
     | '/portal/'
     | '/admin/customers/$customerId'
     | '/admin/customers/'
+    | '/api/public/webhooks/razorpay'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   SiteRoute: typeof SiteRouteWithChildren
   AdminRoute: typeof AdminRouteWithChildren
   PortalRoute: typeof PortalRouteWithChildren
+  ApiSplatRoute: typeof ApiSplatRoute
+  ApiPublicWebhooksRazorpayRoute: typeof ApiPublicWebhooksRazorpayRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -439,6 +502,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SiteIndexRouteImport
       parentRoute: typeof SiteRoute
     }
+    '/_site/about': {
+      id: '/_site/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof SiteAboutRouteImport
+      parentRoute: typeof SiteRoute
+    }
     '/_site/activate': {
       id: '/_site/activate'
       path: '/activate'
@@ -458,6 +528,13 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof SiteContactRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/eye-care': {
+      id: '/_site/eye-care'
+      path: '/eye-care'
+      fullPath: '/eye-care'
+      preLoaderRoute: typeof SiteEyeCareRouteImport
       parentRoute: typeof SiteRoute
     }
     '/_site/install': {
@@ -544,6 +621,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminOffersRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/partnership': {
+      id: '/admin/partnership'
+      path: '/partnership'
+      fullPath: '/admin/partnership'
+      preLoaderRoute: typeof AdminPartnershipRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/payments': {
       id: '/admin/payments'
       path: '/payments'
@@ -571,6 +655,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/videos'
       preLoaderRoute: typeof AdminVideosRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/api/$': {
+      id: '/api/$'
+      path: '/api/$'
+      fullPath: '/api/$'
+      preLoaderRoute: typeof ApiSplatRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/portal/': {
       id: '/portal/'
@@ -635,13 +726,22 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCustomersCustomerIdRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/api/public/webhooks/razorpay': {
+      id: '/api/public/webhooks/razorpay'
+      path: '/api/public/webhooks/razorpay'
+      fullPath: '/api/public/webhooks/razorpay'
+      preLoaderRoute: typeof ApiPublicWebhooksRazorpayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 interface SiteRouteChildren {
+  SiteAboutRoute: typeof SiteAboutRoute
   SiteActivateRoute: typeof SiteActivateRoute
   SiteCancellationRoute: typeof SiteCancellationRoute
   SiteContactRoute: typeof SiteContactRoute
+  SiteEyeCareRoute: typeof SiteEyeCareRoute
   SiteInstallRoute: typeof SiteInstallRoute
   SiteLoginRoute: typeof SiteLoginRoute
   SiteMembershipRoute: typeof SiteMembershipRoute
@@ -655,9 +755,11 @@ interface SiteRouteChildren {
 }
 
 const SiteRouteChildren: SiteRouteChildren = {
+  SiteAboutRoute: SiteAboutRoute,
   SiteActivateRoute: SiteActivateRoute,
   SiteCancellationRoute: SiteCancellationRoute,
   SiteContactRoute: SiteContactRoute,
+  SiteEyeCareRoute: SiteEyeCareRoute,
   SiteInstallRoute: SiteInstallRoute,
   SiteLoginRoute: SiteLoginRoute,
   SiteMembershipRoute: SiteMembershipRoute,
@@ -675,6 +777,7 @@ const SiteRouteWithChildren = SiteRoute._addFileChildren(SiteRouteChildren)
 interface AdminRouteChildren {
   AdminMasterRoute: typeof AdminMasterRoute
   AdminOffersRoute: typeof AdminOffersRoute
+  AdminPartnershipRoute: typeof AdminPartnershipRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminSubscriptionsRoute: typeof AdminSubscriptionsRoute
@@ -687,6 +790,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminMasterRoute: AdminMasterRoute,
   AdminOffersRoute: AdminOffersRoute,
+  AdminPartnershipRoute: AdminPartnershipRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
   AdminSubscriptionsRoute: AdminSubscriptionsRoute,
@@ -725,6 +829,8 @@ const rootRouteChildren: RootRouteChildren = {
   SiteRoute: SiteRouteWithChildren,
   AdminRoute: AdminRouteWithChildren,
   PortalRoute: PortalRouteWithChildren,
+  ApiSplatRoute: ApiSplatRoute,
+  ApiPublicWebhooksRazorpayRoute: ApiPublicWebhooksRazorpayRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -83,19 +83,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "theme-color", content: "#172B4D" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
-      { name: "apple-mobile-web-app-title", content: "OptiCare" },
-      { title: "OptiCare — Optical Shop & Eye Care & Eyewear" },
+      { name: "apple-mobile-web-app-title", content: "NR OPTICALS" },
+      { title: "NR OPTICALS — Premium Vision Care & Eyewear" },
       {
         name: "description",
-        content: "OptiCare: Computerised eye checkups, designer frames, precision lenses, and ₹20/month Care Plus vision membership.",
+        content: "NR OPTICALS: Computerised eye checkups, designer frames, precision lenses, and ₹20/month Care Plus vision membership.",
       },
-      { property: "og:title", content: "OptiCare — Optical Shop & Eye Care & Eyewear" },
+      { property: "og:title", content: "NR OPTICALS — Premium Vision Care & Eyewear" },
       {
         property: "og:description",
         content: "Computerised eye checkups, designer frames, precision lenses, and ₹20/month Care Plus membership.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:image", content: "/nr-opticals-logo.svg" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
@@ -103,12 +102,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/nr-opticals-mark.svg", type: "image/svg+xml" },
+      { rel: "icon", href: "/favicon.png", type: "image/png" },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
       { rel: "icon", href: "/icon-192.png", type: "image/png", sizes: "192x192" },
-      { rel: "icon", href: "/nr-opticals-logo.svg", type: "image/svg+xml", sizes: "any" },
       { rel: "manifest", href: "/manifest.json" },
-      { rel: "apple-touch-icon", href: "/icon-192.png" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
@@ -142,12 +140,22 @@ function RootComponent() {
 
   useEffect(() => {
     // Register PWA Service Worker in production/supporting browsers
+    // Skip the offline worker inside the editor preview so the preview never shows stale pages.
+    const inIframe = window.self !== window.top;
+    const isPreviewHost =
+      window.location.hostname.includes("id-preview--") ||
+      window.location.hostname.includes("lovableproject.com") ||
+      window.location.hostname === "localhost";
+    if (inIframe || isPreviewHost) {
+      navigator.serviceWorker?.getRegistrations?.().then((regs) => regs.forEach((r) => r.unregister()));
+      return;
+    }
     if ("serviceWorker" in navigator && process.env["NODE_ENV"] !== "test") {
       navigator.serviceWorker
         .register("/sw.js")
         .then((reg) => {
-          if (reg.installing) console.log("OptiCare PWA: Service worker installing");
-          else if (reg.active) console.log("OptiCare PWA: Service worker active");
+          if (reg.installing) console.log("NR OPTICALS PWA: Service worker installing");
+          else if (reg.active) console.log("NR OPTICALS PWA: Service worker active");
         })
         .catch((err) => {
           console.debug("PWA service worker registration skipped:", err);

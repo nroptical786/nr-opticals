@@ -14,11 +14,13 @@ import {
   Home,
   Menu,
   ShieldAlert,
+  Handshake,
 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { Logo, OfflineNotice } from "@/components/shared";
+import { FullBrandLogo, Logo, OfflineNotice } from "@/components/shared";
+import { BRAND_NAME, LOGO_MARK_URL } from "@/lib/brand";
 import { MobileFloatingNav } from "@/components/mobile-floating-nav";
 import { useStore } from "@/lib/store";
 
@@ -26,6 +28,7 @@ const baseAdminNav = [
   { to: "/admin", label: "Overview", icon: LayoutDashboard },
   { to: "/admin/customers", label: "Customers", icon: Users },
   { to: "/admin/subscriptions", label: "Subscriptions", icon: ShieldCheck },
+  { to: "/admin/partnership", label: "Partnership & Revenue", icon: Handshake },
   { to: "/admin/payments", label: "Payments", icon: CreditCard },
   { to: "/admin/offers", label: "Offers", icon: Tag },
   { to: "/admin/videos", label: "Videos", icon: Play },
@@ -46,19 +49,13 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
   const s = useStore();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted) {
+  // Smooth loading state while session is being verified/restored
+  if (s.isAuthLoading) {
     return (
-      <div className="container-page flex min-h-screen flex-col items-center justify-center gap-4 text-center p-6">
-        <div className="flex flex-col items-center gap-3">
-          <div className="size-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-          <p className="text-xs text-muted-foreground font-medium">Loading workspace...</p>
-        </div>
+      <div className="container-page flex min-h-screen flex-col items-center justify-center gap-4 text-center p-6 animate-pulse">
+        <FullBrandLogo size={80} className="mb-2" />
+        <p className="text-sm font-medium text-muted-foreground">Restoring your secure session…</p>
       </div>
     );
   }
@@ -97,11 +94,9 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
     // Default guest mode screen
     return (
       <div className="container-page flex min-h-screen flex-col items-center justify-center gap-4 text-center p-6">
-        <div className="relative mb-2 flex size-24 items-center justify-center rounded-[24px] bg-gradient-to-br from-sky-500 via-sky-600 to-slate-900 p-3.5 shadow-xl ring-1 ring-white/10 dark:bg-card">
-          <img src="/opticare-logo.png" alt="OptiCare" className="size-full object-contain" />
-        </div>
+        <FullBrandLogo size={96} className="mb-2" />
         <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          {kind === "admin" ? "OptiCare Shop Manager" : "OptiCare Customer Portal"}
+          {kind === "admin" ? "NR Optical Shop Manager" : "NR Optical Customer Portal"}
         </h1>
         <p className="max-w-md text-sm text-muted-foreground leading-relaxed">
           You are currently in guest mode. Please sign in to access your{" "}
@@ -225,10 +220,10 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
             </Sheet>
             <div className="flex items-center gap-2.5">
               <img
-                src="/nr-opticals-logo.svg"
-                alt="OptiCare"
-                className="size-7 rounded-lg object-contain bg-gradient-to-br from-sky-500 to-slate-900 p-0.5 shadow-2xs ring-1 ring-sky-500/20"
-                width={28}
+                src={LOGO_MARK_URL}
+                alt={BRAND_NAME}
+                className="h-7 w-auto object-contain"
+                width={63}
                 height={28}
               />
               <span className="text-xs sm:text-sm font-bold text-foreground">

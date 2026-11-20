@@ -1,3 +1,4 @@
+import { apiFetch } from "@/lib/api-fetch";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -71,7 +72,7 @@ export function ReceiptDialog({ payment }: { payment: Payment }) {
           <div className="flex items-center justify-between">
             <div>
               <DialogTitle className="text-xl font-bold text-foreground">
-                OptiCare Receipt
+                NR OPTICALS Receipt
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground">
                 {settings.shopName} · {settings.address}
@@ -134,7 +135,7 @@ export function ReceiptDialog({ payment }: { payment: Payment }) {
           )}
 
           <div className="rounded-lg bg-muted/60 p-2 text-center text-[11px] text-muted-foreground">
-            Thank you for choosing OptiCare. Computerized optical receipt.
+            Thank you for choosing NR OPTICALS. Computerized optical receipt.
           </div>
         </div>
 
@@ -248,7 +249,7 @@ export function MembershipSummary({ customerId }: { customerId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-sky/20 bg-background/80 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-sky">
-            <ShieldCheck className="size-3.5" /> OptiCare Care Plus
+            <ShieldCheck className="size-3.5" /> NR OPTICALS Care Plus
           </span>
           <p className="mt-2 font-display text-3xl font-extrabold text-foreground">
             {formatINR(price)}
@@ -300,11 +301,15 @@ export function MembershipSummary({ customerId }: { customerId: string }) {
                 Cancel Membership
               </Button>
             }
-            title="Cancel OptiCare Care Plus Membership?"
+            title="Cancel NR OPTICALS Care Plus Membership?"
             description="Your membership benefits and checkup reminders will remain active until the end of your current prepaid billing cycle. No further renewals will be billed."
             confirmLabel="Confirm Cancellation"
-            onConfirm={() => {
-              s.cancelMembership(customerId, "customer");
+            onConfirm={async () => {
+              const res = await s.cancelMembership(customerId, "customer");
+              if (!res.success) {
+                toast.error(res.error || "Membership was not cancelled. Please try again.");
+                return;
+              }
               toast.success(
                 "Membership cancelled. Benefits remain active until current billing period ends.",
               );
@@ -698,7 +703,7 @@ export function CustomerRecords() {
                   <span className="font-semibold text-foreground text-sm">
                     {formatDate(rx.date)}
                   </span>
-                  <span className="text-xs text-muted-foreground">OptiCare Rx</span>
+                  <span className="text-xs text-muted-foreground">NR OPTICALS Rx</span>
                 </div>
                 <PrescriptionCard rx={rx} />
               </article>
@@ -881,7 +886,7 @@ export function CustomerBenefits() {
     <>
       <PageHeader
         title="Offers & Member Benefits"
-        description="Exclusive discounts on lenses and frames for active OptiCare members."
+        description="Exclusive 70% discount on frames and glasses for active NR Optical members."
       />
       <div className="flex items-start gap-3 rounded-2xl border border-border bg-card p-5 shadow-xs">
         <span className="grid size-8 place-items-center rounded-lg bg-sky-soft text-primary shrink-0">
@@ -895,8 +900,8 @@ export function CustomerBenefits() {
           </p>
           <p className="mt-0.5 text-muted-foreground">
             {isActive
-              ? "All member-exclusive promotional offers and complimentary 6-month checkups are available for your account."
-              : "Join our ₹10/month membership plan to unlock complimentary lens upgrades and special discounts."}
+            ? "All member-exclusive promotional offers, 70% discount on frames and glasses, and complimentary 6-month checkups are available for your account."
+              : "Join our ₹20/month Care Plus membership plan to unlock 70% discount on frames and glasses, free checkups, and prescription backup."}
           </p>
         </div>
       </div>
@@ -915,9 +920,12 @@ export function CustomerProfile() {
 
   const fields = [
     ["Full Name", r.customer.name],
-    ["Email Address", r.customer.email],
     ["Phone Number", r.customer.phone],
-    ["City / Location", r.customer.city || "Not provided"],
+    ["Age", r.customer.age !== undefined && r.customer.age !== null ? `${r.customer.age} years` : "Not provided"],
+    ...(r.customer.email && !r.customer.email.endsWith("@opticare.local")
+      ? [["Email Address", r.customer.email]]
+      : []),
+    ["City / Location", r.customer.city || "Hyderabad"],
     ["Account Created", formatDate(r.customer.joinedAt)],
     [
       "Membership Status",
@@ -941,7 +949,9 @@ export function CustomerProfile() {
               .toUpperCase()}
           </div>
           <h2 className="text-lg font-bold text-foreground">{r.customer.name}</h2>
-          <p className="text-xs text-muted-foreground mt-0.5">{r.customer.phone}</p>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            {r.customer.phone} {r.customer.age ? `· ${r.customer.age} yrs` : ""}
+          </p>
           <div className="mt-3 flex items-center gap-2">
             <StatusBadge status={r.subscription?.status ?? "none"} />
             <span className="text-[11px] text-muted-foreground">
@@ -1067,7 +1077,7 @@ export function CustomerPrivacyConsent({ customerId }: { customerId: string }) {
 
     setSubmitting(true);
     try {
-      const res = await fetch("/api/legal/privacy-request", {
+      const res = await apiFetch("/api/legal/privacy-request", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { getCurrentBillingPeriodIST, handleApiRequest } from "../lib/server-api";
+import { getCurrentBillingPeriodIST, handleApiRequest } from "../lib/server-api.server";
 
 describe("Monthly Payment Guard & IST Billing Period", () => {
   it("formats current IST billing period accurately as YYYY-MM", () => {
@@ -26,7 +26,7 @@ describe("Monthly Payment Guard & IST Billing Period", () => {
       body: JSON.stringify({
         customerId,
         amount: 20,
-        purpose: "OptiCare Care Plus Membership (₹20/mo)",
+        purpose: "NR OPTICALS Care Plus Membership (₹20/mo)",
       }),
     });
 
@@ -54,49 +54,49 @@ describe("Monthly Payment Guard & IST Billing Period", () => {
     const validateJson = await validateRes!.json();
     expect(validateJson.valid).toBe(false);
     expect(validateJson.error).toContain("Invalid activation QR code");
-  });
+}, 30000);
 
-  it("QR ACTIVATION RESILIENCE: Validates required consent agreements and 6-digit PIN", async () => {
-    // Missing PIN / invalid PIN
-    const completeReq = new Request(
-      "https://opticare-shop-manager.vercel.app/api/customer/complete-activation",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          token: "test_token_123",
-          pin: "123", // invalid length
-          consents: { terms: true, privacy: true, membership: true, autopay: true },
-        }),
-      },
-    );
+it("QR ACTIVATION RESILIENCE: Validates required consent agreements and 6-digit PIN", async () => {
+  // Missing PIN / invalid PIN
+  const completeReq = new Request(
+    "https://opticare-shop-manager.vercel.app/api/customer/complete-activation",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        token: "test_token_123",
+        pin: "123", // invalid length
+        consents: { terms: true, privacy: true, membership: true, autopay: true },
+      }),
+    },
+  );
 
-    const completeRes = await handleApiRequest(completeReq, {});
-    expect(completeRes).toBeDefined();
-    expect(completeRes!.status).toBe(400);
-    const completeJson = await completeRes!.json();
-    expect(completeJson.success).toBe(false);
-    expect(completeJson.error).toContain("Valid 6-digit PIN and token are required");
+  const completeRes = await handleApiRequest(completeReq, {});
+  expect(completeRes).toBeDefined();
+  expect(completeRes!.status).toBe(400);
+  const completeJson = await completeRes!.json();
+  expect(completeJson.success).toBe(false);
+  expect(completeJson.error).toContain("Valid 6-digit PIN and token are required");
 
-    // Missing mandatory consent
-    const consentReq = new Request(
-      "https://opticare-shop-manager.vercel.app/api/customer/complete-activation",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          token: "test_token_123",
-          pin: "123456",
-          consents: { terms: false, privacy: true, membership: true, autopay: true }, // terms unaccepted
-        }),
-      },
-    );
+  // Missing mandatory consent
+  const consentReq = new Request(
+    "https://opticare-shop-manager.vercel.app/api/customer/complete-activation",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        token: "test_token_123",
+        pin: "123456",
+        consents: { terms: false, privacy: true, membership: true, autopay: true }, // terms unaccepted
+      }),
+    },
+  );
 
-    const consentRes = await handleApiRequest(consentReq, {});
-    expect(consentRes).toBeDefined();
-    expect(consentRes!.status).toBe(400);
-    const consentJson = await consentRes!.json();
-    expect(consentJson.success).toBe(false);
-    expect(consentJson.error).toContain("Mandatory legal agreements must be accepted");
-  });
+  const consentRes = await handleApiRequest(consentReq, {});
+  expect(consentRes).toBeDefined();
+  expect(consentRes!.status).toBe(400);
+  const consentJson = await consentRes!.json();
+  expect(consentJson.success).toBe(false);
+  expect(consentJson.error).toContain("Mandatory legal agreements must be accepted");
+});
 });

@@ -1,3 +1,8 @@
+# Environment Variables
+.env
+.env.*
+!.env.example
+
 # Logs
 logs
 *.log
@@ -15,22 +20,10 @@ dist-ssr
 .tanstack/**
 .nitro
 *.local
-.env
-.env.*
-!.env.example
 
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars
-
-# Secrets, Keys & Certificates
-*.pem
-*.key
-*.crt
-*.cert
-*.pfx
-*.dump
-*.sql.gz
 
 # Editor directories and files
 .vscode/*

@@ -17,16 +17,20 @@ export const MEMBERSHIP_PRICE = 20;
 export const DEMO_CUSTOMER_ID = "";
 
 export const demoSettings: ShopSettings = {
-  shopName: "OptiCare",
-  tagline: "Computerised eye checkups & precision eyewear, crafted with care.",
-  address: "OptiCare Center, Hyderabad, Telangana",
-  phone: "+91 95053 49618",
-  email: "support@nropticals.com",
-  hours: "Mon–Sat, 10:00 AM – 8:30 PM · Sun closed",
-  mapQuery: "OptiCare Hyderabad",
+  shopName: "NR Optical",
+  tagline: "See Better. Live Better.",
+  address: "H.No. 8-247, Ward E, Mustafa Shaheen Nagar, Pahadi Shareef Road, Hyderabad, Telangana, India.",
+  phone: "7093772338",
+  whatsapp: "7093772338",
+  email: "support@nropticals.in",
+  hours: "Monday – Saturday: 10:00 AM – 9:30 PM | Sunday: 11:00 AM – 8:00 PM",
+  openingTime: "10:00 AM",
+  closingTime: "09:30 PM",
+  weeklyHoliday: "None / Sunday reduced hours",
+  mapQuery: "NR Optical Hyderabad",
   membershipPrice: MEMBERSHIP_PRICE,
   lockoutThreshold: 5,
-  lockoutDurationMinutes: 30,
+  lockoutDurationMinutes: 15,
 };
 
 // Clean Production State: No dummy or sample customer records
@@ -51,11 +55,11 @@ export const demoOffers: Offer[] = [
   },
   {
     id: "o2",
-    title: "15% off premium frames",
-    description: "On all titanium and acetate frames this festive season.",
-    validUntil: "2026-11-30",
+    title: "70% off Frames and Glasses",
+    description: "Exclusive 70% discount on all spectacle frames and prescription glasses for active Care Plus members.",
+    validUntil: "2026-12-31",
     active: true,
-    membersOnly: false,
+    membersOnly: true,
   },
   {
     id: "o3",

@@ -1,56 +1,35 @@
 import "@testing-library/jest-dom/vitest";
+import fs from "node:fs";
+import path from "node:path";
 
-class StorageMock implements Storage {
-  private store: Record<string, string> = {};
-
-  get length(): number {
-    return Object.keys(this.store).length;
+// Load .env into process.env for testing
+try {
+  const envPath = path.resolve(process.cwd(), ".env");
+  if (fs.existsSync(envPath)) {
+    const content = fs.readFileSync(envPath, "utf-8");
+    for (const line of content.split("\n")) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith("#")) continue;
+      const eqIdx = trimmed.indexOf("=");
+      if (eqIdx > 0) {
+        const key = trimmed.slice(0, eqIdx).trim();
+        const val = trimmed.slice(eqIdx + 1).trim();
+        if (!process.env[key]) {
+          process.env[key] = val;
+        }
+      }
+    }
   }
-
-  clear(): void {
-    this.store = {};
-  }
-
-  getItem(key: string): string | null {
-    return this.store[key] ?? null;
-  }
-
-  key(index: number): string | null {
-    const keys = Object.keys(this.store);
-    return keys[index] ?? null;
-  }
-
-  removeItem(key: string): void {
-    delete this.store[key];
-  }
-
-  setItem(key: string, value: string): void {
-    this.store[key] = String(value);
-  }
+} catch (e) {
+  console.warn("Could not load .env in setup.ts:", e);
 }
 
-if (typeof window !== "undefined") {
-  if (!window.localStorage) {
-    Object.defineProperty(window, "localStorage", {
-      value: new StorageMock(),
-      writable: true,
-    });
-  }
-  if (!window.sessionStorage) {
-    Object.defineProperty(window, "sessionStorage", {
-      value: new StorageMock(),
-      writable: true,
-    });
-  }
+// Fallback for SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY if not already set
+if (!process.env.SUPABASE_URL && process.env.VITE_SUPABASE_URL) {
+  process.env.SUPABASE_URL = process.env.VITE_SUPABASE_URL;
 }
-
-if (typeof globalThis !== "undefined") {
-  if (!globalThis.localStorage) {
-    (globalThis as unknown as { localStorage: Storage }).localStorage = new StorageMock();
-  }
-  if (!globalThis.sessionStorage) {
-    (globalThis as unknown as { sessionStorage: Storage }).sessionStorage = new StorageMock();
-  }
+if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test_service_role_key";
 }
 
 Object.defineProperty(window, "scrollTo", {

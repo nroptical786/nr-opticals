@@ -20,8 +20,9 @@ export function ProfileForm({
   const [f, setF] = useState({
     name: customer?.name ?? "",
     phone: customer?.phone ?? "",
+    age: customer?.age !== undefined && customer?.age !== null ? String(customer.age) : "",
     email: customer?.email ?? "",
-    city: customer?.city ?? "",
+    city: customer?.city ?? "Hyderabad",
     notes: customer?.notes ?? "",
   });
   const [error, setError] = useState("");
@@ -34,8 +35,21 @@ export function ProfileForm({
           setError("Enter a full name and a valid phone number.");
           return;
         }
+        const parsedAge = f.age ? parseInt(f.age, 10) : undefined;
+        if (f.age && (isNaN(parsedAge!) || parsedAge! < 1 || parsedAge! > 120)) {
+          setError("Please enter a valid age between 1 and 120.");
+          return;
+        }
+        const payload = {
+          name: f.name.trim(),
+          phone: f.phone.trim(),
+          age: parsedAge,
+          email: f.email.trim(),
+          city: f.city.trim() || "Hyderabad",
+          notes: f.notes.trim() || undefined,
+        };
         if (customer) {
-          const res = await s.updateCustomer({ ...customer, ...f });
+          const res = await s.updateCustomer({ ...customer, ...payload });
           if (!res.success) {
             toast.error(res.error || "Failed to update customer profile");
             return;
@@ -43,13 +57,13 @@ export function ProfileForm({
           toast.success("Customer profile updated");
           close();
         } else {
-          const res = await s.addCustomer(f);
+          const res = await s.addCustomer(payload);
           if (!res.success) {
             toast.error(res.error || "Failed to register customer");
             return;
           }
           const newCust: Customer = {
-            ...f,
+            ...payload,
             id: res.id,
             joinedAt: new Date().toISOString().slice(0, 10),
           };
@@ -61,17 +75,44 @@ export function ProfileForm({
         }
       }}
     >
-      {(["name", "phone", "email", "city"] as const).map((k) => (
-        <Field
-          key={k}
-          label={{ name: "Full name", phone: "Phone", email: "Email", city: "City" }[k]}
-          name={k}
-          value={f[k]}
-          onChange={(v) => setF({ ...f, [k]: v })}
-          type={k === "email" ? "email" : "text"}
-          required={k !== "city"}
-        />
-      ))}
+      <Field
+        label="Full name"
+        name="name"
+        value={f.name}
+        onChange={(v) => setF({ ...f, name: v })}
+        required
+      />
+      <Field
+        label="Phone Number (10 digits)"
+        name="phone"
+        type="tel"
+        value={f.phone}
+        onChange={(v) => setF({ ...f, phone: v })}
+        required
+      />
+      <Field
+        label="Age (Years)"
+        name="age"
+        type="number"
+        min={1}
+        max={120}
+        value={f.age}
+        onChange={(v) => setF({ ...f, age: v })}
+        required
+      />
+      <Field
+        label="City"
+        name="city"
+        value={f.city}
+        onChange={(v) => setF({ ...f, city: v })}
+      />
+      <Field
+        label="Email address (Optional)"
+        name="email"
+        type="email"
+        value={f.email}
+        onChange={(v) => setF({ ...f, email: v })}
+      />
       {s.role === "admin" && (
         <div className="space-y-1.5">
           <Label htmlFor="notes">Shop notes</Label>

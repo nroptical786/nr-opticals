@@ -5,7 +5,7 @@ const STATIC_ASSETS = [
   "/favicon.ico",
   "/icon-192.png",
   "/icon-512.png",
-  "/opticare-logo.png",
+  "/favicon.png",
 ];
 
 // Install: Cache core static assets resiliently
@@ -58,6 +58,7 @@ self.addEventListener("fetch", (event) => {
   // Do not cache sensitive endpoints or supabase queries
   if (
     url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/~oauth") ||
     url.pathname.includes("/auth/") ||
     url.pathname.includes("/supabase/")
   ) {

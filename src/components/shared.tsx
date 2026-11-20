@@ -13,6 +13,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+import { BRAND_NAME, LOGO_FULL_URL, LOGO_HORIZONTAL_URL, LOGO_MARK_URL } from "@/lib/brand";
 import { formatPower } from "@/lib/format";
 import type {
   AppointmentStatus,
@@ -25,56 +26,54 @@ export function Logo({
   className,
   size = "md",
   showWordmark = true,
+  asLink = true,
 }: {
-  className?: string;
-  size?: "sm" | "md" | "lg" | "xl";
-  showWordmark?: boolean;
+  className?: string | undefined;
+  size?: "sm" | "md" | "lg" | "xl" | number | undefined;
+  showWordmark?: boolean | undefined;
+  asLink?: boolean | undefined;
 }) {
-  const sizeMap = {
-    sm: { img: "size-7 rounded-lg", text: "text-base", px: 28 },
-    md: { img: "size-9 rounded-xl", text: "text-xl", px: 36 },
-    lg: { img: "size-12 rounded-2xl", text: "text-2xl", px: 48 },
-    xl: { img: "size-16 rounded-[22px]", text: "text-3xl", px: 64 },
-  }[size];
+  const pixelHeight =
+    typeof size === "number"
+      ? size
+      : ({ sm: 34, md: 42, lg: 52, xl: 68 }[size] ?? 42);
+  const src = showWordmark ? LOGO_HORIZONTAL_URL : LOGO_MARK_URL;
+  const img = (
+    <img
+      src={src}
+      alt={BRAND_NAME}
+      className={cn("block w-auto max-w-full object-contain shrink-0", className)}
+      style={{ height: `${pixelHeight}px`, maxHeight: `${pixelHeight}px` }}
+      height={pixelHeight}
+    />
+  );
+
+  if (!asLink) {
+    return <span className={cn("inline-flex shrink-0 items-center select-none", className)}>{img}</span>;
+  }
 
   return (
     <Link
       to="/"
-      className={cn(
-        "inline-flex items-center gap-2.5 font-display font-bold tracking-tight select-none transition-opacity hover:opacity-95",
-        sizeMap.text,
-        className,
-      )}
+      aria-label={`${BRAND_NAME} home`}
+      className={cn("inline-flex shrink-0 items-center select-none rounded-md", className)}
     >
-      <img
-        src="/opticare-logo.png"
-        alt="OptiCare"
-        className={cn(
-          sizeMap.img,
-          "shrink-0 object-contain shadow-2xs ring-1 ring-sky-500/20 transition-transform hover:scale-105",
-        )}
-        width={sizeMap.px}
-        height={sizeMap.px}
-      />
-      {showWordmark && (
-        <span className="text-foreground font-black tracking-tight">
-          Opti<span className="text-primary font-black">Care</span>
-        </span>
-      )}
+      {img}
     </Link>
   );
 }
 
-export function FullBrandLogo({ className, size = 112 }: { className?: string; size?: number }) {
+/** The official NR Optical logo, never stretched. */
+export function FullBrandLogo({ className, size = 112 }: { className?: string | undefined; size?: number }) {
   return (
-    <div className={cn("flex flex-col items-center justify-center text-center", className)}>
-      <div
-        className="relative flex items-center justify-center rounded-[28px] bg-gradient-to-br from-sky-500 via-sky-600 to-slate-900 p-3.5 shadow-xl ring-1 ring-white/10 dark:bg-card"
-        style={{ width: size, height: size }}
-      >
-        <img src="/opticare-logo.png" alt="OptiCare" className="size-full object-contain" />
-      </div>
-    </div>
+    <img
+      src={LOGO_FULL_URL}
+      alt={BRAND_NAME}
+      className={cn("block max-w-full object-contain aspect-square", className)}
+      style={{ width: size, height: size }}
+      width={size}
+      height={size}
+    />
   );
 }
 
@@ -238,9 +237,7 @@ export function EmptyState({
   return (
     <div className="flex flex-col items-center rounded-2xl border border-dashed border-border/80 bg-card/40 px-6 py-10 text-center">
       {showLogo || !Icon ? (
-        <div className="mb-2 flex size-12 items-center justify-center rounded-xl bg-white p-2 shadow-xs ring-1 ring-black/5 dark:bg-card">
-          <img src="/nr-opticals-logo.svg" alt="OptiCare" className="size-full object-contain" />
-        </div>
+        <img src={LOGO_MARK_URL} alt={BRAND_NAME} className="mb-2 h-10 w-auto object-contain" />
       ) : (
         <span className="grid size-10 place-items-center rounded-full bg-muted text-muted-foreground">
           <Icon className="size-5" />
@@ -395,7 +392,7 @@ export function PrescriptionCard({ rx }: { rx: Prescription }) {
       )}
       {rx.prescribingOptometrist && (
         <p className="mt-1 text-[11px] text-muted-foreground">
-          Prescribed by {rx.prescribingOptometrist} · OptiCare Refraction Record
+          Prescribed by {rx.prescribingOptometrist} · NR OPTICALS Refraction Record
         </p>
       )}
     </div>

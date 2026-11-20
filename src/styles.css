@@ -52,6 +52,13 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-brand-background: var(--brand-background);
+  --color-brand-surface: var(--brand-surface);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-blue: var(--brand-blue);
+  --color-brand-sky: var(--brand-sky);
+  --color-brand-rule: var(--brand-rule);
+  --color-brand-tint: var(--brand-tint);
 }
 
 :root {
@@ -99,6 +106,17 @@
   --shadow-lift:
     0 2px 4px oklch(0.24 0.06 262 / 0.05), 0 24px 48px -20px oklch(0.24 0.06 262 / 0.25);
   --gradient-hero: linear-gradient(160deg, oklch(0.985 0.006 85) 0%, oklch(0.96 0.025 240) 100%);
+
+  /* NR Optical brand palette: warm paper, deep navy ink, crisp optical blue */
+  --brand-background: oklch(0.986 0.005 95);
+  --brand-surface: oklch(0.998 0.002 95);
+  --brand-ink: oklch(0.21 0.032 258);
+  --brand-blue: oklch(0.51 0.135 250);
+  --brand-sky: oklch(0.8 0.085 220);
+  --brand-rule: oklch(0.885 0.012 250);
+  --brand-tint: oklch(0.962 0.014 235);
+  --shadow-soft: 0 18px 40px -24px oklch(0.21 0.032 258 / 45%);
+  --shadow-menu: 0 20px 46px -22px oklch(0.21 0.032 258 / 38%);
 }
 
 @layer base {
@@ -231,3 +249,18 @@ html {
   min-height: 44px;
   min-width: 44px;
 }
+
+@utility site-shell {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 76rem;
+  padding-inline: clamp(1.25rem, 4vw, 3rem);
+}
+
+/* Enforce 16px minimum input font size on iOS to prevent auto-zoom */
+@media (max-width: 768px) {
+  input, select, textarea {
+    font-size: 16px !important;
+  }
+}
+

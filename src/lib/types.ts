@@ -6,6 +6,8 @@ export interface UserAccount {
   id: string; // login identifier / stable ID (e.g. admin_store, master_admin)
   mobile: string; // 10-digit registered mobile number
   name: string;
+  email?: string | undefined;
+  age?: number | undefined;
   role: "customer" | "admin" | "master_admin";
   status: AccountStatus;
   pinHash?: string | undefined; // Sensitive credential hash - preserved server-side only
@@ -28,11 +30,13 @@ export interface Customer {
   id: string;
   name: string;
   phone: string;
+  age?: number | undefined;
   email: string;
   city: string;
   address?: string | undefined;
   joinedAt: string;
   notes?: string | undefined;
+  membershipCardUrl?: string | undefined;
 }
 
 export interface Subscription {
@@ -46,6 +50,7 @@ export interface Subscription {
   providerSubscriptionId?: string | undefined;
   cancellationDate?: string | undefined;
   cancellationReason?: string | undefined;
+  cardPhotoUrl?: string | undefined;
 }
 
 export interface Payment {
@@ -162,8 +167,12 @@ export interface ShopSettings {
   tagline: string;
   address: string;
   phone: string;
+  whatsapp?: string | undefined;
   email: string;
   hours: string;
+  openingTime?: string | undefined;
+  closingTime?: string | undefined;
+  weeklyHoliday?: string | undefined;
   mapQuery: string;
   membershipPrice: number;
   razorpayKeyId?: string | undefined;

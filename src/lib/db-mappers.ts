@@ -17,6 +17,9 @@ import type {
 } from "./types";
 import { nextMonthlyBilling } from "./format";
 
+export const isUuid = (str?: string | null): boolean =>
+  Boolean(str && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str));
+
 const today = () => new Date().toISOString().slice(0, 10);
 
 // --- Profiles / Customers ---
@@ -25,11 +28,13 @@ export function rowToCustomer(row: Record<string, unknown>): Customer {
     id: String(row["id"] ?? ""),
     name: String(row["name"] ?? ""),
     phone: String(row["phone"] ?? ""),
+    age: row["age"] !== null && row["age"] !== undefined ? Number(row["age"]) : undefined,
     email: String(row["email"] ?? ""),
-    city: String(row["city"] ?? "Mumbai"),
+    city: String(row["city"] ?? "Hyderabad"),
     address: row["address"] ? String(row["address"]) : undefined,
     joinedAt: row["created_at"] ? String(row["created_at"]).slice(0, 10) : today(),
     notes: row["notes"] ? String(row["notes"]) : undefined,
+    membershipCardUrl: row["membership_card_url"] ? String(row["membership_card_url"]) : undefined,
   };
 }
 
@@ -44,10 +49,12 @@ export function customerToRow(c: Partial<Customer>) {
     ...(c.id ? { id: c.id } : {}),
     name: c.name ? c.name.trim() : "",
     phone: c.phone ? c.phone.trim() : "",
+    age: c.age !== undefined && c.age !== null ? Number(c.age) : null,
     email: safeEmail,
-    city: c.city || "Mumbai",
+    city: c.city || "Hyderabad",
     address: c.address || null,
     notes: c.notes || null,
+    ...(c.membershipCardUrl !== undefined ? { membership_card_url: c.membershipCardUrl } : {}),
     updated_at: new Date().toISOString(),
   };
 }
@@ -105,6 +112,7 @@ export function rowToSubscription(row: Record<string, unknown>, fallbackPrice = 
       : undefined,
     cancellationDate: row["cancelled_at"] ? String(row["cancelled_at"]).slice(0, 10) : undefined,
     cancellationReason: row["cancellation_reason"] ? String(row["cancellation_reason"]) : undefined,
+    cardPhotoUrl: row["card_photo_url"] ? String(row["card_photo_url"]) : undefined,
   };
 }
 
@@ -119,6 +127,7 @@ export function subscriptionToRow(s: Partial<Subscription>) {
     plan_name: s.planName || "Care Plus Membership",
     provider_subscription_id: s.providerSubscriptionId || null,
     cancelled_at: s.cancellationDate || null,
+    ...(s.cardPhotoUrl !== undefined ? { card_photo_url: s.cardPhotoUrl } : {}),
     updated_at: new Date().toISOString(),
   };
 }
@@ -313,7 +322,7 @@ export function rowToOffer(row: Record<string, unknown>): Offer {
 
 export function offerToRow(o: Partial<Offer>) {
   return {
-    ...(o.id ? { id: o.id } : {}),
+    ...(o.id && isUuid(o.id) ? { id: o.id } : {}),
     title: o.title || "",
     description: o.description || "",
     valid_until: o.validUntil,
@@ -358,8 +367,12 @@ export function rowToShopSettings(
     tagline: String(row["tagline"] || fallback.tagline),
     address: String(row["address"] || fallback.address),
     phone: String(row["phone"] || fallback.phone),
+    whatsapp: row["whatsapp"] ? String(row["whatsapp"]) : (fallback.whatsapp || fallback.phone || ""),
     email: String(row["email"] || fallback.email),
     hours: String(row["hours"] || fallback.hours),
+    openingTime: row["opening_time"] ? String(row["opening_time"]) : (fallback.openingTime || "10:00 AM"),
+    closingTime: row["closing_time"] ? String(row["closing_time"]) : (fallback.closingTime || "09:30 PM"),
+    weeklyHoliday: row["weekly_holiday"] ? String(row["weekly_holiday"]) : (fallback.weeklyHoliday || "None"),
     mapQuery: String(row["map_query"] || fallback.mapQuery),
     membershipPrice: Number(row["membership_price"] ?? fallback.membershipPrice),
     razorpayKeyId: row["razorpay_key_id"] ? String(row["razorpay_key_id"]) : fallback.razorpayKeyId,
@@ -383,8 +396,12 @@ export function shopSettingsToRow(s: Partial<ShopSettings>) {
     tagline: s.tagline,
     address: s.address,
     phone: s.phone,
+    whatsapp: s.whatsapp ?? null,
     email: s.email,
     hours: s.hours,
+    opening_time: s.openingTime ?? null,
+    closing_time: s.closingTime ?? null,
+    weekly_holiday: s.weeklyHoliday ?? null,
     map_query: s.mapQuery,
     membership_price: s.membershipPrice,
     razorpay_key_id: s.razorpayKeyId,

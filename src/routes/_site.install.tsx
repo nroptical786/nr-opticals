@@ -19,6 +19,22 @@ import { usePwaInstall } from "@/lib/use-pwa-install";
 import { useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/_site/install")({
+  head: () => ({
+    meta: [
+      { title: "Install the App — NR OPTICALS" },
+      {
+        name: "description",
+        content: "Add NR OPTICALS to your phone's home screen for quick access to your eye care records and membership.",
+      },
+      { property: "og:title", content: "Install the App — NR OPTICALS" },
+      {
+        property: "og:description",
+        content: "Add NR OPTICALS to your home screen for quick access to records and membership.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: InstallLandingPage,
 });
 
@@ -58,8 +74,8 @@ function InstallLandingPage() {
       <div className="mx-auto max-w-lg">
         {/* iOS App Icon & Hero Header */}
         <div className="flex flex-col items-center text-center">
-          <div className="relative mb-5 flex size-28 items-center justify-center rounded-[28px] bg-gradient-to-br from-sky-500 via-sky-600 to-slate-900 p-3 shadow-xl ring-1 ring-white/10 dark:bg-card">
-            <img src="/nr-opticals-logo.svg" alt="OptiCare" className="size-full object-contain" />
+          <div className="relative mb-5 flex size-28 items-center justify-center rounded-[28px] bg-card p-3 shadow-xl ring-1 ring-border">
+            <img src="/icon-512.png" alt="NR Optical app icon" className="size-full rounded-[20px] object-contain" />
             <div className="absolute -bottom-1 -right-1 rounded-full bg-emerald-500 p-1 text-white shadow-xs">
               <Sparkles className="size-3.5" />
             </div>
@@ -73,12 +89,12 @@ function InstallLandingPage() {
           </Badge>
 
           <h1 className="font-serif text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-            {isInstalled ? "You're All Set!" : "OptiCare on Mobile"}
+            {isInstalled ? "You're All Set!" : "NR OPTICALS on Mobile"}
           </h1>
           <p className="mt-2.5 text-sm text-muted-foreground leading-relaxed">
             {isInstalled
-              ? "OptiCare is successfully installed and running as a standalone app on your device. Fast checkup bookings, optical records, and your Care Plus membership are ready."
-              : "Install the native-feel OptiCare app on your home screen for rapid eye checkup booking, your ₹20/month Care Plus pass, and offline prescription access."}
+              ? "NR OPTICALS is successfully installed and running as a standalone app on your device. Fast checkup bookings, optical records, and your Care Plus membership are ready."
+              : "Install the native-feel NR OPTICALS app on your home screen for rapid eye checkup booking, your ₹20/month Care Plus pass, and offline prescription access."}
           </p>
         </div>
 
@@ -92,7 +108,7 @@ function InstallLandingPage() {
             </div>
             <h3 className="font-bold text-foreground text-lg">App is Installed & Ready</h3>
             <p className="mt-1 text-xs text-muted-foreground max-w-xs mx-auto">
-              You are currently viewing OptiCare in standalone app mode. Quick vision records and
+              You are currently viewing NR OPTICALS in standalone app mode. Quick vision records and
               member benefits are active.
             </p>
             <div className="mt-5 flex flex-col sm:flex-row justify-center gap-3">
@@ -105,7 +121,7 @@ function InstallLandingPage() {
                 </Link>
               </Button>
               <Button asChild variant="outline" className="rounded-xl h-11">
-                <Link to="/">Explore OptiCare</Link>
+                <Link to="/">Explore NR OPTICALS</Link>
               </Button>
             </div>
           </Card>
@@ -119,7 +135,7 @@ function InstallLandingPage() {
                 className="w-full h-14 rounded-2xl text-base font-semibold shadow-md bg-primary hover:bg-primary/90 text-primary-foreground transition-all duration-200 active:scale-[0.98]"
               >
                 <Download className="mr-2 size-5" />
-                Install OptiCare App
+                Install NR OPTICALS App
               </Button>
             )}
 
@@ -166,7 +182,7 @@ function InstallLandingPage() {
                     <div>
                       <p className="font-semibold text-foreground">Confirm by tapping "Add"</p>
                       <p className="mt-0.5">
-                        OptiCare will appear on your Home Screen as a native app icon.
+                        NR OPTICALS will appear on your Home Screen as a native app icon.
                       </p>
                     </div>
                   </div>
@@ -197,7 +213,7 @@ function InstallLandingPage() {
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   In Chrome or Edge, click the install icon in the URL address bar (
                   <Download className="inline size-3.5" />) or open the browser menu and select{" "}
-                  <strong className="text-foreground">"Install OptiCare"</strong>.
+                  <strong className="text-foreground">"Install NR OPTICALS"</strong>.
                 </p>
               </Card>
             )}

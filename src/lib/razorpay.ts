@@ -1,5 +1,5 @@
 /**
- * OptiCare Razorpay Subscriptions Integration Architecture
+ * NR OPTICALS Razorpay Subscriptions Integration Architecture
  * Built by Ibrahim Labs
  *
  * NOTE: Razorpay Secret Key is STRICTLY SERVER-SIDE.
@@ -167,7 +167,7 @@ export async function verifyWebhookSignature(
 }
 
 /**
- * Maps Razorpay subscription status to OptiCare subscription status
+ * Maps Razorpay subscription status to NR OPTICALS subscription status
  */
 export function mapRazorpayStatus(
   rzpStatus: string,

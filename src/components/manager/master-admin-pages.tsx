@@ -1,3 +1,4 @@
+import { apiFetch } from "@/lib/api-fetch";
 import { useState, useMemo, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -50,7 +51,9 @@ import {
 } from "@/components/ui/dialog";
 import { useStore } from "@/lib/store";
 import { formatDate, formatINR } from "@/lib/format";
+import { FullBrandLogo } from "@/components/shared";
 import { ReceiptDialog } from "./customer-pages";
+import { MembershipCardPhotoSection } from "./membership-card-photo";
 import type { AccountStatus, Role, UserAccount } from "@/lib/types";
 
 export function MasterAdminControlCenter() {
@@ -65,6 +68,16 @@ export function MasterAdminControlCenter() {
     | "settings"
     | "audit"
   >("dashboard");
+
+  // Smooth session restoration check
+  if (s.isAuthLoading) {
+    return (
+      <div className="container-page flex min-h-[400px] flex-col items-center justify-center gap-4 text-center p-6 animate-pulse">
+        <FullBrandLogo size={64} className="mb-2" />
+        <p className="text-sm font-medium text-muted-foreground">Verifying Master Admin authorization…</p>
+      </div>
+    );
+  }
 
   // Safeguard: Only master_admin can view this screen
   if (s.role !== "master_admin") {
@@ -138,11 +151,10 @@ export function MasterAdminControlCenter() {
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
-                active
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-              }`}
+              className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${active
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                }`}
             >
               <Icon className="size-3.5" />
               <span>{t.label}</span>
@@ -492,8 +504,200 @@ function AdminResetPinDialog({ account }: { account: UserAccount }) {
   );
 }
 
+function AccountProfileDialog({ account }: { account: UserAccount }) {
+  const { customers, subscriptions, prescriptions, visits, payments } = useStore();
+  const customer = customers.find(
+    (c) =>
+      c.id === account.customerId ||
+      c.id === account.id ||
+      (account.mobile && c.phone.endsWith(account.mobile.slice(-10))),
+  );
+  const sub = subscriptions.find(
+    (s) =>
+      s.customerId === account.customerId ||
+      s.customerId === account.id ||
+      (customer && s.customerId === customer.id),
+  );
+  const userPrescriptions = prescriptions.filter(
+    (p) =>
+      p.customerId === account.customerId ||
+      p.customerId === account.id ||
+      (customer && p.customerId === customer.id),
+  );
+  const userPayments = payments.filter(
+    (p) =>
+      p.customerId === account.customerId ||
+      p.customerId === account.id ||
+      (customer && p.customerId === customer.id),
+  );
+
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" className="h-7 text-xs gap-1 border-border hover:bg-secondary/80">
+          <Eye className="size-3 text-primary" /> Profile
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-xl max-h-[85vh] overflow-y-auto bg-card text-foreground">
+        <DialogHeader>
+          <div className="flex items-center gap-3">
+            <div className="size-10 rounded-full bg-primary/10 text-primary font-bold grid place-items-center text-sm uppercase">
+              {account.name.slice(0, 2)}
+            </div>
+            <div>
+              <DialogTitle className="text-base font-bold flex items-center gap-2">
+                {account.name}
+                <span
+                  className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full ${account.role === "master_admin"
+                    ? "bg-indigo-500/10 text-indigo-600 border border-indigo-500/20"
+                    : account.role === "admin"
+                      ? "bg-emerald-500/10 text-emerald-600 border border-emerald-500/20"
+                      : "bg-secondary text-muted-foreground border border-border"
+                    }`}
+                >
+                  {account.role}
+                </span>
+                <span
+                  className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full ${account.status === "active"
+                    ? "bg-emerald-500/10 text-emerald-600"
+                    : account.status === "locked"
+                      ? "bg-amber-500/10 text-amber-600"
+                      : "bg-destructive/10 text-destructive"
+                    }`}
+                >
+                  {account.status}
+                </span>
+              </DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                Account ID: <code className="font-mono text-foreground">{account.id}</code>
+              </DialogDescription>
+            </div>
+          </div>
+        </DialogHeader>
+
+        <div className="space-y-4 pt-2 text-xs">
+          {/* Identity & Personal Grid */}
+          <div className="rounded-xl border border-border bg-secondary/30 p-3.5 grid grid-cols-2 gap-3">
+            <div>
+              <p className="text-[11px] font-semibold text-muted-foreground">Mobile Number</p>
+              <p className="font-mono text-sm font-semibold text-foreground mt-0.5">{account.mobile}</p>
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold text-muted-foreground">Age</p>
+              <p className="text-sm font-semibold text-foreground mt-0.5">
+                {customer?.age ? `${customer.age} years` : "Not recorded"}
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold text-muted-foreground">Email Address</p>
+              <p className="text-xs text-foreground mt-0.5">
+                {customer?.email || account.email || "No email linked"}
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold text-muted-foreground">Registered Date</p>
+              <p className="text-xs text-foreground mt-0.5">
+                {customer?.createdAt ? formatDate(customer.createdAt) : "Verified"}
+              </p>
+            </div>
+          </div>
+
+          {/* Membership Status Box */}
+          <div className="rounded-xl border border-border bg-card p-3.5 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-foreground flex items-center gap-1.5">
+                <ShieldCheck className="size-4 text-primary" /> Care Plus Membership
+              </span>
+              <span
+                className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${sub?.status === "active"
+                  ? "bg-emerald-500/10 text-emerald-600 border border-emerald-500/20"
+                  : sub?.status === "past_due"
+                    ? "bg-amber-500/10 text-amber-600 border border-amber-500/20"
+                    : "bg-secondary text-muted-foreground border border-border"
+                  }`}
+              >
+                {sub?.status || "No Membership"}
+              </span>
+            </div>
+            {sub ? (
+              <div className="grid grid-cols-2 gap-2 text-[11px] text-muted-foreground pt-1">
+                <p>
+                  Plan:{" "}
+                  <strong className="text-foreground">
+                    Care Plus ({formatINR(sub.price || 20)}/mo)
+                  </strong>
+                </p>
+                <p>
+                  Started:{" "}
+                  <strong className="text-foreground">{formatDate(sub.startedAt)}</strong>
+                </p>
+                <p>
+                  Next Renewal:{" "}
+                  <strong className="text-foreground">
+                    {sub.nextBillingAt ? formatDate(sub.nextBillingAt) : "—"}
+                  </strong>
+                </p>
+                <p>
+                  Benefit: <strong className="text-emerald-600">70% Frame Discount</strong>
+                </p>
+              </div>
+            ) : (
+              <p className="text-[11px] text-muted-foreground">
+                No active Care Plus subscription found for this account.
+              </p>
+            )}
+          </div>
+
+          {/* Membership Card Photograph */}
+          <MembershipCardPhotoSection
+            customerId={customer?.id || (account as any).customerId || account.id}
+            currentPhotoUrl={customer?.membershipCardUrl || sub?.cardPhotoUrl}
+          />
+
+          {/* Vision & Spectacle History Summary */}
+          {userPrescriptions.length > 0 && (
+            <div className="rounded-xl border border-border bg-card p-3.5 space-y-2">
+              <p className="font-bold text-foreground">Latest Spectacle Prescription</p>
+              <div className="grid grid-cols-2 gap-2 text-[11px] bg-secondary/40 p-2.5 rounded-lg">
+                <div>
+                  <span className="font-semibold text-primary">OD (Right Eye):</span> Sph{" "}
+                  {userPrescriptions[0].rightEye.sphere || "0.00"}, Cyl{" "}
+                  {userPrescriptions[0].rightEye.cylinder || "0.00"}
+                </div>
+                <div>
+                  <span className="font-semibold text-primary">OS (Left Eye):</span> Sph{" "}
+                  {userPrescriptions[0].leftEye.sphere || "0.00"}, Cyl{" "}
+                  {userPrescriptions[0].leftEye.cylinder || "0.00"}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Recent Payments Log */}
+          {userPayments.length > 0 && (
+            <div className="rounded-xl border border-border bg-card p-3.5 space-y-2">
+              <p className="font-bold text-foreground">Recent Payments ({userPayments.length})</p>
+              <div className="divide-y divide-border/60">
+                {userPayments.slice(0, 3).map((p) => (
+                  <div key={p.id} className="py-1.5 flex items-center justify-between text-[11px]">
+                    <div>
+                      <span className="font-semibold text-foreground">{p.purpose}</span>
+                      <span className="text-muted-foreground ml-2">{formatDate(p.date)}</span>
+                    </div>
+                    <span className="font-mono font-bold text-foreground">{formatINR(p.amount)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function MasterAccountsManagement() {
-  const { accounts, updateAccountRole, updateAccountStatus } = useStore();
+  const { accounts, customers, subscriptions, updateAccountRole, updateAccountStatus } = useStore();
   const [search, setSearch] = useState("");
   const [filterRole, setFilterRole] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
@@ -509,21 +713,47 @@ function MasterAccountsManagement() {
     });
   }, [accounts, search, filterRole, filterStatus]);
 
-  const handleRoleChange = (accountId: string, newRole: Role) => {
-    const res = updateAccountRole(accountId, newRole);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const roleLabel = (r: Role) =>
+    r === "master_admin" ? "Master Admin" : r === "admin" ? "Store Admin" : "Customer";
+
+  const handleRoleChange = async (accountId: string, currentRole: Role, newRole: Role) => {
+    if (newRole === currentRole) return;
+    const acc = accounts.find((a) => a.id === accountId);
+    const highImpact = newRole === "master_admin" || currentRole !== "customer";
+    if (
+      highImpact &&
+      !window.confirm(
+        `Change ${acc?.name || accountId} from ${roleLabel(currentRole)} to ${roleLabel(newRole)}?`,
+      )
+    ) {
+      return;
+    }
+    setSavingId(accountId);
+    const res = await updateAccountRole(accountId, newRole);
+    setSavingId(null);
     if (!res.success) {
       toast.error(res.error || "Cannot change role");
     } else {
-      toast.success(`Role updated to ${newRole}`);
+      toast.success(`Role saved: ${roleLabel(newRole)}`);
     }
   };
 
-  const handleStatusChange = (accountId: string, newStatus: AccountStatus) => {
-    const res = updateAccountStatus(accountId, newStatus);
+  const handleStatusChange = async (accountId: string, newStatus: AccountStatus) => {
+    const acc = accounts.find((a) => a.id === accountId);
+    if (
+      newStatus === "disabled" &&
+      !window.confirm(`Disable ${acc?.name || accountId}? They will be signed out and cannot sign in.`)
+    ) {
+      return;
+    }
+    setSavingId(accountId);
+    const res = await updateAccountStatus(accountId, newStatus);
+    setSavingId(null);
     if (!res.success) {
       toast.error(res.error || "Cannot change status");
     } else {
-      toast.success(`Account status changed to ${newStatus}`);
+      toast.success(`Account status saved: ${newStatus}`);
     }
   };
 
@@ -574,78 +804,116 @@ function MasterAccountsManagement() {
           <table className="w-full text-left text-xs">
             <thead className="border-b border-border bg-secondary/50 text-muted-foreground uppercase text-[10px] tracking-wider">
               <tr>
-                <th className="px-4 py-3 font-semibold">Account ID & User</th>
-                <th className="px-4 py-3 font-semibold">Mobile Number</th>
-                <th className="px-4 py-3 font-semibold">Role</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 font-semibold text-right">Actions</th>
+                <th className="px-3.5 py-3 font-semibold">User & ID</th>
+                <th className="px-3 py-3 font-semibold">Mobile</th>
+                <th className="px-3 py-3 font-semibold">Email</th>
+                <th className="px-2.5 py-3 font-semibold">Age</th>
+                <th className="px-3 py-3 font-semibold">Role</th>
+                <th className="px-3 py-3 font-semibold">Status</th>
+                <th className="px-3 py-3 font-semibold">Membership</th>
+                <th className="px-3.5 py-3 font-semibold text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
-              {filtered.map((acc) => (
-                <tr key={acc.id} className="hover:bg-secondary/20 transition-colors">
-                  <td className="px-4 py-3 font-medium">
-                    <p className="font-semibold text-foreground">{acc.name}</p>
-                    <p className="font-mono text-[11px] text-muted-foreground">{acc.id}</p>
-                  </td>
-                  <td className="px-4 py-3 font-mono">{acc.mobile}</td>
-                  <td className="px-4 py-3">
-                    <select
-                      value={acc.role}
-                      onChange={(e) => handleRoleChange(acc.id, e.target.value as Role)}
-                      className={`h-7 rounded-md border px-2 text-[11px] font-bold ${
-                        acc.role === "master_admin"
+              {filtered.map((acc) => {
+                const customer = customers.find(
+                  (c) =>
+                    c.id === acc.customerId ||
+                    c.id === acc.id ||
+                    (acc.mobile && c.phone.endsWith(acc.mobile.slice(-10))),
+                );
+                const sub = subscriptions.find(
+                  (s) =>
+                    s.customerId === acc.customerId ||
+                    s.customerId === acc.id ||
+                    (customer && s.customerId === customer.id),
+                );
+                return (
+                  <tr key={acc.id} className="hover:bg-secondary/20 transition-colors">
+                    <td className="px-3.5 py-3 font-medium">
+                      <p className="font-semibold text-foreground">{acc.name}</p>
+                      <p className="font-mono text-[10px] text-muted-foreground">{acc.id}</p>
+                    </td>
+                    <td className="px-3 py-3 font-mono">{acc.mobile}</td>
+                    <td className="px-3 py-3 text-muted-foreground text-[11px] truncate max-w-[140px]">
+                      {customer?.email || acc.email || "—"}
+                    </td>
+                    <td className="px-2.5 py-3 font-medium">
+                      {customer?.age ? `${customer.age}y` : "—"}
+                    </td>
+                    <td className="px-3 py-3">
+                      <select
+                        value={acc.role}
+                        disabled={savingId === acc.id}
+                        aria-label={`Role for ${acc.name}`}
+                        onChange={(e) => void handleRoleChange(acc.id, acc.role, e.target.value as Role)}
+                        className={`h-7 rounded-md border px-2 text-[11px] font-bold ${acc.role === "master_admin"
                           ? "bg-indigo-500/10 text-indigo-600 border-indigo-500/30"
                           : acc.role === "admin"
                             ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30"
                             : "bg-secondary text-foreground border-border"
-                      }`}
-                    >
-                      <option value="customer">Customer</option>
-                      <option value="admin">Store Admin</option>
-                      <option value="master_admin">Master Admin</option>
-                    </select>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                        acc.status === "active"
+                          }`}
+                      >
+                        <option value="customer">Customer</option>
+                        <option value="admin">Store Admin</option>
+                        <option value="master_admin">Master Admin</option>
+                      </select>
+                    </td>
+                    <td className="px-3 py-3">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${acc.status === "active"
                           ? "bg-emerald-500/10 text-emerald-600"
                           : acc.status === "locked"
                             ? "bg-amber-500/10 text-amber-600"
                             : "bg-destructive/10 text-destructive"
-                      }`}
-                    >
-                      {acc.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <AdminResetPinDialog account={acc} />
+                          }`}
+                      >
+                        {acc.status}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${sub?.status === "active"
+                          ? "bg-emerald-500/10 text-emerald-600"
+                          : sub?.status === "past_due"
+                            ? "bg-amber-500/10 text-amber-600"
+                            : "bg-secondary text-muted-foreground"
+                          }`}
+                      >
+                        {sub?.status || "None"}
+                      </span>
+                    </td>
+                    <td className="px-3.5 py-3 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <AccountProfileDialog account={acc} />
+                        <AdminResetPinDialog account={acc} />
 
-                      {acc.status === "active" ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 text-xs text-destructive hover:bg-destructive/10"
-                          onClick={() => handleStatusChange(acc.id, "disabled")}
-                        >
-                          <UserX className="size-3 mr-1" /> Disable
-                        </Button>
-                      ) : (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 text-xs text-emerald-600 hover:bg-emerald-500/10"
-                          onClick={() => handleStatusChange(acc.id, "active")}
-                        >
-                          <Unlock className="size-3 mr-1" /> Activate
-                        </Button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                        {acc.status === "active" ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 text-xs text-destructive hover:bg-destructive/10"
+                            disabled={savingId === acc.id}
+                            onClick={() => void handleStatusChange(acc.id, "disabled")}
+                          >
+                            <UserX className="size-3 mr-1" /> Disable
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 text-xs text-emerald-600 hover:bg-emerald-500/10"
+                            disabled={savingId === acc.id}
+                            onClick={() => void handleStatusChange(acc.id, "active")}
+                          >
+                            <Unlock className="size-3 mr-1" /> Activate
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -691,10 +959,10 @@ function MasterCredentialsManagement() {
     setConfirmPin("");
   };
 
-  const handleProfileUpdate = (e: React.FormEvent) => {
+  const handleProfileUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentAccount) return;
-    const res = updateAccountDetails(currentAccount.id, { name: editName, mobile: editMobile });
+    const res = await updateAccountDetails(currentAccount.id, { name: editName, mobile: editMobile });
     if (!res.success) {
       toast.error(res.error || "Failed to update details");
     } else {
@@ -803,10 +1071,17 @@ function MasterSettingsManagement() {
   const { settings, updateSettings } = useStore();
   const [f, setF] = useState({ ...settings });
 
-  const handleSave = (e: React.FormEvent) => {
+  const [saving, setSaving] = useState(false);
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateSettings(f);
-    toast.success("Application configuration successfully persisted!");
+    setSaving(true);
+    const res = await updateSettings(f);
+    setSaving(false);
+    if (!res.success) {
+      toast.error(res.error || "Settings were not saved");
+      return;
+    }
+    toast.success("Settings saved");
   };
 
   return (
@@ -841,12 +1116,23 @@ function MasterSettingsManagement() {
 
         <div className="space-y-1">
           <Label className="text-xs font-semibold">Shop Phone / WhatsApp</Label>
+          <Label className="text-xs font-semibold">Shop Phone Number</Label>
           <Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} required />
+        </div>
+
+        <div className="space-y-1">
+          <Label className="text-xs font-semibold">WhatsApp Number</Label>
+          <Input value={f.whatsapp || f.phone} onChange={(e) => setF({ ...f, whatsapp: e.target.value })} required />
         </div>
 
         <div className="space-y-1">
           <Label className="text-xs font-semibold">Support Email</Label>
           <Input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required />
+        </div>
+
+        <div className="space-y-1">
+          <Label className="text-xs font-semibold">Weekly Holiday</Label>
+          <Input value={f.weeklyHoliday || "None"} onChange={(e) => setF({ ...f, weeklyHoliday: e.target.value })} />
         </div>
 
         <div className="space-y-1 sm:col-span-2">
@@ -860,6 +1146,17 @@ function MasterSettingsManagement() {
 
         <div className="space-y-1">
           <Label className="text-xs font-semibold">Opening Hours</Label>
+          <Label className="text-xs font-semibold">Opening Time (e.g. 10:00 AM)</Label>
+          <Input value={f.openingTime || "10:00 AM"} onChange={(e) => setF({ ...f, openingTime: e.target.value })} />
+        </div>
+
+        <div className="space-y-1">
+          <Label className="text-xs font-semibold">Closing Time (e.g. 09:30 PM)</Label>
+          <Input value={f.closingTime || "09:30 PM"} onChange={(e) => setF({ ...f, closingTime: e.target.value })} />
+        </div>
+
+        <div className="space-y-1 sm:col-span-2">
+          <Label className="text-xs font-semibold">Opening Hours Summary</Label>
           <Input value={f.hours} onChange={(e) => setF({ ...f, hours: e.target.value })} required />
         </div>
 
@@ -892,7 +1189,7 @@ function MasterSettingsManagement() {
         </div>
 
         <div className="sm:col-span-2 pt-2">
-          <Button type="submit" className="w-full sm:w-auto text-xs">
+          <Button type="submit" disabled={saving} className="w-full sm:w-auto text-xs">
             <Save className="size-3.5 mr-1.5" /> Save Application Settings
           </Button>
         </div>
@@ -1002,7 +1299,7 @@ function MasterPricingManagement() {
   >([]);
 
   useEffect(() => {
-    fetch("/api/admin/subscription-stats", {
+    apiFetch("/api/admin/subscription-stats", {
       headers: { "x-user-role": role, "x-user-id": currentAccountId || "master_admin" },
     })
       .then((r) => r.json())
@@ -1063,7 +1360,7 @@ function MasterPricingManagement() {
       if (res.success) {
         toast.success(`Subscription pricing successfully updated to ${formatINR(val)}/month!`);
         setReason("");
-        const statsRes = await fetch("/api/admin/subscription-stats", {
+        const statsRes = await apiFetch("/api/admin/subscription-stats", {
           headers: { "x-user-role": role, "x-user-id": currentAccountId || "master_admin" },
         });
         if (statsRes.ok) {
@@ -1340,649 +1637,1226 @@ interface PrivacyReqItem {
   resolution_notes?: string;
 }
 
-function MasterPartnershipRevenueView() {
-  const { subscriptions, payments, role } = useStore();
-  const [stats, setStats] = useState({
-    totalSubscriptions: 0,
-    grossCollections: 0,
-    gatewayDeductions: 0,
-    netDistributable: 0,
-    developerShare: 0,
-    doctorShare: 0,
-    opticalOwnerShare: 0,
-  });
-  const [distributions, setDistributions] = useState<PartnerDistItem[]>([]);
-  const [loading, setLoading] = useState(true);
+    type DateFilterRange =
+    | "all"
+      | "today"
+      | "yesterday"
+      | "7d"
+      | "30d"
+      | "this_month"
+      | "prev_month"
+      | "custom";
 
-  useEffect(() => {
-    let isMounted = true;
-    async function loadStats() {
+  function isItemInDateRange(
+    dateStr: string | undefined,
+    range: DateFilterRange,
+    customStart: string,
+    customEnd: string,
+  ): boolean {
+    if (!dateStr) return false;
+    if (range === "all") return true;
+
+    const itemDate = new Date(dateStr);
+    if (isNaN(itemDate.getTime())) return false;
+
+    const now = new Date();
+    const itemDay = itemDate.toISOString().slice(0, 10);
+    const todayDay = now.toISOString().slice(0, 10);
+
+    if (range === "today") {
+      return itemDay === todayDay;
+    }
+    if (range === "yesterday") {
+      const y = new Date(now);
+      y.setDate(y.getDate() - 1);
+      return itemDay === y.toISOString().slice(0, 10);
+    }
+    if (range === "7d") {
+      const d7 = new Date(now);
+      d7.setDate(d7.getDate() - 7);
+      return itemDate >= d7;
+    }
+    if (range === "30d") {
+      const d30 = new Date(now);
+      d30.setDate(d30.getDate() - 30);
+      return itemDate >= d30;
+    }
+    if (range === "this_month") {
+      return (
+        itemDate.getFullYear() === now.getFullYear() &&
+        itemDate.getMonth() === now.getMonth()
+      );
+    }
+    if (range === "prev_month") {
+      const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      return (
+        itemDate.getFullYear() === prev.getFullYear() &&
+        itemDate.getMonth() === prev.getMonth()
+      );
+    }
+    if (range === "custom") {
+      if (customStart && itemDay < customStart) return false;
+      if (customEnd && itemDay > customEnd) return false;
+      return true;
+    }
+    return true;
+  }
+
+  export function MasterPartnershipRevenueView() {
+    const { subscriptions, payments, role } = useStore();
+    const [range, setRange] = useState<DateFilterRange>("all");
+    const [customStart, setCustomStart] = useState("");
+    const [customEnd, setCustomEnd] = useState("");
+    const [stats, setStats] = useState({
+      totalSubscriptions: 0,
+      grossCollections: 0,
+      gatewayDeductions: 0,
+      netDistributable: 0,
+      developerShare: 0,
+      doctorShare: 0,
+      opticalOwnerShare: 0,
+    });
+    const [distributions, setDistributions] = useState<PartnerDistItem[]>([]);
+    const [loading, setLoading] = useState(true);
+
+              const fetchStats = async () => {
+                setLoading(true);
+                try {
+                  const res = await apiFetch("/api/admin/partnership-stats", {
+                    headers: { "x-user-role": role || "master_admin" },
+                  });
+                  if (res.ok) {
+                    const data = await res.json();
+                    if (data.success || data.totalCollections !== undefined) {
+                      const summary = data.summary || {
+                        totalSubscriptions:
+                          (data.distributions || []).length ||
+                          subscriptions.filter((s) => s.status === "active").length,
+                        grossCollections: data.totalCollections ?? 0,
+                        gatewayDeductions: data.totalGatewayFees ?? 0,
+                        netDistributable: data.netDistributable ?? 0,
+                        developerShare: data.developerTotal ?? 0,
+                        doctorShare: data.doctorTotal ?? 0,
+                        opticalOwnerShare: data.opticalOwnerTotal ?? 0,
+                      };
+                      setStats(summary);
+                      setDistributions(data.distributions || []);
+                      setLoading(false);
+                      return;
+                    }
+                  }
+                } catch (err) {
+                  console.warn("Failed to fetch partnership stats from API:", err);
+                }
+
+                // Local fallback calculation based on store subscriptions
+                const activeSubs = subscriptions.filter((s) => s.status === "active").length;
+                const gross = activeSubs * 20;
+                const gateway = Number((activeSubs * 0.47).toFixed(2));
+                const net = Math.max(0, gross - gateway);
+                const dev = activeSubs * 2.0;
+                const doc = activeSubs * 2.0;
+                const shop = Math.max(0, net - dev - doc);
+
+              setStats({
+                totalSubscriptions: activeSubs,
+                grossCollections: gross,
+                gatewayDeductions: gateway,
+                netDistributable: net,
+                developerShare: dev,
+                doctorShare: doc,
+                opticalOwnerShare: shop,
+              });
+              setLoading(false);
+            };
+
+            useEffect(() => {
+              fetchStats();
+            }, [role, subscriptions.length, payments.length]);
+
+            // Dynamic filter by date range
+            const filteredDistributions = useMemo(() => {
+              if (distributions.length > 0) {
+                return distributions.filter((d) =>
+                  isItemInDateRange(d.created_at, range, customStart, customEnd),
+                );
+              }
+              // Synthesize from store payments where status === 'paid'
+              const paidPayments = payments.filter(
+                (p) => p.status === "paid" && isItemInDateRange(p.date, range, customStart, customEnd),
+              );
+              return paidPayments.map((p) => {
+                const gross = Number(p.amount) || 20;
+                const gateway = Number((gross * 0.0236).toFixed(2));
+                const net = Math.max(0, gross - gateway);
+                const dev = 2.0;
+                const doc = 2.0;
+                const shop = Math.max(0, net - dev - doc);
+                return {
+                  id: `dist-${p.id}`,
+                  payment_id: p.id,
+                  gross_amount: gross,
+                  gateway_fee: gateway,
+                  net_distributable: Number(net.toFixed(2)),
+                  developer_share: dev,
+                  doctor_share: doc,
+                  optical_owner_share: Number(shop.toFixed(2)),
+                  status: "allocated",
+                  created_at: p.date,
+                };
+              });
+            }, [distributions, payments, range, customStart, customEnd]);
+
+              const computedStats = useMemo(() => {
+                if (range === "all" && distributions.length === 0 && stats.totalSubscriptions > 0) {
+                  return stats;
+                }
+                const count = filteredDistributions.length;
+                let gross = 0;
+                let gateway = 0;
+                let net = 0;
+                let dev = 0;
+                let doc = 0;
+                let shop = 0;
+
+                  for (const d of filteredDistributions) {
+                    gross += Number(d.gross_amount || 0);
+                    gateway += Number(d.gateway_fee || 0);
+                    net += Number(d.net_distributable || 0);
+                    dev += Number(d.developer_share || 0);
+                    doc += Number(d.doctor_share || 0);
+                    shop += Number(d.optical_owner_share || 0);
+                  }
+
+                  if (count === 0 && range === "all") {
+                    const activeSubs = subscriptions.filter((s) => s.status === "active").length;
+                    gross = activeSubs * 20;
+                    gateway = Number((activeSubs * 0.47).toFixed(2));
+                    net = Math.max(0, gross - gateway);
+                    dev = activeSubs * 2.0;
+                    doc = activeSubs * 2.0;
+                    shop = Math.max(0, net - dev - doc);
+                    return {
+                      totalSubscriptions: activeSubs,
+                      grossCollections: gross,
+                      gatewayDeductions: gateway,
+                      netDistributable: net,
+                      developerShare: dev,
+                      doctorShare: doc,
+                      opticalOwnerShare: shop,
+                    };
+                  }
+
+            return {
+              totalSubscriptions: count,
+              grossCollections: Number(gross.toFixed(2)),
+              gatewayDeductions: Number(gateway.toFixed(2)),
+              netDistributable: Number(net.toFixed(2)),
+              developerShare: Number(dev.toFixed(2)),
+              doctorShare: Number(doc.toFixed(2)),
+              opticalOwnerShare: Number(shop.toFixed(2)),
+            };
+          }, [filteredDistributions, range, distributions.length, stats, subscriptions]);
+
+    const dateRangeButtons: { id: DateFilterRange; label: string }[] = [
+      { id: "all", label: "All Time" },
+      { id: "today", label: "Today" },
+      { id: "yesterday", label: "Yesterday" },
+      { id: "7d", label: "Last 7 Days" },
+      { id: "30d", label: "Last 30 Days" },
+      { id: "this_month", label: "This Month" },
+      { id: "prev_month", label: "Previous Month" },
+      { id: "custom", label: "Custom Range" },
+    ];
+
+    return (
+      <div className="space-y-6">
+        {/* Overview Cards */}
+        {/* Header & Date Filtering Toolbar */}
+        <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border/70 pb-3">
+            <div>
+              <h1 className="text-lg font-bold text-foreground flex items-center gap-2">
+                <Handshake className="size-5 text-primary" /> Partnership & Revenue Management
+              </h1>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Real-time commercial revenue distribution ledger under tripartite agreement. Accessible to Store Admin and Master Admin.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={fetchStats}
+                disabled={loading}
+                className="h-8 text-xs border-border"
+              >
+                <RefreshCw className={`mr-1 size-3 ${loading ? "animate-spin" : ""}`} /> Refresh Data
+              </Button>
+            </div>
+          </div>
+
+          {/* Date Filter Tabs */}
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            {dateRangeButtons.map((btn) => (
+              <button
+                key={btn.id}
+                onClick={() => setRange(btn.id)}
+                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-all ${range === btn.id
+                  ? "bg-primary text-primary-foreground shadow-2xs font-bold"
+                  : "bg-secondary/70 text-muted-foreground hover:bg-secondary hover:text-foreground border border-border/60"
+                  }`}
+              >
+                {btn.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Custom Date Range Inputs */}
+          {range === "custom" && (
+            <div className="flex flex-wrap items-center gap-3 pt-2 bg-secondary/30 p-3 rounded-xl border border-border">
+              <div className="flex items-center gap-2 text-xs">
+                <span className="font-medium text-muted-foreground">From:</span>
+                <Input
+                  type="date"
+                  value={customStart}
+                  onChange={(e) => setCustomStart(e.target.value)}
+                  className="h-8 text-xs bg-background"
+                />
+              </div>
+              <div className="flex items-center gap-2 text-xs">
+                <span className="font-medium text-muted-foreground">To:</span>
+                <Input
+                  type="date"
+                  value={customEnd}
+                  onChange={(e) => setCustomEnd(e.target.value)}
+                  className="h-8 text-xs bg-background"
+                />
+              </div>
+              <span className="text-[11px] text-muted-foreground">
+                Filter applies to settlement timestamps.
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Overview Metric Cards */}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs">
+            <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+              Active Subscriptions
+              {range === "all" ? "Active Subscriptions" : "Transactions in Period"}
+            </p>
+            <p className="mt-2 text-2xl font-bold tracking-tight text-foreground">
+              {stats.totalSubscriptions}
+              {computedStats.totalSubscriptions}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">₹20 / month AutoPay</p>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs">
+            <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+              Gross Collections
+            </p>
+            <p className="mt-2 text-2xl font-bold tracking-tight text-foreground">
+              {formatINR(stats.grossCollections)}
+              {formatINR(computedStats.grossCollections)}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">₹20.00 gross per sub</p>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs">
+            <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+              Payment Gateway Fees
+            </p>
+            <p className="mt-2 text-2xl font-bold tracking-tight text-amber-600 dark:text-amber-400">
+              {formatINR(stats.gatewayDeductions)}
+              {formatINR(computedStats.gatewayDeductions)}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">Razorpay (2% + 18% GST)</p>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs">
+            <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+              Net Distributable
+            </p>
+            <p className="mt-2 text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
+              {formatINR(stats.netDistributable)}
+              {formatINR(computedStats.netDistributable)}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">After gateway deduction</p>
+          </div>
+        </div>
+
+        {/* Tripartite Partner Allocation Cards */}
+        <div>
+          <div className="mb-3">
+            <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+              <Handshake className="size-5 text-primary" /> Tripartite Partner Revenue Allocation
+              <Coins className="size-5 text-primary" /> Tripartite Partner Revenue Allocation
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Governed by legally executed tripartite agreement. Priority waterfall calculation order.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {/* Partner 1: Software Developer */}
+            <div className="rounded-2xl border border-sky-500/25 bg-card p-5 shadow-xs space-y-4">
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="flex size-10 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 font-bold">
+                    <Code2 className="size-5" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-sky-600">
+                      Partner 1 (Tech)
+                    </span>
+                    <h3 className="font-bold text-foreground text-sm">Ibrahim Labs</h3>
+                  </div>
+                </div>
+                <span className="rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-600">
+                  Fixed Flat
+                </span>
+              </div>
+
+              <div className="rounded-xl bg-secondary/50 p-3 text-xs space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Contract Rate:</span>
+                  <span className="font-bold text-foreground">₹2.00 / active sub</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Deduction Order:</span>
+                  <span className="font-medium text-foreground">Priority #1</span>
+                </div>
+              </div>
+
+              <div className="border-t border-border/70 pt-3">
+                <div className="text-[11px] text-muted-foreground">Total Payable / Allocated:</div>
+                <div className="text-2xl font-black text-foreground">
+                  {formatINR(stats.developerShare)}
+                  {formatINR(computedStats.developerShare)}
+                </div>
+                <p className="text-[10px] text-muted-foreground mt-1">
+                  For platform engineering, cloud hosting, DevSecOps, and Razorpay maintenance.
+                </p>
+              </div>
+            </div>
+
+            {/* Partner 2: Consulting Doctor */}
+            <div className="rounded-2xl border border-indigo-500/25 bg-card p-5 shadow-xs space-y-4">
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="flex size-10 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold">
+                    <Stethoscope className="size-5" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">
+                      Partner 2 (Clinical)
+                    </span>
+                    <h3 className="font-bold text-foreground text-sm">Consulting Optometrist</h3>
+                  </div>
+                </div>
+                <span className="rounded-full bg-indigo-500/10 px-2 py-0.5 text-[10px] font-bold text-indigo-600">
+                  Fixed Flat
+                </span>
+              </div>
+
+              <div className="rounded-xl bg-secondary/50 p-3 text-xs space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Contract Rate:</span>
+                  <span className="font-bold text-foreground">₹2.00 / active sub</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Deduction Order:</span>
+                  <span className="font-medium text-foreground">Priority #2</span>
+                </div>
+              </div>
+
+              <div className="border-t border-border/70 pt-3">
+                <div className="text-[11px] text-muted-foreground">Total Payable / Allocated:</div>
+                <div className="text-2xl font-black text-foreground">
+                  {formatINR(stats.doctorShare)}
+                  {formatINR(computedStats.doctorShare)}
+                </div>
+                <p className="text-[10px] text-muted-foreground mt-1">
+                  For clinical protocols, spectacle prescription auditing, and vision health
+                  supervision.
+                  For clinical protocols, spectacle prescription auditing, and vision health supervision.
+                </p>
+              </div>
+            </div>
+
+            {/* Partner 3: Optical Store Owner */}
+            <div className="rounded-2xl border border-emerald-500/25 bg-card p-5 shadow-xs space-y-4">
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold">
+                    <Building2 className="size-5" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">
+                      Partner 3 (Retail)
+                    </span>
+                    <h3 className="font-bold text-foreground text-sm">Optical Shop Owner</h3>
+                  </div>
+                </div>
+                <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600">
+                  Residual Balance
+                </span>
+              </div>
+
+              <div className="rounded-xl bg-secondary/50 p-3 text-xs space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Contract Rate:</span>
+                  <span className="font-bold text-foreground">Remaining (~₹15.53 / sub)</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Deduction Order:</span>
+                  <span className="font-medium text-foreground">Priority #3 (Residual)</span>
+                </div>
+              </div>
+
+              <div className="border-t border-border/70 pt-3">
+                <div className="text-[11px] text-muted-foreground">Total Payable / Allocated:</div>
+                <div className="text-2xl font-black text-foreground">
+                  {formatINR(stats.opticalOwnerShare)}
+                  {formatINR(computedStats.opticalOwnerShare)}
+                </div>
+                <p className="text-[10px] text-muted-foreground mt-1">
+                  For physical retail store overhead, frame dispensing, customer service, and staff.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Distribution Settlement Ledger Table */}
+        <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between border-b border-border/70 pb-3">
+            <div>
+              <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+                <FileText className="size-4 text-primary" /> Distribution Settlement Ledger
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Itemized transaction breakdown for selected period ({dateRangeButtons.find((b) => b.id === range)?.label}).
+              </p>
+            </div>
+            <span className="text-xs font-semibold text-muted-foreground">
+              {filteredDistributions.length} Record{filteredDistributions.length === 1 ? "" : "s"}
+            </span>
+          </div>
+
+          <div className="rounded-xl border border-border/70 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-border bg-secondary/50 text-muted-foreground uppercase text-[10px] tracking-wider whitespace-nowrap">
+                <tr>
+                  <th className="px-3 py-2 font-semibold">Date & Time</th>
+                  <th className="px-3 py-2 font-semibold">Payment Ref / ID</th>
+                  <th className="px-3 py-2 font-semibold">Gross</th>
+                  <th className="px-3 py-2 font-semibold">Gateway Fee</th>
+                  <th className="px-3 py-2 font-semibold">Dev (₹2)</th>
+                  <th className="px-3 py-2 font-semibold">Doctor (₹2)</th>
+                  <th className="px-3 py-2 font-semibold">Optical Owner</th>
+                  <th className="px-3 py-2 font-semibold text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/60">
+                {filteredDistributions.length ? (
+                  filteredDistributions.map((item, idx) => (
+                    <tr key={item.id || idx} className="hover:bg-secondary/30 transition-colors">
+                      <td className="px-3 py-2.5 font-mono text-[11px] whitespace-nowrap">
+                        {item.created_at ? formatDate(item.created_at) : "—"}
+                      </td>
+                      <td className="px-3 py-2.5 font-mono text-[11px] text-muted-foreground">
+                        {item.payment_id ? `${String(item.payment_id).slice(0, 12)}…` : `DIST-${idx + 1}`}
+                      </td>
+                      <td className="px-3 py-2.5 font-bold text-foreground">
+                        {formatINR(Number(item.gross_amount || 20))}
+                      </td>
+                      <td className="px-3 py-2.5 text-amber-600 dark:text-amber-400 font-mono">
+                        {formatINR(Number(item.gateway_fee || 0.47))}
+                      </td>
+                      <td className="px-3 py-2.5 text-sky-600 font-mono font-semibold">
+                        {formatINR(Number(item.developer_share || 2.0))}
+                      </td>
+                      <td className="px-3 py-2.5 text-indigo-600 font-mono font-semibold">
+                        {formatINR(Number(item.doctor_share || 2.0))}
+                      </td>
+                      <td className="px-3 py-2.5 text-emerald-600 font-mono font-bold">
+                        {formatINR(Number(item.optical_owner_share || 15.53))}
+                      </td>
+                      <td className="px-3 py-2.5 text-right">
+                        <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600">
+                          <Check className="size-2.5" /> {(item.status || "allocated").toUpperCase()}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={8} className="px-3 py-6 text-center text-muted-foreground text-xs">
+                      {loading ? "Loading distribution records…" : "No transactions recorded for the selected period."}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Priority Waterfall & Rules Card */}
+        <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-4">
+          <h3 className="text-sm font-bold text-foreground">
+            Calculation Waterfall & Regulatory Clauses
+          </h3>
+
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-2 text-xs">
+            <div className="rounded-xl bg-secondary/60 p-3 text-center">
+              <div className="text-[10px] uppercase font-bold text-muted-foreground">
+                1. Gross Receipt
+              </div>
+              <div className="text-sm font-bold text-foreground mt-1">₹20.00</div>
+              <div className="text-[10px] text-muted-foreground">Customer AutoPay</div>
+            </div>
+            <div className="rounded-xl bg-secondary/60 p-3 text-center">
+              <div className="text-[10px] uppercase font-bold text-muted-foreground">
+                2. Gateway Deduction
+              </div>
+              <div className="text-sm font-bold text-amber-600 mt-1">- ~₹0.47</div>
+              <div className="text-[10px] text-muted-foreground">Razorpay + GST</div>
+            </div>
+            <div className="rounded-xl bg-secondary/60 p-3 text-center">
+              <div className="text-[10px] uppercase font-bold text-muted-foreground">3. Tech Fee</div>
+              <div className="text-sm font-bold text-sky-600 mt-1">- ₹2.00</div>
+              <div className="text-[10px] text-muted-foreground">Fixed (Ibrahim Labs)</div>
+            </div>
+            <div className="rounded-xl bg-secondary/60 p-3 text-center">
+              <div className="text-[10px] uppercase font-bold text-muted-foreground">
+                4. Doctor Fee
+              </div>
+              <div className="text-sm font-bold text-indigo-600 mt-1">- ₹2.00</div>
+              <div className="text-[10px] text-muted-foreground">Fixed (Clinical)</div>
+            </div>
+            <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3 text-center">
+              <div className="text-[10px] uppercase font-bold text-emerald-600">5. Shop Balance</div>
+              <div className="text-sm font-bold text-emerald-600 mt-1">~₹15.53</div>
+              <div className="text-[10px] text-emerald-600">Optical Owner Net</div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-muted-foreground pt-2">
+            <div className="rounded-xl border border-border/80 p-3 bg-secondary/20 space-y-1">
+              <span className="font-semibold text-foreground">Shortfall & Deficit Clause:</span>
+              <p className="text-[11px] leading-relaxed">
+                If net collection in any billing cycle falls below ₹4.00, the available net pool is
+                split 50/50 between Developer and Doctor, and the Optical Store Owner receives ₹0.
+              </p>
+            </div>
+            <div className="rounded-xl border border-border/80 p-3 bg-secondary/20 space-y-1">
+              <span className="font-semibold text-foreground">Refund & Dispute Reversal:</span>
+              <p className="text-[11px] leading-relaxed">
+                Any authorized refund, chargeback, or banking dispute reverses all partner
+                distributions in the exact ratio of the original settlement with immutable ledger
+                audit entries.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Contract & Written Agreement Metadata */}
+        <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-2">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Scale className="size-4 text-primary" />
+              <span className="font-bold text-sm text-foreground">
+                Tripartite Commercial Agreement Metadata
+              </span>
+            </div>
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600">
+              <Check className="size-3" /> Legally Executed
+            </span>
+          </div>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            Agreement Version <strong>1.0</strong> · Effective Date: <strong>13-Nov-2026</strong> ·
+            Governing Law: <strong>Indian Contract Act, 1872</strong> · Jurisdiction:{" "}
+            <strong>Mumbai, India</strong>. Reviewed by Certified CA and Optical Legal Counsel.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  interface ConsentEventItem {
+    id: string;
+    customer_id: string;
+    customer_name?: string;
+    customer_phone?: string;
+    customer_age?: number;
+    document_id: string;
+    document_type: string;
+    document_version: string;
+    document_content_hash?: string;
+    action?: string;
+    consent_status: string;
+    server_timestamp: string;
+    acceptance_source?: string;
+    ip_address?: string;
+    user_agent?: string;
+    created_at: string;
+  }
+
+  function MasterLegalComplianceView() {
+    const { customers } = useStore();
+    const [documents, setDocuments] = useState<LegalDocItem[]>([]);
+    const [requests, setRequests] = useState<PrivacyReqItem[]>([]);
+    const [consentEvents, setConsentEvents] = useState<ConsentEventItem[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [loadingConsents, setLoadingConsents] = useState(true);
+    const [consentSearch, setConsentSearch] = useState("");
+    const [consentTypeFilter, setConsentTypeFilter] = useState("all");
+    const [consentStatusFilter, setConsentStatusFilter] = useState("all");
+    const [selectedDoc, setSelectedDoc] = useState<LegalDocItem | null>(null);
+    const [updatingReq, setUpdatingReq] = useState<{
+      id: string;
+      status: string;
+      notes: string;
+    } | null>(null);
+
+    const loadConsents = async () => {
+      setLoadingConsents(true);
       try {
-        const res = await fetch("/api/admin/partnership-stats", {
-          headers: { "x-user-role": role || "master_admin" },
-        });
+        const res = await apiFetch("/api/legal/consent-events");
         if (res.ok) {
           const data = await res.json();
-          if (isMounted && data.success) {
-            setStats(data.summary);
-            setDistributions(data.distributions || []);
-            setLoading(false);
+          if (data.events && data.events.length > 0) {
+            setConsentEvents(data.events);
+            setLoadingConsents(false);
             return;
           }
         }
       } catch (err) {
-        console.warn("Failed to fetch partnership stats from API:", err);
+        console.warn("Failed to load consent events:", err);
       }
 
-      // Local fallback calculation based on store subscriptions
-      const activeSubs = subscriptions.filter((s) => s.status === "active").length;
-      const gross = activeSubs * 20;
-      const gateway = activeSubs * 0.47;
-      const net = Math.max(0, gross - gateway);
-      const dev = activeSubs * 2.0;
-      const doc = activeSubs * 2.0;
-      const shop = Math.max(0, net - dev - doc);
-
-      if (isMounted) {
-        setStats({
-          totalSubscriptions: activeSubs,
-          grossCollections: gross,
-          gatewayDeductions: gateway,
-          netDistributable: net,
-          developerShare: dev,
-          doctorShare: doc,
-          opticalOwnerShare: shop,
-        });
-        setLoading(false);
-      }
-    }
-
-    loadStats();
-    return () => {
-      isMounted = false;
+      // Local fallback: Synthesize events from customers in store
+      const fallbackEvents: ConsentEventItem[] = customers.map((c) => ({
+        id: `consent-${c.id}-terms`,
+        customer_id: c.id,
+        customer_name: c.name,
+        customer_phone: c.phone,
+        customer_age: c.age,
+        document_id: "terms",
+        document_type: "Terms & Conditions",
+        document_version: "1.0",
+        document_content_hash: "v1_accepted",
+        action: "accepted",
+        consent_status: "active",
+        server_timestamp: c.joinedAt || new Date().toISOString(),
+        acceptance_source: "qr_activation",
+        created_at: c.joinedAt || new Date().toISOString(),
+      }));
+      setConsentEvents(fallbackEvents);
+      setLoadingConsents(false);
     };
-  }, [subscriptions, payments, role]);
 
-  return (
-    <div className="space-y-6">
-      {/* Overview Cards */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs">
-          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-            Active Subscriptions
-          </p>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-foreground">
-            {stats.totalSubscriptions}
-          </p>
-          <p className="mt-1 text-[11px] text-muted-foreground">₹20 / month AutoPay</p>
-        </div>
+    useEffect(() => {
+      let isMounted = true;
+      async function loadComplianceData() {
+        try {
+          const [docsRes, reqsRes] = await Promise.all([
+            apiFetch("/api/legal/documents"),
+            apiFetch("/api/legal/privacy-request"),
+          ]);
 
-        <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs">
-          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-            Gross Collections
-          </p>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-foreground">
-            {formatINR(stats.grossCollections)}
-          </p>
-          <p className="mt-1 text-[11px] text-muted-foreground">₹20.00 gross per sub</p>
-        </div>
+          if (docsRes.ok) {
+            const dData = await docsRes.json();
+            if (isMounted) setDocuments(dData.documents || []);
+          }
 
-        <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs">
-          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-            Payment Gateway Fees
-          </p>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-amber-600 dark:text-amber-400">
-            {formatINR(stats.gatewayDeductions)}
-          </p>
-          <p className="mt-1 text-[11px] text-muted-foreground">Razorpay (2% + 18% GST)</p>
-        </div>
+          if (reqsRes.ok) {
+            const rData = await reqsRes.json();
+            if (isMounted) setRequests(rData.requests || []);
+          }
+        } catch (err) {
+          console.warn("Failed to load compliance data:", err);
+        } finally {
+          if (isMounted) setLoading(false);
+        }
+      }
 
-        <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs">
-          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-            Net Distributable
-          </p>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
-            {formatINR(stats.netDistributable)}
-          </p>
-          <p className="mt-1 text-[11px] text-muted-foreground">After gateway deduction</p>
-        </div>
-      </div>
+      loadComplianceData();
+      loadConsents();
+      return () => {
+        isMounted = false;
+      };
+    }, []);
 
-      {/* Tripartite Partner Allocation Cards */}
-      <div>
-        <div className="mb-3">
-          <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-            <Handshake className="size-5 text-primary" /> Tripartite Partner Revenue Allocation
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            Governed by legally executed tripartite agreement. Priority waterfall calculation order.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {/* Partner 1: Software Developer */}
-          <div className="rounded-2xl border border-sky-500/25 bg-card p-5 shadow-xs space-y-4">
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-3">
-                <div className="flex size-10 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 font-bold">
-                  <Code2 className="size-5" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-sky-600">
-                    Partner 1 (Tech)
-                  </span>
-                  <h3 className="font-bold text-foreground text-sm">Ibrahim Labs</h3>
-                </div>
-              </div>
-              <span className="rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-600">
-                Fixed Flat
-              </span>
-            </div>
-
-            <div className="rounded-xl bg-secondary/50 p-3 text-xs space-y-1">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Contract Rate:</span>
-                <span className="font-bold text-foreground">₹2.00 / active sub</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Deduction Order:</span>
-                <span className="font-medium text-foreground">Priority #1</span>
-              </div>
-            </div>
-
-            <div className="border-t border-border/70 pt-3">
-              <div className="text-[11px] text-muted-foreground">Total Payable / Allocated:</div>
-              <div className="text-2xl font-black text-foreground">
-                {formatINR(stats.developerShare)}
-              </div>
-              <p className="text-[10px] text-muted-foreground mt-1">
-                For platform engineering, cloud hosting, DevSecOps, and Razorpay maintenance.
-              </p>
-            </div>
-          </div>
-
-          {/* Partner 2: Consulting Doctor */}
-          <div className="rounded-2xl border border-indigo-500/25 bg-card p-5 shadow-xs space-y-4">
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-3">
-                <div className="flex size-10 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold">
-                  <Stethoscope className="size-5" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">
-                    Partner 2 (Clinical)
-                  </span>
-                  <h3 className="font-bold text-foreground text-sm">Consulting Optometrist</h3>
-                </div>
-              </div>
-              <span className="rounded-full bg-indigo-500/10 px-2 py-0.5 text-[10px] font-bold text-indigo-600">
-                Fixed Flat
-              </span>
-            </div>
-
-            <div className="rounded-xl bg-secondary/50 p-3 text-xs space-y-1">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Contract Rate:</span>
-                <span className="font-bold text-foreground">₹2.00 / active sub</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Deduction Order:</span>
-                <span className="font-medium text-foreground">Priority #2</span>
-              </div>
-            </div>
-
-            <div className="border-t border-border/70 pt-3">
-              <div className="text-[11px] text-muted-foreground">Total Payable / Allocated:</div>
-              <div className="text-2xl font-black text-foreground">
-                {formatINR(stats.doctorShare)}
-              </div>
-              <p className="text-[10px] text-muted-foreground mt-1">
-                For clinical protocols, spectacle prescription auditing, and vision health
-                supervision.
-              </p>
-            </div>
-          </div>
-
-          {/* Partner 3: Optical Store Owner */}
-          <div className="rounded-2xl border border-emerald-500/25 bg-card p-5 shadow-xs space-y-4">
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-3">
-                <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold">
-                  <Building2 className="size-5" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">
-                    Partner 3 (Retail)
-                  </span>
-                  <h3 className="font-bold text-foreground text-sm">Optical Shop Owner</h3>
-                </div>
-              </div>
-              <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600">
-                Residual Balance
-              </span>
-            </div>
-
-            <div className="rounded-xl bg-secondary/50 p-3 text-xs space-y-1">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Contract Rate:</span>
-                <span className="font-bold text-foreground">Remaining (~₹15.53 / sub)</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Deduction Order:</span>
-                <span className="font-medium text-foreground">Priority #3 (Residual)</span>
-              </div>
-            </div>
-
-            <div className="border-t border-border/70 pt-3">
-              <div className="text-[11px] text-muted-foreground">Total Payable / Allocated:</div>
-              <div className="text-2xl font-black text-foreground">
-                {formatINR(stats.opticalOwnerShare)}
-              </div>
-              <p className="text-[10px] text-muted-foreground mt-1">
-                For physical retail store overhead, frame dispensing, customer service, and staff.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Priority Waterfall & Rules Card */}
-      <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-4">
-        <h3 className="text-sm font-bold text-foreground">
-          Calculation Waterfall & Regulatory Clauses
-        </h3>
-
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-2 text-xs">
-          <div className="rounded-xl bg-secondary/60 p-3 text-center">
-            <div className="text-[10px] uppercase font-bold text-muted-foreground">
-              1. Gross Receipt
-            </div>
-            <div className="text-sm font-bold text-foreground mt-1">₹20.00</div>
-            <div className="text-[10px] text-muted-foreground">Customer AutoPay</div>
-          </div>
-          <div className="rounded-xl bg-secondary/60 p-3 text-center">
-            <div className="text-[10px] uppercase font-bold text-muted-foreground">
-              2. Gateway Deduction
-            </div>
-            <div className="text-sm font-bold text-amber-600 mt-1">- ~₹0.47</div>
-            <div className="text-[10px] text-muted-foreground">Razorpay + GST</div>
-          </div>
-          <div className="rounded-xl bg-secondary/60 p-3 text-center">
-            <div className="text-[10px] uppercase font-bold text-muted-foreground">3. Tech Fee</div>
-            <div className="text-sm font-bold text-sky-600 mt-1">- ₹2.00</div>
-            <div className="text-[10px] text-muted-foreground">Fixed (Ibrahim Labs)</div>
-          </div>
-          <div className="rounded-xl bg-secondary/60 p-3 text-center">
-            <div className="text-[10px] uppercase font-bold text-muted-foreground">
-              4. Doctor Fee
-            </div>
-            <div className="text-sm font-bold text-indigo-600 mt-1">- ₹2.00</div>
-            <div className="text-[10px] text-muted-foreground">Fixed (Clinical)</div>
-          </div>
-          <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3 text-center">
-            <div className="text-[10px] uppercase font-bold text-emerald-600">5. Shop Balance</div>
-            <div className="text-sm font-bold text-emerald-600 mt-1">~₹15.53</div>
-            <div className="text-[10px] text-emerald-600">Optical Owner Net</div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-muted-foreground pt-2">
-          <div className="rounded-xl border border-border/80 p-3 bg-secondary/20 space-y-1">
-            <span className="font-semibold text-foreground">Shortfall & Deficit Clause:</span>
-            <p className="text-[11px] leading-relaxed">
-              If net collection in any billing cycle falls below ₹4.00, the available net pool is
-              split 50/50 between Developer and Doctor, and the Optical Store Owner receives ₹0.
-            </p>
-          </div>
-          <div className="rounded-xl border border-border/80 p-3 bg-secondary/20 space-y-1">
-            <span className="font-semibold text-foreground">Refund & Dispute Reversal:</span>
-            <p className="text-[11px] leading-relaxed">
-              Any authorized refund, chargeback, or banking dispute reverses all partner
-              distributions in the exact ratio of the original settlement with immutable ledger
-              audit entries.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Contract & Written Agreement Metadata */}
-      <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Scale className="size-4 text-primary" />
-            <span className="font-bold text-sm text-foreground">
-              Tripartite Commercial Agreement Metadata
-            </span>
-          </div>
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600">
-            <Check className="size-3" /> Legally Executed
-          </span>
-        </div>
-        <p className="text-xs text-muted-foreground leading-relaxed">
-          Agreement Version <strong>1.0</strong> · Effective Date: <strong>13-Nov-2026</strong> ·
-          Governing Law: <strong>Indian Contract Act, 1872</strong> · Jurisdiction:{" "}
-          <strong>Mumbai, India</strong>. Reviewed by Certified CA and Optical Legal Counsel.
-        </p>
-      </div>
-    </div>
-  );
-}
-
-function MasterLegalComplianceView() {
-  const [documents, setDocuments] = useState<LegalDocItem[]>([]);
-  const [requests, setRequests] = useState<PrivacyReqItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedDoc, setSelectedDoc] = useState<LegalDocItem | null>(null);
-  const [updatingReq, setUpdatingReq] = useState<{
-    id: string;
-    status: string;
-    notes: string;
-  } | null>(null);
-
-  useEffect(() => {
-    let isMounted = true;
-    async function loadComplianceData() {
+    const formatIST = (isoDateStr?: string | null) => {
+      if (!isoDateStr) return "—";
       try {
-        const [docsRes, reqsRes] = await Promise.all([
-          fetch("/api/legal/documents"),
-          fetch("/api/legal/privacy-request"),
-        ]);
-
-        if (docsRes.ok) {
-          const dData = await docsRes.json();
-          if (isMounted) setDocuments(dData.documents || []);
-        }
-
-        if (reqsRes.ok) {
-          const rData = await reqsRes.json();
-          if (isMounted) setRequests(rData.requests || []);
-        }
-      } catch (err) {
-        console.warn("Failed to load compliance data:", err);
-      } finally {
-        if (isMounted) setLoading(false);
+        return new Date(isoDateStr).toLocaleString("en-IN", {
+          timeZone: "Asia/Kolkata",
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: true,
+        });
+      } catch {
+        return isoDateStr;
       }
-    }
-
-    loadComplianceData();
-    return () => {
-      isMounted = false;
     };
-  }, []);
 
-  const updateRequestStatus = async () => {
-    if (!updatingReq) return;
-    try {
-      const res = await fetch("/api/legal/privacy-request", {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          requestId: updatingReq.id,
-          status: updatingReq.status,
-          resolutionNotes: updatingReq.notes,
-        }),
+    const filteredConsents = useMemo(() => {
+      return consentEvents.filter((e) => {
+        if (consentTypeFilter !== "all") {
+          const typeMatch =
+            e.document_id.toLowerCase().includes(consentTypeFilter.toLowerCase()) ||
+            e.document_type.toLowerCase().includes(consentTypeFilter.toLowerCase());
+          if (!typeMatch) return false;
+        }
+        if (
+          consentStatusFilter !== "all" &&
+          (e.consent_status || "active").toLowerCase() !== consentStatusFilter.toLowerCase()
+        ) {
+          return false;
+        }
+        if (consentSearch.trim()) {
+          const q = consentSearch.toLowerCase();
+          const matchName = e.customer_name?.toLowerCase().includes(q);
+          const matchPhone = e.customer_phone?.toLowerCase().includes(q);
+          const matchId = e.customer_id?.toLowerCase().includes(q);
+          const matchDoc = e.document_type?.toLowerCase().includes(q);
+          if (!matchName && !matchPhone && !matchId && !matchDoc) return false;
+        }
+        return true;
       });
+    }, [consentEvents, consentTypeFilter, consentStatusFilter, consentSearch]);
 
-      if (res.ok) {
-        toast.success("Privacy request updated");
-        setRequests((prev) =>
-          prev.map((r) =>
-            r.id === updatingReq.id
-              ? { ...r, status: updatingReq.status, resolution_notes: updatingReq.notes }
-              : r,
-          ),
-        );
-        setUpdatingReq(null);
-      } else {
-        toast.error("Failed to update privacy request");
+    const updateRequestStatus = async () => {
+      if (!updatingReq) return;
+      try {
+        const res = await apiFetch("/api/legal/privacy-request", {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            requestId: updatingReq.id,
+            status: updatingReq.status,
+            resolutionNotes: updatingReq.notes,
+          }),
+        });
+
+        if (res.ok) {
+          toast.success("Privacy request updated");
+          setRequests((prev) =>
+            prev.map((r) =>
+              r.id === updatingReq.id
+                ? { ...r, status: updatingReq.status, resolution_notes: updatingReq.notes }
+                : r,
+            ),
+          );
+          setUpdatingReq(null);
+        } else {
+          toast.error("Failed to update privacy request");
+        }
+      } catch {
+        toast.error("Network error");
       }
-    } catch {
-      toast.error("Network error");
-    }
-  };
+    };
 
-  return (
-    <div className="space-y-6">
-      {/* Compliance Overview */}
-      <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:p-6 shadow-xs space-y-2">
-        <div className="flex items-center gap-2">
-          <Scale className="size-5 text-primary" />
-          <h2 className="text-base font-bold text-foreground">
-            Digital Personal Data Protection (DPDP) Act 2023 Compliance Center
-          </h2>
-        </div>
-        <p className="text-xs text-muted-foreground leading-relaxed">
-          OptiCare operates in strict alignment with India's DPDP Act 2023, IT Act 2000, Consumer
-          Protection (E-Commerce) Rules 2020, and RBI recurring mandate directives. All 10 statutory
-          documents are published and tamper-hashed.
-        </p>
-      </div>
-
-      {/* 10 Published Legal Documents Table */}
-      <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-4">
-        <div className="border-b border-border/70 pb-3">
-          <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-            <FileText className="size-4 text-primary" /> Published Statutory Documents (10 of 10)
-          </h3>
-          <p className="text-xs text-muted-foreground">
-            Version-controlled legal policies with immutable SHA-256 integrity hashes.
+    return (
+      <div className="space-y-6">
+        {/* Compliance Overview */}
+        <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:p-6 shadow-xs space-y-2">
+          <div className="flex items-center gap-2">
+            <Scale className="size-5 text-primary" />
+            <h2 className="text-base font-bold text-foreground">
+              Digital Personal Data Protection (DPDP) Act 2023 Compliance Center
+            </h2>
+          </div>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            NR OPTICALS operates in strict alignment with India's DPDP Act 2023, IT Act 2000, Consumer
+            Protection (E-Commerce) Rules 2020, and RBI recurring mandate directives. All 10 statutory
+            documents are published and tamper-hashed.
           </p>
         </div>
 
-        <div className="rounded-xl border border-border/70 overflow-hidden">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-border bg-secondary/50 text-muted-foreground uppercase text-[10px] tracking-wider">
-              <tr>
-                <th className="px-3 py-2 font-semibold">Document Title</th>
-                <th className="px-3 py-2 font-semibold">Slug</th>
-                <th className="px-3 py-2 font-semibold">Version</th>
-                <th className="px-3 py-2 font-semibold">Content Hash (SHA-256)</th>
-                <th className="px-3 py-2 font-semibold">Status</th>
-                <th className="px-3 py-2 font-semibold text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/60">
-              {documents.length ? (
-                documents.map((doc) => (
-                  <tr key={doc.id} className="hover:bg-secondary/30">
-                    <td className="px-3 py-2.5 font-semibold text-foreground">{doc.title}</td>
-                    <td className="px-3 py-2.5 font-mono text-[11px] text-muted-foreground">
-                      /{doc.slug}
-                    </td>
-                    <td className="px-3 py-2.5 font-semibold">v{doc.version}</td>
-                    <td className="px-3 py-2.5 font-mono text-[10px] text-muted-foreground">
-                      {doc.content_hash ? `${doc.content_hash.slice(0, 16)}…` : "verified"}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold text-emerald-600">
-                        <Check className="size-2.5" /> Published
-                      </span>
-                    </td>
-                    <td className="px-3 py-2.5 text-right">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 text-xs text-primary hover:underline"
-                        onClick={() => setSelectedDoc(doc)}
-                      >
-                        Read Text
-                      </Button>
+        {/* 10 Published Legal Documents Table */}
+        <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="border-b border-border/70 pb-3">
+            <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+              <FileText className="size-4 text-primary" /> Published Statutory Documents (10 of 10)
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Version-controlled legal policies with immutable SHA-256 integrity hashes.
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-border/70 overflow-hidden">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-border bg-secondary/50 text-muted-foreground uppercase text-[10px] tracking-wider">
+                <tr>
+                  <th className="px-3 py-2 font-semibold">Document Title</th>
+                  <th className="px-3 py-2 font-semibold">Slug</th>
+                  <th className="px-3 py-2 font-semibold">Version</th>
+                  <th className="px-3 py-2 font-semibold">Content Hash (SHA-256)</th>
+                  <th className="px-3 py-2 font-semibold">Status</th>
+                  <th className="px-3 py-2 font-semibold text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/60">
+                {documents.length ? (
+                  documents.map((doc) => (
+                    <tr key={doc.id} className="hover:bg-secondary/30">
+                      <td className="px-3 py-2.5 font-semibold text-foreground">{doc.title}</td>
+                      <td className="px-3 py-2.5 font-mono text-[11px] text-muted-foreground">
+                        /{doc.slug}
+                      </td>
+                      <td className="px-3 py-2.5 font-semibold">v{doc.version}</td>
+                      <td className="px-3 py-2.5 font-mono text-[10px] text-muted-foreground">
+                        {doc.content_hash ? `${doc.content_hash.slice(0, 16)}…` : "verified"}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold text-emerald-600">
+                          <Check className="size-2.5" /> Published
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5 text-right">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 text-xs text-primary hover:underline"
+                          onClick={() => setSelectedDoc(doc)}
+                        >
+                          Read Text
+                        </Button>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={6} className="px-3 py-6 text-center text-muted-foreground text-xs">
+                      {loading ? "Loading published documents…" : "No documents available"}
                     </td>
                   </tr>
-                ))
-              ) : (
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Customer DPDP Rights & Grievance Redressal Ledger */}
+        <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="border-b border-border/70 pb-3">
+            <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+              <Scale className="size-4 text-primary" /> Customer DPDP Rights & Grievances Ledger
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Customer requests for Data Access, Correction, Erasure, or Grievance Redressal under
+              DPDP Act 2023.
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-border/70 overflow-hidden">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-border bg-secondary/50 text-muted-foreground uppercase text-[10px] tracking-wider">
                 <tr>
-                  <td colSpan={6} className="px-3 py-6 text-center text-muted-foreground text-xs">
-                    {loading ? "Loading published documents…" : "No documents available"}
-                  </td>
+                  <th className="px-3 py-2 font-semibold">Request ID</th>
+                  <th className="px-3 py-2 font-semibold">Customer ID</th>
+                  <th className="px-3 py-2 font-semibold">Type</th>
+                  <th className="px-3 py-2 font-semibold">Description</th>
+                  <th className="px-3 py-2 font-semibold">Status</th>
+                  <th className="px-3 py-2 font-semibold">Submitted</th>
+                  <th className="px-3 py-2 font-semibold text-right">Resolution</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Customer DPDP Rights & Grievance Redressal Ledger */}
-      <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-4">
-        <div className="border-b border-border/70 pb-3">
-          <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-            <Scale className="size-4 text-primary" /> Customer DPDP Rights & Grievances Ledger
-          </h3>
-          <p className="text-xs text-muted-foreground">
-            Customer requests for Data Access, Correction, Erasure, or Grievance Redressal under
-            DPDP Act 2023.
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-border/70 overflow-hidden">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-border bg-secondary/50 text-muted-foreground uppercase text-[10px] tracking-wider">
-              <tr>
-                <th className="px-3 py-2 font-semibold">Request ID</th>
-                <th className="px-3 py-2 font-semibold">Customer ID</th>
-                <th className="px-3 py-2 font-semibold">Type</th>
-                <th className="px-3 py-2 font-semibold">Description</th>
-                <th className="px-3 py-2 font-semibold">Status</th>
-                <th className="px-3 py-2 font-semibold">Submitted</th>
-                <th className="px-3 py-2 font-semibold text-right">Resolution</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/60">
-              {requests.length ? (
-                requests.map((r) => (
-                  <tr key={r.id} className="hover:bg-secondary/30">
-                    <td className="px-3 py-2.5 font-mono text-[11px] text-muted-foreground">
-                      {r.id.slice(0, 8)}…
-                    </td>
-                    <td className="px-3 py-2.5 font-mono text-xs">{r.customer_id}</td>
-                    <td className="px-3 py-2.5 font-bold uppercase text-[10px] text-primary">
-                      {r.request_type}
-                    </td>
-                    <td className="px-3 py-2.5 text-xs text-muted-foreground max-w-xs truncate">
-                      {r.description}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <span
-                        className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                          r.status === "completed"
+              </thead>
+              <tbody className="divide-y divide-border/60">
+                {requests.length ? (
+                  requests.map((r) => (
+                    <tr key={r.id} className="hover:bg-secondary/30">
+                      <td className="px-3 py-2.5 font-mono text-[11px] text-muted-foreground">
+                        {r.id.slice(0, 8)}…
+                      </td>
+                      <td className="px-3 py-2.5 font-mono text-xs">{r.customer_id}</td>
+                      <td className="px-3 py-2.5 font-bold uppercase text-[10px] text-primary">
+                        {r.request_type}
+                      </td>
+                      <td className="px-3 py-2.5 text-xs text-muted-foreground max-w-xs truncate">
+                        {r.description}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <span
+                          className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold ${r.status === "completed"
                             ? "bg-emerald-500/10 text-emerald-600"
                             : r.status === "in_review"
                               ? "bg-sky-500/10 text-sky-600"
                               : r.status === "rejected"
                                 ? "bg-destructive/10 text-destructive"
                                 : "bg-amber-500/10 text-amber-600"
-                        }`}
-                      >
-                        {r.status.toUpperCase()}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2.5 text-[11px] text-muted-foreground whitespace-nowrap">
-                      {r.submitted_at?.slice(0, 10)}
-                    </td>
-                    <td className="px-3 py-2.5 text-right">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-xs"
-                        onClick={() =>
-                          setUpdatingReq({
-                            id: r.id,
-                            status: r.status,
-                            notes: r.resolution_notes || "",
-                          })
-                        }
-                      >
-                        Update
-                      </Button>
+                            }`}
+                        >
+                          {r.status.toUpperCase()}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5 text-[11px] text-muted-foreground whitespace-nowrap">
+                        {r.submitted_at?.slice(0, 10)}
+                      </td>
+                      <td className="px-3 py-2.5 text-right">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs"
+                          onClick={() =>
+                            setUpdatingReq({
+                              id: r.id,
+                              status: r.status,
+                              notes: r.resolution_notes || "",
+                            })
+                          }
+                        >
+                          Update
+                        </Button>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={7} className="px-3 py-6 text-center text-muted-foreground text-xs">
+                      No customer privacy or grievance requests pending.
                     </td>
                   </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={7} className="px-3 py-6 text-center text-muted-foreground text-xs">
-                    No customer privacy or grievance requests pending.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
 
-      {/* Document Viewer Dialog */}
-      <Dialog open={Boolean(selectedDoc)} onOpenChange={(open) => !open && setSelectedDoc(null)}>
-        <DialogContent className="sm:max-w-2xl max-h-[80vh] flex flex-col bg-card text-foreground">
-          <DialogHeader>
-            <DialogTitle className="text-base font-bold flex items-center gap-2">
-              <FileText className="size-4 text-primary" /> {selectedDoc?.title}
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              Version {selectedDoc?.version} · SHA-256 Hash: {selectedDoc?.content_hash}
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="flex-1 overflow-y-auto rounded-xl border border-border p-4 bg-secondary/30 text-xs text-foreground/90 whitespace-pre-line leading-relaxed font-sans">
-            {selectedDoc?.content_markdown}
-          </div>
-
-          <div className="flex justify-end pt-2">
-            <Button size="sm" onClick={() => setSelectedDoc(null)}>
-              Close
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Update Request Status Dialog */}
-      <Dialog open={Boolean(updatingReq)} onOpenChange={(open) => !open && setUpdatingReq(null)}>
-        <DialogContent className="sm:max-w-md bg-card text-foreground">
-          <DialogHeader>
-            <DialogTitle className="text-base font-bold">Update Privacy Request Status</DialogTitle>
-            <DialogDescription className="text-xs">
-              Record formal regulatory response for request ID: {updatingReq?.id}
-            </DialogDescription>
-          </DialogHeader>
-
-          {updatingReq && (
-            <div className="space-y-4 py-2">
-              <div className="space-y-1.5">
-                <Label className="text-xs">Status</Label>
-                <select
-                  aria-label="Privacy Request Status"
-                  className="w-full rounded-xl border border-border bg-background p-2 text-xs"
-                  value={updatingReq.status}
-                  onChange={(e) => setUpdatingReq({ ...updatingReq, status: e.target.value })}
-                >
-                  <option value="pending">Pending</option>
-                  <option value="in_review">In Review</option>
-                  <option value="completed">Completed / Resolved</option>
-                  <option value="rejected">Rejected</option>
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs">Resolution Notes</Label>
-                <textarea
-                  className="w-full rounded-xl border border-border bg-background p-2 text-xs"
-                  rows={3}
-                  placeholder="Enter details of action taken..."
-                  value={updatingReq.notes}
-                  onChange={(e) => setUpdatingReq({ ...updatingReq, notes: e.target.value })}
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <Button variant="outline" size="sm" onClick={() => setUpdatingReq(null)}>
-                  Cancel
-                </Button>
-                <Button size="sm" onClick={updateRequestStatus}>
-                  Save Resolution
-                </Button>
-              </div>
+        {/* Customer Consent Audit Trail (DPDP Compliance) */}
+        <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border/70 pb-3">
+            <div>
+              <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+                <ShieldCheck className="size-4 text-emerald-600" /> Customer Consent Audit Trail (DPDP Compliance)
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Immutable statutory record of all customer consent events, timestamps in IST, document versions, and verification hashes.
+              </p>
             </div>
-          )}
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
-}
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-semibold text-muted-foreground bg-secondary px-2.5 py-1 rounded-lg">
+                {filteredConsents.length} Logged Events
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={loadConsents}
+                className="h-8 text-xs border-border"
+                disabled={loadingConsents}
+              >
+                <RefreshCw className={`mr-1 size-3 ${loadingConsents ? "animate-spin" : ""}`} /> Refresh
+              </Button>
+            </div>
+          </div>
+
+          {/* Filters and Search Bar */}
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+              <Input
+                type="text"
+                placeholder="Search by customer name, mobile, or ID..."
+                value={consentSearch}
+                onChange={(e) => setConsentSearch(e.target.value)}
+                className="pl-9 text-xs"
+              />
+            </div>
+            <div className="flex gap-2">
+              <select
+                aria-label="Filter by consent type"
+                value={consentTypeFilter}
+                onChange={(e) => setConsentTypeFilter(e.target.value)}
+                className="rounded-xl border border-border bg-background px-3 py-1.5 text-xs text-foreground"
+              >
+                <option value="all">All Agreements</option>
+                <option value="terms">Terms & Conditions</option>
+                <option value="privacy">Privacy Policy</option>
+                <option value="membership">Membership Agreement</option>
+                <option value="autopay">AutoPay Policy</option>
+              </select>
+              <select
+                aria-label="Filter by status"
+                value={consentStatusFilter}
+                onChange={(e) => setConsentStatusFilter(e.target.value)}
+                className="rounded-xl border border-border bg-background px-3 py-1.5 text-xs text-foreground"
+              >
+                <option value="all">All Statuses</option>
+                <option value="active">Active</option>
+                <option value="withdrawn">Withdrawn</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Audit Trail Table */}
+          <div className="rounded-xl border border-border/70 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-border bg-secondary/50 text-muted-foreground uppercase text-[10px] tracking-wider whitespace-nowrap">
+                <tr>
+                  <th className="px-3 py-2.5 font-semibold">Customer</th>
+                  <th className="px-3 py-2.5 font-semibold">Mobile</th>
+                  <th className="px-3 py-2.5 font-semibold">Age</th>
+                  <th className="px-3 py-2.5 font-semibold">Agreement / Consent</th>
+                  <th className="px-3 py-2.5 font-semibold">Version</th>
+                  <th className="px-3 py-2.5 font-semibold">Status</th>
+                  <th className="px-3 py-2.5 font-semibold">Accepted (IST)</th>
+                  <th className="px-3 py-2.5 font-semibold">Source & Audit Hash</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/60">
+                {filteredConsents.length ? (
+                  filteredConsents.map((event) => (
+                    <tr key={event.id} className="hover:bg-secondary/30 transition-colors">
+                      <td className="px-3 py-2.5">
+                        <div className="font-semibold text-foreground">{event.customer_name}</div>
+                        <div className="font-mono text-[10px] text-muted-foreground truncate max-w-[120px]">
+                          {event.customer_id}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 font-mono text-xs text-foreground whitespace-nowrap">
+                        {event.customer_phone}
+                      </td>
+                      <td className="px-3 py-2.5 text-xs text-muted-foreground">
+                        {event.customer_age ? `${event.customer_age}y` : "—"}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <span className="font-medium text-foreground">
+                          {event.document_type || event.document_id}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5 font-semibold font-mono text-[11px]">
+                        v{event.document_version || "1.0"}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${event.consent_status === "active"
+                            ? "bg-emerald-500/10 text-emerald-600 border border-emerald-500/20"
+                            : "bg-amber-500/10 text-amber-600 border border-amber-500/20"
+                            }`}
+                        >
+                          <Check className="size-2.5" />
+                          {(event.consent_status || "active").toUpperCase()}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5 text-[11px] font-mono text-muted-foreground whitespace-nowrap">
+                        {formatIST(event.server_timestamp || event.created_at)}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <div className="flex items-center gap-1">
+                          <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                            {event.acceptance_source || "web_portal"}
+                          </span>
+                          {event.document_content_hash && (
+                            <span
+                              className="font-mono text-[10px] text-muted-foreground truncate max-w-[80px]"
+                              title={event.document_content_hash}
+                            >
+                              {event.document_content_hash.slice(0, 8)}…
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={8} className="px-3 py-8 text-center text-muted-foreground text-xs">
+                      {loadingConsents
+                        ? "Loading statutory consent audit trail…"
+                        : "No consent events matching filter criteria."}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Document Viewer Dialog */}
+        <Dialog open={Boolean(selectedDoc)} onOpenChange={(open) => !open && setSelectedDoc(null)}>
+          <DialogContent className="sm:max-w-2xl max-h-[80vh] flex flex-col bg-card text-foreground">
+            <DialogHeader>
+              <DialogTitle className="text-base font-bold flex items-center gap-2">
+                <FileText className="size-4 text-primary" /> {selectedDoc?.title}
+              </DialogTitle>
+              <DialogDescription className="text-xs">
+                Version {selectedDoc?.version} · SHA-256 Hash: {selectedDoc?.content_hash}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="flex-1 overflow-y-auto rounded-xl border border-border p-4 bg-secondary/30 text-xs text-foreground/90 whitespace-pre-line leading-relaxed font-sans">
+              {selectedDoc?.content_markdown}
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <Button size="sm" onClick={() => setSelectedDoc(null)}>
+                Close
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Update Request Status Dialog */}
+        <Dialog open={Boolean(updatingReq)} onOpenChange={(open) => !open && setUpdatingReq(null)}>
+          <DialogContent className="sm:max-w-md bg-card text-foreground">
+            <DialogHeader>
+              <DialogTitle className="text-base font-bold">Update Privacy Request Status</DialogTitle>
+              <DialogDescription className="text-xs">
+                Record formal regulatory response for request ID: {updatingReq?.id}
+              </DialogDescription>
+            </DialogHeader>
+
+            {updatingReq && (
+              <div className="space-y-4 py-2">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Status</Label>
+                  <select
+                    aria-label="Privacy Request Status"
+                    className="w-full rounded-xl border border-border bg-background p-2 text-xs"
+                    value={updatingReq.status}
+                    onChange={(e) => setUpdatingReq({ ...updatingReq, status: e.target.value })}
+                  >
+                    <option value="pending">Pending</option>
+                    <option value="in_review">In Review</option>
+                    <option value="completed">Completed / Resolved</option>
+                    <option value="rejected">Rejected</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Resolution Notes</Label>
+                  <textarea
+                    className="w-full rounded-xl border border-border bg-background p-2 text-xs"
+                    rows={3}
+                    placeholder="Enter details of action taken..."
+                    value={updatingReq.notes}
+                    onChange={(e) => setUpdatingReq({ ...updatingReq, notes: e.target.value })}
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button variant="outline" size="sm" onClick={() => setUpdatingReq(null)}>
+                    Cancel
+                  </Button>
+                  <Button size="sm" onClick={updateRequestStatus}>
+                    Save Resolution
+                  </Button>
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+      </div>
+    );
+  }

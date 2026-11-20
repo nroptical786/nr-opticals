@@ -1,10 +1,10 @@
+import { apiFetch } from "@/lib/api-fetch";
 import { useState, type ReactNode } from "react";
 import {
   CreditCard,
   ShieldCheck,
   CheckCircle2,
   RefreshCw,
-  Sparkles,
   AlertCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { formatINR } from "@/lib/format";
-import { isRazorpayConfigured, loadRazorpayScript } from "@/lib/razorpay";
+import { loadRazorpayScript } from "@/lib/razorpay";
 import { useStore } from "@/lib/store";
 
 export function AutoPayDialog({
@@ -54,7 +54,7 @@ export function AutoPayDialog({
 
     try {
       // 1. Request server-side recurring subscription creation on Razorpay
-      const subRes = await fetch("/api/razorpay/create-subscription", {
+      const subRes = await apiFetch("/api/razorpay/create-subscription", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -95,9 +95,9 @@ export function AutoPayDialog({
         const options = {
           key: subData.keyId,
           subscription_id: subData.subscriptionId,
-          name: "OptiCare",
+          name: "NR OPTICALS",
           description: `Care Plus Membership (${formatINR(effectivePrice)}/month recurring)`,
-          image: "/nr-opticals-mark.svg",
+          image: `${window.location.origin}/icon-512.png`,
           prefill: {
             name: currentCust?.name || "",
             email: currentCust?.email || "",
@@ -115,7 +115,7 @@ export function AutoPayDialog({
             // 3. Server-side signature verification before activation
             toast.info("Verifying recurring mandate with server...");
             try {
-              const verifyRes = await fetch("/api/razorpay/verify-payment", {
+              const verifyRes = await apiFetch("/api/razorpay/verify-payment", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -124,7 +124,7 @@ export function AutoPayDialog({
                     paymentPayload.razorpay_subscription_id || subData.subscriptionId,
                   customerId: activeCid,
                   amount: effectivePrice,
-                  purpose: `OptiCare Care Plus Membership (${formatINR(effectivePrice)}/mo)`,
+                  purpose: `NR OPTICALS Care Plus Membership (${formatINR(effectivePrice)}/mo)`,
                 }),
               });
 
@@ -173,35 +173,15 @@ export function AutoPayDialog({
         return;
       }
 
-      // 4. Fallback simulation mode when keys are not live or test mode is simulated
-      setTimeout(() => {
-        setSubStatus(
-          activeCid,
-          "active",
-          `Membership activated via Razorpay mandate (${formatINR(effectivePrice)}/mo)`,
-        );
-        recordPayment({
-          customerId: activeCid,
-          amount: effectivePrice,
-          date: new Date().toISOString().slice(0, 10),
-          status: "paid",
-          purpose: `Care Plus Membership (${formatINR(effectivePrice)}/mo)`,
-          method: "UPI AutoPay (Razorpay Test Mode)",
-        });
-
-        setLoading(false);
-        setOpen(false);
-        toast.success("Membership Activated (Razorpay Test Mode)!", {
-          description: `${formatINR(effectivePrice)}/month recurring subscription mandate authorized successfully.`,
-        });
-      }, 500);
+      // 4. No real checkout available: never mark the membership paid without a verified payment.
+      toast.error(
+        subData.message || "Online payment is not available right now. Please pay at the shop counter.",
+      );
+      setLoading(false);
     } catch (err) {
       console.error("AutoPay error:", err);
-      setTimeout(() => {
-        setSubStatus(activeCid, "active", "Membership activated via fallback");
-        setLoading(false);
-        setOpen(false);
-      }, 500);
+      toast.error("Could not reach the payment service. Please try again.");
+      setLoading(false);
     }
   };
 
@@ -214,7 +194,7 @@ export function AutoPayDialog({
             <span className="grid size-8 place-items-center rounded-lg bg-sky-soft text-primary">
               <CreditCard className="size-4" />
             </span>
-            OptiCare Care Plus Membership
+            NR OPTICALS Care Plus Membership
           </DialogTitle>
           <DialogDescription>
             Recurring plan at <strong>{formatINR(effectivePrice)} / month</strong>. Cancel anytime
@@ -271,15 +251,6 @@ export function AutoPayDialog({
             </span>
           </div>
 
-          {!isRazorpayConfigured && (
-            <div className="flex items-start gap-2 rounded-lg border border-sky/30 bg-sky-soft p-3 text-xs text-sky">
-              <Sparkles className="size-4 shrink-0 mt-0.5" />
-              <span>
-                <strong>Test Mode Active:</strong> Live Razorpay API keys are not detected in the
-                environment. Clicking below will authorize the mandate in test simulation mode.
-              </span>
-            </div>
-          )}
         </div>
 
         <DialogFooter className="gap-2 sm:gap-0">

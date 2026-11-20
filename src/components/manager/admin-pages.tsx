@@ -47,6 +47,8 @@ import { formatDate, formatINR, nextMonthlyBilling } from "@/lib/format";
 import { Editor, Field, Picker, TableFrame } from "./controls";
 import { ProfileEditor, ProfileForm } from "./customer-forms";
 import { CustomerQrModal } from "./customer-qr-modal";
+import { CheckupRequests } from "./checkup-requests";
+import { MembershipCardPhotoSection } from "./membership-card-photo";
 import {
   OfferEditor,
   PaymentEditor,
@@ -60,9 +62,11 @@ import type { Customer, ShopSettings, SubscriptionStatus } from "@/lib/types";
 const statusOptions = [
   { value: "all", label: "All Memberships" },
   { value: "active", label: "Active" },
-  { value: "past_due", label: "Past Due" },
+  { value: "past_due", label: "Payment Due" },
+  { value: "pending_payment", label: "Pending Payment" },
   { value: "cancelled", label: "Cancelled" },
   { value: "expired", label: "Expired" },
+  { value: "failed", label: "Payment Failed" },
 ];
 
 export function AdminOverview() {
@@ -536,6 +540,9 @@ export function AdminOverview() {
           <PaymentTable showCustomer />
         </section>
       </div>
+      <div className="mt-6">
+        <CheckupRequests />
+      </div>
     </>
   );
 }
@@ -613,15 +620,19 @@ export function AdminCustomers() {
                       >
                         {c.name}
                       </Link>
-                      <p className="text-xs text-muted-foreground mt-0.5">{c.phone}</p>
-                      <p className="text-xs text-muted-foreground">{c.email}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {c.phone}{c.age ? ` · ${c.age} yrs` : ""}
+                      </p>
+                      {c.email && !c.email.endsWith("@opticare.local") && (
+                        <p className="text-xs text-muted-foreground">{c.email}</p>
+                      )}
                     </div>
                     <StatusBadge status={sub?.status ?? "none"} />
                   </div>
 
                   <div className="flex items-center justify-between border-t border-border/60 pt-2 text-xs text-muted-foreground">
                     <span>
-                      {c.city || "No City"} · Joined {formatDate(c.joinedAt)}
+                      {c.city || "Hyderabad"} · Joined {formatDate(c.joinedAt)}
                     </span>
                     <div className="flex items-center gap-1.5">
                       <Button
@@ -653,6 +664,7 @@ export function AdminCustomers() {
                   <tr>
                     <th>Customer</th>
                     <th>Phone</th>
+                    <th>Age</th>
                     <th>City / Address</th>
                     <th>Membership</th>
                     <th>Registration Date</th>
@@ -672,9 +684,12 @@ export function AdminCustomers() {
                           >
                             {c.name}
                           </Link>
-                          <p className="text-xs text-muted-foreground">{c.email}</p>
+                          {c.email && !c.email.endsWith("@opticare.local") && (
+                            <p className="text-xs text-muted-foreground">{c.email}</p>
+                          )}
                         </td>
                         <td>{c.phone}</td>
+                        <td>{c.age !== undefined && c.age !== null ? `${c.age} yrs` : "—"}</td>
                         <td>{c.city || "—"}</td>
                         <td>
                           <StatusBadge status={sub?.status ?? "none"} />
@@ -822,7 +837,7 @@ export function AdminCustomerDetail({ customerId }: { customerId: string }) {
 
       <PageHeader
         title={r.customer.name}
-        description={`${r.customer.email} · Phone: ${r.customer.phone}`}
+        description={`Mobile: ${r.customer.phone}${r.customer.age ? ` · Age: ${r.customer.age} yrs` : ""}${r.customer.email && !r.customer.email.endsWith("@opticare.local") ? ` · Email: ${r.customer.email}` : ""}`}
         actions={
           <div className="flex items-center gap-2">
             <Button
@@ -840,9 +855,15 @@ export function AdminCustomerDetail({ customerId }: { customerId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-5 rounded-2xl border border-border bg-card p-6 shadow-xs">
         <dl className="flex flex-wrap gap-8 text-xs">
           <div>
+            <dt className="text-muted-foreground">Age</dt>
+            <dd className="mt-1 font-semibold text-foreground text-sm">
+              {r.customer.age !== undefined && r.customer.age !== null ? `${r.customer.age} years` : "—"}
+            </dd>
+          </div>
+          <div>
             <dt className="text-muted-foreground">City / Location</dt>
             <dd className="mt-1 font-semibold text-foreground text-sm">
-              {r.customer.city || "Not added"}
+              {r.customer.city || "Hyderabad"}
             </dd>
           </div>
           <div>
@@ -878,6 +899,8 @@ export function AdminCustomerDetail({ customerId }: { customerId: string }) {
           {r.customer.notes}
         </div>
       )}
+
+      <MembershipCardPhotoSection customerId={customerId} />
 
       <RecordsDisclaimer />
 
@@ -1031,26 +1054,98 @@ export function AdminCustomerDetail({ customerId }: { customerId: string }) {
 export function AdminSubscriptions() {
   const s = useStore();
   const [filter, setFilter] = useState("all");
+  const [search, setSearch] = useState("");
   const [pending, setPending] = useState<{ customerId: string; status: SubscriptionStatus } | null>(
     null,
   );
 
-  const rows = s.subscriptions.filter((v) => filter === "all" || v.status === filter);
+  const stats = useMemo(() => {
+    const total = s.subscriptions.length;
+    const active = s.subscriptions.filter((v) => v.status === "active").length;
+    const inactive = s.subscriptions.filter((v) => v.status === "inactive" || v.status === "cancelled").length;
+    const pendingPayment = s.subscriptions.filter((v) => v.status === "pending_payment" || (v.status as string) === "pending_activation").length;
+    const due = s.subscriptions.filter((v) => v.status === "past_due").length;
+    const unpaid = s.subscriptions.filter((v) => v.status === "failed" || v.status === "past_due").length;
+    const cancelled = s.subscriptions.filter((v) => v.status === "cancelled").length;
+    const expired = s.subscriptions.filter((v) => v.status === "expired").length;
+    return { total, active, inactive, pendingPayment, due, unpaid, cancelled, expired };
+  }, [s.subscriptions]);
+
+  const rows = useMemo(() => {
+    return s.subscriptions.filter((v) => {
+      const matchStatus = filter === "all" || v.status === filter;
+      if (!matchStatus) return false;
+      if (!search.trim()) return true;
+      const q = search.trim().toLowerCase();
+      const customer = s.customers.find((c) => c.id === v.customerId);
+      const acc = s.accounts.find((a) => a.id === v.customerId || a.customerId === v.customerId);
+      return (
+        (customer?.name && customer.name.toLowerCase().includes(q)) ||
+        (customer?.phone && customer.phone.includes(q)) ||
+        (acc?.name && acc.name.toLowerCase().includes(q)) ||
+        (acc?.mobile && acc.mobile.includes(q)) ||
+        v.customerId.toLowerCase().includes(q)
+      );
+    });
+  }, [s.subscriptions, s.customers, s.accounts, filter, search]);
 
   return (
     <>
       <PageHeader
-        title="Subscription Management"
-        description="Monitor ₹10/month Care Plus subscriptions, mandate statuses, and synchronization."
+        title="Membership Management"
+        description="Monitor Care Plus (₹20/mo) memberships, activation statuses, renewal dates, and payment history."
       />
 
-      <Picker
-        label="Filter Subscriptions"
-        className="sm:w-56"
-        value={filter}
-        onChange={setFilter}
-        options={statusOptions}
-      />
+      {/* Membership Statistics Grid */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+        {[
+          { label: "Total", count: stats.total, color: "text-foreground", val: "all" },
+          { label: "Active", count: stats.active, color: "text-emerald-600", val: "active" },
+          { label: "Payment Due", count: stats.due, color: "text-amber-600", val: "past_due" },
+          { label: "Pending", count: stats.pendingPayment, color: "text-sky-600", val: "pending_payment" },
+          { label: "Unpaid/Failed", count: stats.unpaid, color: "text-rose-600", val: "failed" },
+          { label: "Inactive", count: stats.inactive, color: "text-muted-foreground", val: "inactive" },
+          { label: "Cancelled", count: stats.cancelled, color: "text-muted-foreground", val: "cancelled" },
+          { label: "Expired", count: stats.expired, color: "text-rose-600", val: "expired" },
+        ].map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            onClick={() => setFilter(item.val)}
+            className={`rounded-xl border p-2.5 text-left transition-all ${filter === item.val
+                ? "border-primary bg-primary/10 shadow-xs ring-1 ring-primary/20"
+                : "border-border bg-card hover:bg-secondary/40"
+              }`}
+          >
+            <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground truncate">
+              {item.label}
+            </p>
+            <p className={`mt-1 font-display text-lg font-bold tabular-nums ${item.color}`}>
+              {item.count}
+            </p>
+          </button>
+        ))}
+      </div>
+
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+          <Input
+            placeholder="Search by customer name, mobile..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9 h-9 text-xs"
+          />
+        </div>
+
+        <Picker
+          label="Filter Memberships"
+          className="sm:w-56"
+          value={filter}
+          onChange={setFilter}
+          options={statusOptions}
+        />
+      </div>
 
       {rows.length ? (
         <>
@@ -1058,6 +1153,8 @@ export function AdminSubscriptions() {
           <div className="space-y-3 md:hidden">
             {rows.map((v) => {
               const customer = s.customers.find((c) => c.id === v.customerId);
+              const acc = s.accounts.find((a) => a.id === v.customerId || a.customerId === v.customerId);
+              const latestPay = s.payments.find((p) => p.customerId === v.customerId);
               return (
                 <article key={v.id} className="ios-card flex flex-col gap-3">
                   <div className="flex items-start justify-between gap-2 border-b border-border/60 pb-2.5">
@@ -1067,99 +1164,130 @@ export function AdminSubscriptions() {
                         params={{ customerId: v.customerId }}
                         className="font-bold text-foreground text-sm hover:text-primary"
                       >
-                        {customer?.name ?? "Unknown Customer"}
+                        {customer?.name ?? acc?.name ?? "Unknown Customer"}
                       </Link>
-                      <p className="text-xs text-muted-foreground mt-0.5">{customer?.email}</p>
+                      <p className="text-xs font-mono text-muted-foreground mt-0.5">
+                        {customer?.phone ?? acc?.mobile}
+                      </p>
                     </div>
                     <StatusBadge status={v.status} />
                   </div>
 
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">Monthly Fee:</span>
-                    <span className="font-bold text-foreground tabular-nums">
-                      {formatINR(v.price)}/mo
-                    </span>
-                  </div>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div>
+                        <span className="text-muted-foreground">Plan:</span>
+                        <p className="font-semibold text-foreground">Care Plus ({formatINR(v.price)}/mo)</p>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Payment Status:</span>
+                        <p className="font-semibold text-foreground capitalize">{latestPay?.status || "Verified"}</p>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Activated On:</span>
+                        <p className="font-medium text-foreground">{formatDate(v.startedAt)}</p>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Next Renewal:</span>
+                        <p className="font-medium text-foreground">{v.nextBillingAt ? formatDate(v.nextBillingAt) : "—"}</p>
+                      </div>
+                    </div>
 
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">Next Billing Date:</span>
-                    <span className="font-medium text-foreground">
-                      {v.nextBillingAt ? formatDate(v.nextBillingAt) : "—"}
-                    </span>
-                  </div>
-
-                  <div className="border-t border-border/60 pt-2.5">
-                    <p className="text-[11px] font-semibold text-muted-foreground mb-1">
-                      Update Status:
-                    </p>
-                    <Picker
-                      label={`Status for ${customer?.name}`}
-                      value={v.status}
-                      onChange={(newStatus) =>
-                        setPending({
-                          customerId: v.customerId,
-                          status: newStatus as SubscriptionStatus,
-                        })
-                      }
-                      options={statusOptions.filter((opt) => opt.value !== "all")}
-                    />
-                  </div>
+                    <div className="border-t border-border/60 pt-2.5">
+                      <p className="text-[11px] font-semibold text-muted-foreground mb-1">
+                        Update Status:
+                      </p>
+                      <Picker
+                        label={`Status for ${customer?.name ?? acc?.name}`}
+                        value={v.status}
+                        onChange={(newStatus) =>
+                          setPending({
+                            customerId: v.customerId,
+                            status: newStatus as SubscriptionStatus,
+                          })
+                        }
+                        options={statusOptions.filter((opt) => opt.value !== "all")}
+                      />
+                    </div>
                 </article>
               );
             })}
           </div>
 
-          {/* Desktop Table (Preserved exactly as is) */}
+          {/* Desktop Table */}
           <div className="hidden md:block">
             <TableFrame>
-              <table className="workspace-table min-w-[700px]">
-                <thead>
-                  <tr>
-                    <th>Customer</th>
-                    <th>Price / Month</th>
-                    <th>Next Billing Date</th>
-                    <th>Status</th>
-                    <th>Update Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((v) => {
-                    const customer = s.customers.find((c) => c.id === v.customerId);
-                    return (
-                      <tr key={v.id}>
-                        <td>
-                          <Link
-                            to="/admin/customers/$customerId"
-                            params={{ customerId: v.customerId }}
-                            className="font-semibold text-foreground hover:text-primary"
-                          >
-                            {customer?.name ?? "Unknown Customer"}
-                          </Link>
-                          <p className="text-xs text-muted-foreground">{customer?.email}</p>
-                        </td>
-                        <td className="font-semibold tabular-nums">{formatINR(v.price)}</td>
-                        <td>{v.nextBillingAt ? formatDate(v.nextBillingAt) : "—"}</td>
-                        <td>
-                          <StatusBadge status={v.status} />
-                        </td>
-                        <td>
-                          <Picker
-                            label={`Status for ${customer?.name}`}
-                            value={v.status}
-                            onChange={(newStatus) =>
-                              setPending({
-                                customerId: v.customerId,
-                                status: newStatus as SubscriptionStatus,
-                              })
-                            }
-                            options={statusOptions.filter((opt) => opt.value !== "all")}
-                          />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                <table className="workspace-table min-w-[850px]">
+                  <thead>
+                    <tr>
+                      <th>Customer</th>
+                      <th>Mobile</th>
+                      <th>Plan & Fee</th>
+                      <th>Payment Status</th>
+                      <th>Membership Status</th>
+                      <th>Activated On</th>
+                      <th>Next Renewal</th>
+                      <th>Reference</th>
+                      <th>Update Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((v) => {
+                      const customer = s.customers.find((c) => c.id === v.customerId);
+                      const acc = s.accounts.find((a) => a.id === v.customerId || a.customerId === v.customerId);
+                      const latestPay = s.payments.find((p) => p.customerId === v.customerId);
+                      return (
+                        <tr key={v.id}>
+                          <td>
+                            <Link
+                              to="/admin/customers/$customerId"
+                              params={{ customerId: v.customerId }}
+                              className="font-semibold text-foreground hover:text-primary"
+                            >
+                              {customer?.name ?? acc?.name ?? "Unknown Customer"}
+                            </Link>
+                            <p className="text-[11px] text-muted-foreground font-mono">{v.customerId.slice(0, 8)}…</p>
+                          </td>
+                          <td className="font-mono text-xs">{customer?.phone ?? acc?.mobile ?? "—"}</td>
+                          <td>
+                            <p className="font-semibold text-foreground text-xs">Care Plus</p>
+                            <p className="font-mono text-xs text-muted-foreground tabular-nums">{formatINR(v.price)}/mo</p>
+                          </td>
+                          <td>
+                            <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${latestPay?.status === "paid"
+                                ? "bg-emerald-500/10 text-emerald-600"
+                                : "bg-secondary text-muted-foreground"
+                              }`}>
+                              {latestPay?.status || "Paid"}
+                            </span>
+                          </td>
+                          <td>
+                            <StatusBadge status={v.status} />
+                          </td>
+                          <td className="text-xs text-muted-foreground">{formatDate(v.startedAt)}</td>
+                          <td className="text-xs font-medium text-foreground">
+                            {v.nextBillingAt ? formatDate(v.nextBillingAt) : "—"}
+                          </td>
+                          <td className="font-mono text-[11px] text-muted-foreground">
+                            {v.providerSubscriptionId || latestPay?.reference || "—"}
+                          </td>
+                          <td>
+                            <Picker
+                              label={`Status for ${customer?.name ?? acc?.name}`}
+                              value={v.status}
+                              onChange={(newStatus) =>
+                                setPending({
+                                  customerId: v.customerId,
+                                  status: newStatus as SubscriptionStatus,
+                                })
+                              }
+                              options={statusOptions.filter((opt) => opt.value !== "all")}
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
             </TableFrame>
           </div>
         </>
@@ -1187,14 +1315,18 @@ export function AdminSubscriptions() {
             <Button
               size="sm"
               className="bg-primary text-primary-foreground hover:bg-primary/90"
-              onClick={() => {
-                s.setSubStatus(
+              onClick={async () => {
+                const res = await s.setSubStatus(
                   pending.customerId,
                   pending.status,
                   `Status updated to ${pending.status} by shop admin`,
                 );
                 setPending(null);
-                toast.success("Subscription status updated");
+                if (!res.success) {
+                  toast.error(res.error || "Subscription status was not saved");
+                  return;
+                }
+                toast.success("Subscription status saved");
               }}
             >
               Confirm Change
@@ -1240,7 +1372,7 @@ export function AdminOffers() {
     <>
       <PageHeader
         title="Promotional Offers Management"
-        description="Create and manage seasonal campaigns shown on the public OptiCare website."
+        description="Create and manage seasonal campaigns shown on the public NR OPTICALS website."
         actions={<OfferEditor />}
       />
       {s.offers.length ? (
@@ -1388,16 +1520,20 @@ export function AdminSettings() {
         className="max-w-3xl space-y-8"
       >
         <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
-          <h2 className="text-base font-bold text-foreground">OptiCare Store Information</h2>
+          <h2 className="text-base font-bold text-foreground">NR Optical Store Information</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             {(
               [
                 ["shopName", "Shop Name"],
                 ["tagline", "Shop Tagline"],
-                ["phone", "Phone / WhatsApp"],
+                ["phone", "Phone Number"],
+                ["whatsapp", "WhatsApp Number"],
                 ["email", "Support Email"],
-                ["address", "Street Address"],
-                ["hours", "Opening Hours"],
+                ["address", "Physical Address"],
+                ["hours", "Full Opening Hours Summary"],
+                ["openingTime", "Daily Opening Time (e.g. 10:00 AM)"],
+                ["closingTime", "Daily Closing Time (e.g. 09:30 PM)"],
+                ["weeklyHoliday", "Weekly Holiday (e.g. None / Sunday)"],
                 ["mapQuery", "Google Maps Query"],
               ] as const
             ).map(([k, label]) => (
@@ -1405,9 +1541,9 @@ export function AdminSettings() {
                 key={k}
                 label={label}
                 name={k}
-                value={f[k] || ""}
+                value={String(f[k as keyof typeof f] || "")}
                 onChange={(v) => setF({ ...f, [k]: v })}
-                type={k === "email" ? "email" : k === "phone" ? "tel" : "text"}
+                type={k === "email" ? "email" : k === "phone" || k === "whatsapp" ? "tel" : "text"}
               />
             ))}
           </div>

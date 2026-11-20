@@ -1,0 +1,110 @@
+{
+  "source": "code archive: opticare-shop-manager-main_2.zip (TanStack Start + Supabase + Razorpay)",
+  "capabilities": [
+    {
+      "capability": "code",
+      "source": "src/ (routes, components, lib)",
+      "outcome": "migrate",
+      "status": "verified",
+      "next_action": "none \u2014 app pages, admin, portal and activation run in preview"
+    },
+    {
+      "capability": "schema",
+      "source": "supabase/migrations (27 tables)",
+      "outcome": "migrate",
+      "status": "verified",
+      "next_action": "none \u2014 27 tables with role-based access rules; customer sees only own rows (checked)"
+    },
+    {
+      "capability": "records",
+      "source": "old Supabase project mofgohnpnnlstfddemme",
+      "outcome": "migrate",
+      "status": "pending",
+      "next_action": "Request CSV exports of application tables after preview"
+    },
+    {
+      "capability": "public catalogue content (services, offers, videos, plan)",
+      "source": "supabase/seed.sql",
+      "outcome": "migrate",
+      "status": "verified",
+      "next_action": "none \u2014 seeded; home page shows plan, offers, videos"
+    },
+    {
+      "capability": "auth identities",
+      "source": "custom accounts table (mobile/ID + 6-digit PIN, HMAC cookie)",
+      "outcome": "migrate",
+      "status": "verified",
+      "next_action": "Staff: 2 admin accounts re-created with one-time temporary PINs. Customers: re-onboard via QR at the counter or import once records arrive; old PINs do not carry over"
+    },
+    {
+      "capability": "authorization",
+      "source": "accounts.role / profiles.role + RLS",
+      "outcome": "migrate",
+      "status": "verified",
+      "next_action": "none \u2014 staff vs customer access checked; role headers ignored"
+    },
+    {
+      "capability": "uploaded file bytes",
+      "source": "none detected",
+      "outcome": "not_applicable",
+      "status": "verified",
+      "next_action": "none"
+    },
+    {
+      "capability": "Razorpay subscriptions/orders",
+      "source": "src/lib/razorpay.ts, /api/razorpay/*",
+      "outcome": "preserve",
+      "status": "verified",
+      "next_action": "Test-mode \u20b920 membership created and cancelled on Razorpay; switch to live keys when ready. Fake 'test mode' activations removed"
+    },
+    {
+      "capability": "Razorpay webhook",
+      "source": "/api/webhooks/razorpay",
+      "outcome": "preserve",
+      "status": "in_progress",
+      "next_action": "Genuine notifications accepted, forged ones rejected. After publishing, point the Razorpay webhook to <published-url>/api/public/webhooks/razorpay"
+    },
+    {
+      "capability": "public endpoints",
+      "source": "/api/* (health, legal, activation)",
+      "outcome": "preserve",
+      "status": "verified",
+      "next_action": "none \u2014 health, legal, activation endpoints answer"
+    },
+    {
+      "capability": "schedules",
+      "source": "none detected",
+      "outcome": "not_applicable",
+      "status": "verified",
+      "next_action": "none"
+    },
+    {
+      "capability": "PWA (manifest, service worker)",
+      "source": "public/manifest.json, public/sw.js",
+      "outcome": "preserve",
+      "status": "verified",
+      "next_action": "none \u2014 offline worker disabled in preview, active on the published site"
+    },
+    {
+      "capability": "secrets",
+      "source": ".env.example",
+      "outcome": "preserve",
+      "status": "verified",
+      "next_action": "none \u2014 Razorpay keys accepted by Razorpay"
+    },
+    {
+      "capability": "cutover",
+      "source": "vercel deployment",
+      "outcome": "pending",
+      "status": "pending",
+      "next_action": "Publish, update Razorpay webhook URL, update domain"
+    },
+    {
+      "capability": "verification",
+      "source": "-",
+      "outcome": "pending",
+      "status": "verified",
+      "next_action": "Build, tests, staff sign-in, QR activation, customer sign-in, data isolation, Razorpay checkout and webhook verified"
+    }
+  ]
+}
