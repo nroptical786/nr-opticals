@@ -248,7 +248,7 @@ export function VideoEmbed({ url, title }: { url: string; title: string }) {
   const id = youtubeId(url);
   if (!id) {
     return (
-      <div className="grid aspect-video place-items-center rounded-xl bg-muted text-center text-sm text-muted-foreground">
+      <div className="relative aspect-video w-full min-h-[180px] grid place-items-center rounded-xl bg-muted text-center text-sm text-muted-foreground overflow-hidden">
         <span className="flex items-center gap-2">
           <AlertTriangle className="size-4" /> Video link not recognised
         </span>
@@ -256,14 +256,18 @@ export function VideoEmbed({ url, title }: { url: string; title: string }) {
     );
   }
   return (
-    <iframe
-      className="aspect-video w-full rounded-xl bg-muted"
-      src={`https://www.youtube-nocookie.com/embed/${id}`}
-      title={title}
-      loading="lazy"
-      allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
-      allowFullScreen
-    />
+    <div className="relative aspect-video w-full min-h-[180px] rounded-xl bg-muted/60 overflow-hidden isolate">
+      <iframe
+        className="absolute inset-0 size-full rounded-xl border-0"
+        src={`https://www.youtube-nocookie.com/embed/${id}`}
+        title={title}
+        loading="lazy"
+        width="100%"
+        height="100%"
+        allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
+        allowFullScreen
+      />
+    </div>
   );
 }
 

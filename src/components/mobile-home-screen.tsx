@@ -64,7 +64,17 @@ export function MobileHomeScreen() {
   return (
     <div className="flex flex-col gap-6 px-4 py-5 pb-32 animate-in fade-in duration-300">
       {/* 1. Compact App Welcome Section */}
-      <section className="rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card to-sky-soft/40 p-5 shadow-xs">
+      <section className="rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card to-sky-soft/40 p-5 shadow-xs overflow-hidden">
+        {settings.mobileHeroImage && (
+          <div className="mb-4 overflow-hidden rounded-xl border border-border/60 bg-muted">
+            <img
+              src={settings.mobileHeroImage}
+              alt={settings.shopName}
+              className="aspect-[2/1] w-full object-cover object-center"
+              loading="eager"
+            />
+          </div>
+        )}
         <div className="flex items-center gap-2 mb-2.5">
           <Badge
             variant="outline"

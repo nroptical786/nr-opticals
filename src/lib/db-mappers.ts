@@ -404,6 +404,15 @@ export function rowToShopSettings(
       row["lockout_duration_minutes"] !== undefined
         ? Number(row["lockout_duration_minutes"])
         : fallback.lockoutDurationMinutes,
+    desktopHeroImage: row["desktop_hero_image"] ? String(row["desktop_hero_image"]) : fallback.desktopHeroImage,
+    mobileHeroImage: row["mobile_hero_image"] ? String(row["mobile_hero_image"]) : fallback.mobileHeroImage,
+    socialHeading: row["social_heading"] ? String(row["social_heading"]) : fallback.socialHeading,
+    socialGreeting: row["social_greeting"] ? String(row["social_greeting"]) : fallback.socialGreeting,
+    socialSubtitle: row["social_subtitle"] ? String(row["social_subtitle"]) : fallback.socialSubtitle,
+    socialColumns: row["social_columns"] !== undefined ? Number(row["social_columns"]) : fallback.socialColumns,
+    socialPlatforms: Array.isArray(row["social_platforms"])
+      ? (row["social_platforms"] as any)
+      : fallback.socialPlatforms,
   };
 }
 
@@ -425,6 +434,13 @@ export function shopSettingsToRow(s: Partial<ShopSettings>) {
     membership_terms: s.membershipTerms,
     lockout_threshold: s.lockoutThreshold,
     lockout_duration_minutes: s.lockoutDurationMinutes,
+    desktop_hero_image: s.desktopHeroImage ?? null,
+    mobile_hero_image: s.mobileHeroImage ?? null,
+    social_heading: s.socialHeading ?? null,
+    social_greeting: s.socialGreeting ?? null,
+    social_subtitle: s.socialSubtitle ?? null,
+    social_columns: s.socialColumns ?? null,
+    social_platforms: s.socialPlatforms ?? null,
     updated_at: new Date().toISOString(),
   };
 }

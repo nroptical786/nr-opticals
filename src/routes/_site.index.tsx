@@ -97,7 +97,7 @@ function HomePage() {
           <div className="relative min-w-0">
             <div className="overflow-hidden rounded-[8px] border border-brand-rule bg-brand-tint shadow-xs">
               <img
-                src={eyewearImage}
+                src={settings.desktopHeroImage || eyewearImage}
                 alt="A considered selection of contemporary optical frames at NR Optical"
                 className="aspect-[1.3/1] w-full object-cover object-center sm:aspect-[1.46/1] lg:aspect-[1.12/1]"
                 width={1536}

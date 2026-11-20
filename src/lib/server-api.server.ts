@@ -50,7 +50,11 @@ async function requireCustomerAccess(
 
 // Server-only service client (bypasses row-level security; every caller authorizes first).
 function createServerSupabaseClient() {
-  return getAdminClient();
+  try {
+    return getAdminClient();
+  } catch {
+    return null as any;
+  }
 }
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -1776,7 +1780,13 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         }
 
         const tokenHash = crypto.createHash("sha256").update(rawInput).digest("hex");
-        const supabase = createServerSupabaseClient();
+        let supabase: any = null;
+        try {
+          supabase = createServerSupabaseClient();
+        } catch {
+          supabase = null;
+        }
+
         if (!supabase) {
           return new Response(
             JSON.stringify({
@@ -1787,12 +1797,24 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
           );
         }
 
-        // 1. Check customer_activations table first
-        const { data: actRow } = await supabase
-          .from("customer_activations")
-          .select("id, customer_id, status, expires_at")
-          .eq("token_hash", tokenHash)
-          .maybeSingle();
+        let actRow: any = null;
+        try {
+          // 1. Check customer_activations table first
+          const { data } = await supabase
+            .from("customer_activations")
+            .select("id, customer_id, status, expires_at")
+            .eq("token_hash", tokenHash)
+            .maybeSingle();
+          actRow = data;
+        } catch {
+          return new Response(
+            JSON.stringify({
+              valid: false,
+              error: "Invalid activation QR code. Database service is unavailable or not configured.",
+            }),
+            { status: 404, headers: { "content-type": "application/json" } },
+          );
+        }
 
         if (actRow) {
           if (actRow.status === "activated") {

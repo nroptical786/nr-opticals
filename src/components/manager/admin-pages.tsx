@@ -1551,6 +1551,21 @@ export function AdminSettings() {
 
         <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-foreground">Social Media & Public Channels</h2>
+            <Link
+              to="/admin/master"
+              className="text-xs font-semibold text-primary hover:underline"
+            >
+              Open Full Social CMS in Master Admin →
+            </Link>
+          </div>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            Social media community channels (Instagram, YouTube, WhatsApp, Facebook, X) and custom headers can be comprehensively managed, styled, reordered, and live-previewed in the Master Admin Control Center.
+          </p>
+        </section>
+
+        <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-foreground">
               Recurring Membership Plan Configuration
             </h2>

@@ -36,6 +36,11 @@ import {
   Check,
   ExternalLink,
   Loader2,
+  Image as ImageIcon,
+  Share2,
+  Trash2,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -137,6 +142,8 @@ export function MasterAdminControlCenter() {
           [
             { id: "dashboard", label: "Overview", icon: TrendingUp },
             { id: "accounts", label: "User & Role Directory", icon: Users },
+            { id: "hero", label: "Hero Management", icon: ImageIcon },
+            { id: "social", label: "Social Media CMS", icon: Share2 },
             { id: "pricing", label: "Subscription Pricing", icon: IndianRupee },
             { id: "partners", label: "Partnership & Revenue", icon: Handshake },
             { id: "compliance", label: "Legal & DPDP Compliance", icon: Scale },
@@ -166,6 +173,8 @@ export function MasterAdminControlCenter() {
       {/* Tab Panels */}
       {tab === "dashboard" && <MasterDashboardOverview />}
       {tab === "accounts" && <MasterAccountsManagement />}
+      {tab === "hero" && <MasterHeroImageManagement />}
+      {tab === "social" && <MasterSocialMediaManagement />}
       {tab === "pricing" && <MasterPricingManagement />}
       {tab === "partners" && <MasterPartnershipRevenueView />}
       {tab === "compliance" && <MasterLegalComplianceView />}
@@ -1188,12 +1197,579 @@ function MasterSettingsManagement() {
           />
         </div>
 
+        <div className="space-y-1 sm:col-span-2">
+          <Label className="text-xs font-semibold">Desktop Homepage Hero Image URL</Label>
+          <Input
+            placeholder="https://... (or leave empty to use default local asset)"
+            value={f.desktopHeroImage || ""}
+            onChange={(e) => setF({ ...f, desktopHeroImage: e.target.value })}
+          />
+          <p className="text-[11px] text-muted-foreground">Configured independently from mobile hero banner.</p>
+        </div>
+
+        <div className="space-y-1 sm:col-span-2">
+          <Label className="text-xs font-semibold">Mobile App Homepage Banner Image URL</Label>
+          <Input
+            placeholder="https://... (optional image for mobile welcome card)"
+            value={f.mobileHeroImage || ""}
+            onChange={(e) => setF({ ...f, mobileHeroImage: e.target.value })}
+          />
+          <p className="text-[11px] text-muted-foreground">Configured independently from desktop hero.</p>
+        </div>
+
         <div className="sm:col-span-2 pt-2">
           <Button type="submit" disabled={saving} className="w-full sm:w-auto text-xs">
             <Save className="size-3.5 mr-1.5" /> Save Application Settings
           </Button>
         </div>
       </form>
+    </div>
+  );
+}
+
+function MasterHeroImageManagement() {
+  const { settings, updateSettings } = useStore();
+  const [desktopImage, setDesktopImage] = useState(settings.desktopHeroImage || "");
+  const [mobileImage, setMobileImage] = useState(settings.mobileHeroImage || "");
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    const res = await updateSettings({
+      ...settings,
+      desktopHeroImage: desktopImage.trim(),
+      mobileHeroImage: mobileImage.trim(),
+    });
+    setSaving(false);
+    if (!res.success) {
+      toast.error(res.error || "Failed to update hero images");
+      return;
+    }
+    toast.success("Hero images saved and published successfully");
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, target: "desktop" | "mobile") => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Image file size exceeds 5MB limit");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const b64 = evt.target?.result as string;
+      if (target === "desktop") setDesktopImage(b64);
+      else setMobileImage(b64);
+      toast.success(`${target === "desktop" ? "Desktop" : "Mobile"} hero image preview loaded`);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  return (
+    <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-6">
+      <div className="border-b border-border/70 pb-3">
+        <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+          <ImageIcon className="size-4 text-primary" /> Independent Hero Image Management
+        </h3>
+        <p className="text-xs text-muted-foreground mt-0.5">
+          Configure, preview, and publish desktop and mobile hero images independently without requiring code modifications or redeployment.
+        </p>
+      </div>
+
+      <form onSubmit={handleSave} className="space-y-8">
+        {/* Desktop Hero Section */}
+        <div className="rounded-xl border border-border/70 p-4 space-y-4 bg-secondary/15">
+          <div className="flex items-center justify-between">
+            <div>
+              <h4 className="text-sm font-bold text-foreground">Desktop Homepage Hero Image</h4>
+              <p className="text-xs text-muted-foreground">Appears on the desktop public homepage at &gt;= 768px viewport.</p>
+            </div>
+            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-primary/10 text-primary">
+              Desktop Only
+            </span>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold">Image URL</Label>
+                <Input
+                  value={desktopImage}
+                  onChange={(e) => setDesktopImage(e.target.value)}
+                  placeholder="https://... (or leave empty for default local eyewear image)"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold">Or Upload Local Image</Label>
+                <Input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/avif"
+                  onChange={(e) => handleFileChange(e, "desktop")}
+                  className="cursor-pointer file:cursor-pointer"
+                />
+              </div>
+
+              {desktopImage && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setDesktopImage("")}
+                  className="text-xs text-destructive hover:text-destructive"
+                >
+                  <Trash2 className="size-3.5 mr-1.5" /> Reset to Default Eyewear Photo
+                </Button>
+              )}
+            </div>
+
+            {/* Desktop Preview Card */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Live Preview (Desktop Aspect)</Label>
+              <div className="aspect-[1.3/1] sm:aspect-[1.46/1] w-full rounded-xl border border-border overflow-hidden bg-muted flex items-center justify-center relative">
+                {desktopImage ? (
+                  <img
+                    src={desktopImage}
+                    alt="Desktop Hero Preview"
+                    className="size-full object-cover object-center"
+                  />
+                ) : (
+                  <div className="text-center p-4 text-xs text-muted-foreground">
+                    <ImageIcon className="size-8 mx-auto mb-1 text-muted-foreground/60" />
+                    Default high-resolution optical frames asset will be used
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Mobile Hero Section */}
+        <div className="rounded-xl border border-border/70 p-4 space-y-4 bg-secondary/15">
+          <div className="flex items-center justify-between">
+            <div>
+              <h4 className="text-sm font-bold text-foreground">Mobile Homepage Banner Image</h4>
+              <p className="text-xs text-muted-foreground">Appears on the mobile smartphone welcome card (&lt; 768px viewport).</p>
+            </div>
+            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600">
+              Mobile Only
+            </span>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold">Image URL</Label>
+                <Input
+                  value={mobileImage}
+                  onChange={(e) => setMobileImage(e.target.value)}
+                  placeholder="https://... (optional image for mobile welcome card)"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold">Or Upload Local Image</Label>
+                <Input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/avif"
+                  onChange={(e) => handleFileChange(e, "mobile")}
+                  className="cursor-pointer file:cursor-pointer"
+                />
+              </div>
+
+              {mobileImage && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setMobileImage("")}
+                  className="text-xs text-destructive hover:text-destructive"
+                >
+                  <Trash2 className="size-3.5 mr-1.5" /> Remove Mobile Banner
+                </Button>
+              )}
+            </div>
+
+            {/* Mobile Preview Card */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Live Preview (Mobile Aspect)</Label>
+              <div className="aspect-[2/1] w-full rounded-xl border border-border overflow-hidden bg-muted flex items-center justify-center relative max-w-sm">
+                {mobileImage ? (
+                  <img
+                    src={mobileImage}
+                    alt="Mobile Hero Preview"
+                    className="size-full object-cover object-center"
+                  />
+                ) : (
+                  <div className="text-center p-4 text-xs text-muted-foreground">
+                    <ImageIcon className="size-6 mx-auto mb-1 text-muted-foreground/60" />
+                    Clean gradient welcome card will be displayed
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <Button type="submit" disabled={saving} className="text-xs">
+          {saving ? <Loader2 className="size-3.5 mr-1.5 animate-spin" /> : <Save className="size-3.5 mr-1.5" />}
+          Publish Hero Image Changes
+        </Button>
+      </form>
+    </div>
+  );
+}
+
+function MasterSocialMediaManagement() {
+  const { settings, updateSettings } = useStore();
+  const [heading, setHeading] = useState(settings.socialHeading || "Connect With Us");
+  const [greeting, setGreeting] = useState(settings.socialGreeting || "Stay in touch with NR Optical");
+  const [subtitle, setSubtitle] = useState(
+    settings.socialSubtitle ||
+      "Follow our channels for regular eye-care tips, frame launches, and exclusive member discounts."
+  );
+  const [columns, setColumns] = useState<number>(Number(settings.socialColumns) || 4);
+  const [platforms, setPlatforms] = useState<any[]>(
+    settings.socialPlatforms && settings.socialPlatforms.length > 0
+      ? [...settings.socialPlatforms]
+      : [
+          {
+            id: "sp-instagram",
+            name: "Instagram",
+            url: "https://www.instagram.com/nroptical786",
+            icon: "instagram",
+            isActive: true,
+            order: 1,
+            handleOrNote: "@nroptical786",
+            badge: "Trending",
+          },
+          {
+            id: "sp-youtube",
+            name: "YouTube",
+            url: "https://www.youtube.com/@nroptical",
+            icon: "youtube",
+            isActive: true,
+            order: 2,
+            handleOrNote: "@nroptical",
+            badge: "Videos",
+          },
+          {
+            id: "sp-whatsapp",
+            name: "WhatsApp",
+            url: "https://wa.me/917093772338",
+            icon: "whatsapp",
+            isActive: true,
+            order: 3,
+            handleOrNote: "+91 70937 72338",
+            badge: "Instant Chat",
+          },
+          {
+            id: "sp-facebook",
+            name: "Facebook",
+            url: "https://www.facebook.com/nroptical",
+            icon: "facebook",
+            isActive: true,
+            order: 4,
+            handleOrNote: "NR Optical Hyderabad",
+          },
+          {
+            id: "sp-x",
+            name: "X (Twitter)",
+            url: "https://x.com/nroptical",
+            icon: "x",
+            isActive: true,
+            order: 5,
+            handleOrNote: "@nroptical",
+          },
+        ]
+  );
+  const [saving, setSaving] = useState(false);
+
+  // New Platform State
+  const [newPlatformName, setNewPlatformName] = useState("");
+  const [newPlatformUrl, setNewPlatformUrl] = useState("");
+  const [newPlatformIcon, setNewPlatformIcon] = useState("instagram");
+  const [newPlatformHandle, setNewPlatformHandle] = useState("");
+
+  const handleSave = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setSaving(true);
+    const res = await updateSettings({
+      ...settings,
+      socialHeading: heading.trim(),
+      socialGreeting: greeting.trim(),
+      socialSubtitle: subtitle.trim(),
+      socialColumns: columns,
+      socialPlatforms: platforms,
+    });
+    setSaving(false);
+    if (!res.success) {
+      toast.error(res.error || "Failed to save social media settings");
+      return;
+    }
+    toast.success("Social media channels and layout saved successfully");
+  };
+
+  const handleAddPlatform = () => {
+    if (!newPlatformName.trim() || !newPlatformUrl.trim()) {
+      toast.error("Platform name and URL are required");
+      return;
+    }
+    const newEntry = {
+      id: `sp-${Date.now()}`,
+      name: newPlatformName.trim(),
+      url: newPlatformUrl.trim(),
+      icon: newPlatformIcon,
+      isActive: true,
+      order: platforms.length + 1,
+      handleOrNote: newPlatformHandle.trim() || undefined,
+    };
+    setPlatforms([...platforms, newEntry]);
+    setNewPlatformName("");
+    setNewPlatformUrl("");
+    setNewPlatformHandle("");
+    toast.success(`Added ${newEntry.name} channel`);
+  };
+
+  const handleDeletePlatform = (id: string) => {
+    setPlatforms(platforms.filter((p) => p.id !== id));
+    toast.info("Channel removed");
+  };
+
+  const handleToggleActive = (id: string) => {
+    setPlatforms(
+      platforms.map((p) => (p.id === id ? { ...p, isActive: !p.isActive } : p))
+    );
+  };
+
+  const moveOrder = (index: number, direction: "up" | "down") => {
+    const targetIndex = direction === "up" ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= platforms.length) return;
+    const reordered = [...platforms];
+    const [moved] = reordered.splice(index, 1);
+    reordered.splice(targetIndex, 0, moved);
+    // re-assign sequential orders
+    const updated = reordered.map((p, idx) => ({ ...p, order: idx + 1 }));
+    setPlatforms(updated);
+  };
+
+  return (
+    <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-6">
+      <div className="border-b border-border/70 pb-3">
+        <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+          <Share2 className="size-4 text-primary" /> Dynamic Social Media Management System
+        </h3>
+        <p className="text-xs text-muted-foreground mt-0.5">
+          Configure platforms, custom greetings, icons, badges, ordering, and responsive grid layout (1–6 columns).
+        </p>
+      </div>
+
+      <div className="space-y-6">
+        {/* Layout & Typography Settings */}
+        <div className="rounded-xl border border-border/70 p-4 space-y-4 bg-secondary/15">
+          <h4 className="text-sm font-bold text-foreground">Section Typography & Layout</h4>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold">Section Heading</Label>
+              <Input
+                value={heading}
+                onChange={(e) => setHeading(e.target.value)}
+                placeholder="Connect With NR Optical"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold">Custom Greeting Message</Label>
+              <Input
+                value={greeting}
+                onChange={(e) => setGreeting(e.target.value)}
+                placeholder="Stay in touch with Hyderabad's trusted optical destination"
+              />
+            </div>
+            <div className="space-y-1 sm:col-span-2">
+              <Label className="text-xs font-semibold">Subtitle / Explanatory Text</Label>
+              <Input
+                value={subtitle}
+                onChange={(e) => setSubtitle(e.target.value)}
+                placeholder="Follow our social channels for eye-care tips..."
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold">Grid Columns (1 to 6 columns)</Label>
+              <select
+                value={columns}
+                onChange={(e) => setColumns(Number(e.target.value))}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs"
+              >
+                <option value={1}>1 Column (Full Width Stack)</option>
+                <option value={2}>2 Columns</option>
+                <option value={3}>3 Columns</option>
+                <option value={4}>4 Columns (Recommended)</option>
+                <option value={5}>5 Columns</option>
+                <option value={6}>6 Columns</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Channels List */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h4 className="text-sm font-bold text-foreground">Configured Social Channels ({platforms.length})</h4>
+          </div>
+
+          <div className="space-y-2">
+            {platforms.map((p, idx) => (
+              <div
+                key={p.id}
+                className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-3 text-xs transition-colors ${
+                  p.isActive ? "border-border bg-card" : "border-border/60 bg-muted/40 opacity-70"
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex flex-col gap-0.5">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => moveOrder(idx, "up")}
+                      className="text-muted-foreground hover:text-foreground disabled:opacity-30"
+                    >
+                      <ArrowUp className="size-3" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === platforms.length - 1}
+                      onClick={() => moveOrder(idx, "down")}
+                      className="text-muted-foreground hover:text-foreground disabled:opacity-30"
+                    >
+                      <ArrowDown className="size-3" />
+                    </button>
+                  </div>
+                  <span className="font-bold uppercase tracking-wider text-[10px] px-2 py-0.5 rounded bg-secondary text-foreground">
+                    {p.icon}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-foreground">{p.name}</span>
+                      {p.badge && (
+                        <span className="rounded-full bg-primary/10 px-2 py-0.2 text-[9px] font-bold text-primary">
+                          {p.badge}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground truncate">{p.url}</p>
+                    {p.handleOrNote && (
+                      <p className="text-[10px] text-muted-foreground/80">{p.handleOrNote}</p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+                  <Button
+                    type="button"
+                    variant={p.isActive ? "outline" : "secondary"}
+                    size="sm"
+                    onClick={() => handleToggleActive(p.id)}
+                    className="h-7 text-[11px]"
+                  >
+                    {p.isActive ? "Enabled" : "Disabled"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleDeletePlatform(p.id)}
+                    className="h-7 text-destructive hover:bg-destructive/10"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Add New Channel Card */}
+        <div className="rounded-xl border border-dashed border-border p-4 space-y-3 bg-secondary/10">
+          <h4 className="text-xs font-bold text-foreground">Add New Social Platform Channel</h4>
+          <div className="grid gap-3 sm:grid-cols-4">
+            <div>
+              <Label className="text-[11px] font-semibold">Platform Name</Label>
+              <Input
+                value={newPlatformName}
+                onChange={(e) => setNewPlatformName(e.target.value)}
+                placeholder="e.g. Telegram"
+                className="text-xs h-8"
+              />
+            </div>
+            <div>
+              <Label className="text-[11px] font-semibold">Platform Icon</Label>
+              <select
+                value={newPlatformIcon}
+                onChange={(e) => setNewPlatformIcon(e.target.value)}
+                className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-xs h-8"
+              >
+                <option value="instagram">Instagram</option>
+                <option value="youtube">YouTube</option>
+                <option value="whatsapp">WhatsApp</option>
+                <option value="facebook">Facebook</option>
+                <option value="x">X (Twitter)</option>
+                <option value="linkedin">LinkedIn</option>
+                <option value="telegram">Telegram</option>
+                <option value="pinterest">Pinterest</option>
+                <option value="snapchat">Snapchat</option>
+                <option value="threads">Threads</option>
+                <option value="custom">Custom / Other</option>
+              </select>
+            </div>
+            <div>
+              <Label className="text-[11px] font-semibold">Target URL</Label>
+              <Input
+                value={newPlatformUrl}
+                onChange={(e) => setNewPlatformUrl(e.target.value)}
+                placeholder="https://t.me/nroptical"
+                className="text-xs h-8"
+              />
+            </div>
+            <div>
+              <Label className="text-[11px] font-semibold">Handle or Display Text</Label>
+              <Input
+                value={newPlatformHandle}
+                onChange={(e) => setNewPlatformHandle(e.target.value)}
+                placeholder="@nroptical (optional)"
+                className="text-xs h-8"
+              />
+            </div>
+          </div>
+          <Button type="button" size="sm" onClick={handleAddPlatform} className="text-xs h-8">
+            <Plus className="size-3.5 mr-1" /> Add Channel to List
+          </Button>
+        </div>
+
+        {/* Live Preview Preview */}
+        <div className="rounded-xl border border-border p-4 space-y-3 bg-secondary/15">
+          <h4 className="text-xs font-bold text-foreground">Live Public Appearance Preview</h4>
+          <div className="rounded-2xl border border-brand-rule bg-card p-4">
+            <div className="text-center max-w-sm mx-auto space-y-1 mb-4">
+              <h5 className="font-bold text-foreground text-sm">{heading}</h5>
+              {greeting && <p className="text-xs text-brand-blue">{greeting}</p>}
+            </div>
+            <div className={`grid grid-cols-${Math.min(columns, 4)} gap-2`}>
+              {platforms.filter((p) => p.isActive).map((p) => (
+                <div key={p.id} className="rounded-xl border border-border p-2.5 text-center bg-background text-[11px]">
+                  <p className="font-bold text-foreground truncate">{p.name}</p>
+                  {p.handleOrNote && <p className="text-[10px] text-muted-foreground truncate">{p.handleOrNote}</p>}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <Button type="button" onClick={() => handleSave()} disabled={saving} className="text-xs">
+          {saving ? <Loader2 className="size-3.5 mr-1.5 animate-spin" /> : <Save className="size-3.5 mr-1.5" />}
+          Save Social Media Changes
+        </Button>
+      </div>
     </div>
   );
 }

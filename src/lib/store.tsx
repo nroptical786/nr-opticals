@@ -1568,6 +1568,13 @@ const logEvent = (cid: string, event: string) => {
                                         membership_terms: effectiveSettings.membershipTerms,
                                         lockout_threshold: effectiveSettings.lockoutThreshold,
                                         lockout_duration_minutes: effectiveSettings.lockoutDurationMinutes,
+                                        desktop_hero_image: effectiveSettings.desktopHeroImage ?? null,
+                                        mobile_hero_image: effectiveSettings.mobileHeroImage ?? null,
+                                        social_heading: effectiveSettings.socialHeading ?? null,
+                                        social_greeting: effectiveSettings.socialGreeting ?? null,
+                                        social_subtitle: effectiveSettings.socialSubtitle ?? null,
+                                        social_columns: effectiveSettings.socialColumns ?? null,
+                                        social_platforms: effectiveSettings.socialPlatforms ?? null,
                                         updated_at: new Date().toISOString(),
                                       };
 

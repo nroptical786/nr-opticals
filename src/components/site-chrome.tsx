@@ -147,7 +147,7 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   return (
-    <footer className="bg-brand-ink text-primary-foreground">
+    <footer className="hidden md:block bg-brand-ink text-primary-foreground">
       <div className="site-shell grid gap-10 py-14 md:grid-cols-[1fr_auto] md:items-start md:py-[72px]">
         <div className="max-w-[440px]">
           <div className="flex items-center gap-3">

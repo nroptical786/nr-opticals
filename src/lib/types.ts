@@ -179,6 +179,30 @@ export interface AuditLog {
   details?: string | undefined;
 }
 
+export type SocialPlatformIcon =
+  | "instagram"
+  | "youtube"
+  | "facebook"
+  | "whatsapp"
+  | "x"
+  | "linkedin"
+  | "telegram"
+  | "pinterest"
+  | "snapchat"
+  | "threads"
+  | "custom";
+
+export interface SocialPlatformConfig {
+  id: string;
+  name: string;
+  url: string;
+  icon: SocialPlatformIcon;
+  isActive: boolean;
+  order: number;
+  handleOrNote?: string;
+  badge?: string;
+}
+
 export interface ShopSettings {
   shopName: string;
   tagline: string;
@@ -196,6 +220,15 @@ export interface ShopSettings {
   membershipTerms?: string | undefined;
   lockoutThreshold?: number | undefined;
   lockoutDurationMinutes?: number | undefined;
+  // Dynamic Hero Management
+  desktopHeroImage?: string | undefined;
+  mobileHeroImage?: string | undefined;
+  // Dynamic Social Media CMS
+  socialHeading?: string | undefined;
+  socialGreeting?: string | undefined;
+  socialSubtitle?: string | undefined;
+  socialColumns?: number | undefined; // 1-6 columns
+  socialPlatforms?: SocialPlatformConfig[] | undefined;
 }
 
 export interface PricingHistoryItem {
