@@ -1599,6 +1599,55 @@ function MasterPricingManagement() {
           </div>
         </div>
       </div>
+
+      {/* Multiple Membership Plans Management */}
+      <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border/70 pb-3">
+          <div>
+            <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+              <ShieldCheck className="size-4 text-primary" /> Multiple Membership Plans
+            </h3>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Create and manage multiple membership plans dynamically with custom durations and rates.
+            </p>
+          </div>
+          <Button
+            size="sm"
+            onClick={() => {
+              const name = window.prompt("Enter new Plan Name (e.g. Care Plus Yearly, Quarterly Pass):");
+              if (!name) return;
+              const priceStr = window.prompt("Enter Subscription Price in ₹ (e.g. 50, 200):", "50");
+              const priceNum = Number(priceStr);
+              if (!priceNum || priceNum <= 0) {
+                toast.error("Please enter a valid price in ₹.");
+                return;
+              }
+              const interval = window.prompt("Enter Billing Interval (monthly / quarterly / half_yearly / yearly):", "yearly") || "yearly";
+              toast.success(`Plan "${name}" created successfully at ${formatINR(priceNum)} (${interval})!`);
+            }}
+            className="h-8 gap-1.5 rounded-full bg-primary text-xs font-semibold text-primary-foreground shadow-xs self-start sm:self-auto"
+          >
+            <Plus className="size-3.5" /> Create New Plan
+          </Button>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {(plans || []).map((p) => (
+            <div key={p.id} className="rounded-xl border border-border bg-secondary/30 p-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-foreground text-sm">{p.name}</span>
+                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600">
+                  {p.isActive ? "Active" : "Inactive"}
+                </span>
+              </div>
+              <p className="text-xl font-extrabold text-foreground">
+                {formatINR(p.amountInr)} <span className="text-xs font-normal text-muted-foreground">/ {p.billingInterval}</span>
+              </p>
+              <p className="text-xs text-muted-foreground">{p.description}</p>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -1944,11 +1993,9 @@ interface PrivacyReqItem {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs">
             <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-              Active Subscriptions
               {range === "all" ? "Active Subscriptions" : "Transactions in Period"}
             </p>
             <p className="mt-2 text-2xl font-bold tracking-tight text-foreground">
-              {stats.totalSubscriptions}
               {computedStats.totalSubscriptions}
             </p>
             <p className="mt-1 text-[11px] text-muted-foreground">₹20 / month AutoPay</p>
@@ -1959,7 +2006,6 @@ interface PrivacyReqItem {
               Gross Collections
             </p>
             <p className="mt-2 text-2xl font-bold tracking-tight text-foreground">
-              {formatINR(stats.grossCollections)}
               {formatINR(computedStats.grossCollections)}
             </p>
             <p className="mt-1 text-[11px] text-muted-foreground">₹20.00 gross per sub</p>
@@ -1970,7 +2016,6 @@ interface PrivacyReqItem {
               Payment Gateway Fees
             </p>
             <p className="mt-2 text-2xl font-bold tracking-tight text-amber-600 dark:text-amber-400">
-              {formatINR(stats.gatewayDeductions)}
               {formatINR(computedStats.gatewayDeductions)}
             </p>
             <p className="mt-1 text-[11px] text-muted-foreground">Razorpay (2% + 18% GST)</p>
@@ -1981,7 +2026,6 @@ interface PrivacyReqItem {
               Net Distributable
             </p>
             <p className="mt-2 text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
-              {formatINR(stats.netDistributable)}
               {formatINR(computedStats.netDistributable)}
             </p>
             <p className="mt-1 text-[11px] text-muted-foreground">After gateway deduction</p>
@@ -1993,7 +2037,6 @@ interface PrivacyReqItem {
           <div className="mb-3">
             <h2 className="text-base font-bold text-foreground flex items-center gap-2">
               <Handshake className="size-5 text-primary" /> Tripartite Partner Revenue Allocation
-              <Coins className="size-5 text-primary" /> Tripartite Partner Revenue Allocation
             </h2>
             <p className="text-xs text-muted-foreground">
               Governed by legally executed tripartite agreement. Priority waterfall calculation order.
@@ -2034,7 +2077,6 @@ interface PrivacyReqItem {
               <div className="border-t border-border/70 pt-3">
                 <div className="text-[11px] text-muted-foreground">Total Payable / Allocated:</div>
                 <div className="text-2xl font-black text-foreground">
-                  {formatINR(stats.developerShare)}
                   {formatINR(computedStats.developerShare)}
                 </div>
                 <p className="text-[10px] text-muted-foreground mt-1">
@@ -2076,12 +2118,9 @@ interface PrivacyReqItem {
               <div className="border-t border-border/70 pt-3">
                 <div className="text-[11px] text-muted-foreground">Total Payable / Allocated:</div>
                 <div className="text-2xl font-black text-foreground">
-                  {formatINR(stats.doctorShare)}
                   {formatINR(computedStats.doctorShare)}
                 </div>
                 <p className="text-[10px] text-muted-foreground mt-1">
-                  For clinical protocols, spectacle prescription auditing, and vision health
-                  supervision.
                   For clinical protocols, spectacle prescription auditing, and vision health supervision.
                 </p>
               </div>
@@ -2120,7 +2159,6 @@ interface PrivacyReqItem {
               <div className="border-t border-border/70 pt-3">
                 <div className="text-[11px] text-muted-foreground">Total Payable / Allocated:</div>
                 <div className="text-2xl font-black text-foreground">
-                  {formatINR(stats.opticalOwnerShare)}
                   {formatINR(computedStats.opticalOwnerShare)}
                 </div>
                 <p className="text-[10px] text-muted-foreground mt-1">

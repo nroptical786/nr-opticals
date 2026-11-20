@@ -11,6 +11,7 @@ import type {
   ShopSettings,
   Subscription,
   SubscriptionStatus,
+  MembershipPlan,
   UserAccount,
   Video,
   Visit,
@@ -113,6 +114,22 @@ export function rowToSubscription(row: Record<string, unknown>, fallbackPrice = 
     cancellationDate: row["cancelled_at"] ? String(row["cancelled_at"]).slice(0, 10) : undefined,
     cancellationReason: row["cancellation_reason"] ? String(row["cancellation_reason"]) : undefined,
     cardPhotoUrl: row["card_photo_url"] ? String(row["card_photo_url"]) : undefined,
+    planId: row["plan_id"] ? String(row["plan_id"]) : undefined,
+  };
+}
+
+export function rowToMembershipPlan(row: Record<string, unknown>): MembershipPlan {
+  return {
+    id: String(row["id"] ?? ""),
+    planCode: String(row["plan_code"] ?? "opticare_monthly_20"),
+    name: String(row["name"] ?? "Care Plus Plan"),
+    description: String(row["description"] ?? ""),
+    amountInr: Number(row["amount_inr"] ?? 20),
+    billingInterval: String(row["billing_interval"] ?? "monthly"),
+    isActive: row["is_active"] !== false,
+    isRecommended: Boolean(row["is_recommended"]),
+    displayOrder: Number(row["display_order"] ?? 0),
+    createdAt: row["created_at"] ? String(row["created_at"]) : today(),
   };
 }
 

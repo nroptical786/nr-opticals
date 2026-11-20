@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowUpRight, Check, CreditCard, MessageCircle, Phone, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, Check, CreditCard, MessageCircle, Phone, ShieldCheck, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useStore } from "@/lib/store";
+import { formatINR } from "@/lib/format";
 import {
   ContactStrip,
   Eyebrow,
@@ -36,6 +38,7 @@ export const Route = createFileRoute("/_site/membership")({
 });
 
 function MembershipPage() {
+  const { plans } = useStore();
   return (
     <>
       <PageIntro
@@ -94,6 +97,72 @@ function MembershipPage() {
           </ul>
         </div>
       </section>
+
+      {/* Available Membership Plans Grid (Dynamic Multiple Plans) */}
+      {plans && plans.length > 0 && (
+        <section className="site-shell py-14 border-b border-brand-rule">
+          <div className="text-center max-w-xl mx-auto mb-10">
+            <Eyebrow>Flexible Tiers</Eyebrow>
+            <h2 className="mt-3 font-display text-[28px] font-semibold text-brand-ink sm:text-[36px]">
+              Choose the Care Plus plan that fits you
+            </h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Compare options and join online with instant optical benefits and digitized prescriptions.
+            </p>
+          </div>
+
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 max-w-5xl mx-auto">
+            {plans.map((p) => (
+              <div
+                key={p.id}
+                className={`relative flex flex-col justify-between rounded-3xl border p-6 transition-all shadow-xs ${
+                  p.isRecommended
+                    ? "border-brand-blue bg-brand-surface ring-2 ring-brand-blue/20"
+                    : "border-brand-rule bg-brand-background hover:border-brand-blue/40"
+                }`}
+              >
+                {p.isRecommended && (
+                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-brand-blue px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white shadow-2xs">
+                    Recommended
+                  </div>
+                )}
+                <div>
+                  <h3 className="font-display text-lg font-bold text-brand-ink">{p.name}</h3>
+                  <div className="mt-3 flex items-baseline gap-1">
+                    <span className="font-display text-3xl font-black text-brand-ink">{formatINR(p.amountInr)}</span>
+                    <span className="text-xs text-muted-foreground font-medium">/ {p.billingInterval}</span>
+                  </div>
+                  <p className="mt-3 text-xs text-muted-foreground leading-relaxed">
+                    {p.description || "Includes full regular checkup privileges and exclusive 70% optical frame discount."}
+                  </p>
+                  <ul className="mt-4 space-y-2 text-xs text-muted-foreground">
+                    <li className="flex items-center gap-2">
+                      <Check className="size-3.5 text-brand-blue shrink-0" />
+                      <span>Complimentary eye exam</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check className="size-3.5 text-brand-blue shrink-0" />
+                      <span>70% off frames & lenses</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check className="size-3.5 text-brand-blue shrink-0" />
+                      <span>24/7 Digital prescription vault</span>
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="mt-6 pt-4 border-t border-brand-rule">
+                  <Button asChild className="w-full h-11 rounded-full font-semibold text-xs shadow-xs">
+                    <Link to="/activate">
+                      Subscribe for {formatINR(p.amountInr)}
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="site-shell grid gap-10 py-16 sm:py-20 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16">
         <div>

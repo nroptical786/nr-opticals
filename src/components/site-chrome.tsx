@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import {
   ArrowDownRight,
   ArrowUpRight,
+  Instagram,
   MapPin,
   Menu,
   MoveRight,
@@ -10,6 +11,7 @@ import {
   ShieldAlert,
   User,
   ShieldCheck,
+  Youtube,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -205,6 +207,33 @@ export function SiteFooter() {
             >
               Directions <ArrowUpRight aria-hidden="true" className="size-4" />
             </a>
+
+            {/* Social Media Links: Instagram & YouTube */}
+            <div className="mt-5 pt-3 border-t border-primary-foreground/15">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-primary-foreground/55 mb-2.5">
+                Connect With Us
+              </p>
+              <div className="flex items-center gap-3">
+                <a
+                  href={business.instagramUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="NR Optical on Instagram"
+                  className="flex size-9 items-center justify-center rounded-full bg-primary-foreground/10 text-primary-foreground transition-all hover:bg-pink-600 hover:text-white hover:scale-105 active:scale-95"
+                >
+                  <Instagram className="size-4" />
+                </a>
+                <a
+                  href={business.youtubeUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="NR Optical on YouTube"
+                  className="flex size-9 items-center justify-center rounded-full bg-primary-foreground/10 text-primary-foreground transition-all hover:bg-red-600 hover:text-white hover:scale-105 active:scale-95"
+                >
+                  <Youtube className="size-4" />
+                </a>
+              </div>
+            </div>
           </div>
         </div>
       </div>

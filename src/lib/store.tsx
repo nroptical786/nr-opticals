@@ -15,6 +15,7 @@ import type {
   Role,
   ShopSettings,
   Subscription,
+  MembershipPlan,
   SubscriptionEvent,
   UserAccount,
   Video,
@@ -42,6 +43,7 @@ import {
   offerToRow,
   rowToVideo,
   videoToRow,
+  rowToMembershipPlan,
   rowToShopSettings,
   shopSettingsToRow,
 } from "./db-mappers";
@@ -83,6 +85,7 @@ interface StoredData {
   settings: ShopSettings;
   customers: Customer[];
   subscriptions: Subscription[];
+  plans: MembershipPlan[];
   payments: Payment[];
   visits: Visit[];
   prescriptions: Prescription[];
@@ -104,6 +107,20 @@ function loadInitialData(): StoredData {
     settings: demo.demoSettings,
     customers: [],
     subscriptions: [],
+    plans: [
+      {
+        id: "plan-monthly-20",
+        planCode: "opticare_monthly_20",
+        name: "Care Plus Monthly",
+        description: "Comprehensive vision testing, 70% off frames and glasses, digital records",
+        amountInr: 20,
+        billingInterval: "monthly",
+        isActive: true,
+        isRecommended: true,
+        displayOrder: 1,
+        createdAt: "2026-10-25",
+      },
+    ],
     payments: [],
     visits: [],
     prescriptions: [],
@@ -409,10 +426,11 @@ useEffect(() => {
           )
             .rpc("get_public_shop_settings")
             .maybeSingle();
-      const [{ data: sett }, { data: offs }, { data: vids }] = await Promise.all([
+      const [{ data: sett }, { data: offs }, { data: vids }, { data: plns }] = await Promise.all([
         loadSettings(),
         supabase!.from("offers").select("*").order("created_at", { ascending: false }),
         supabase!.from("videos").select("*").order("display_order", { ascending: true }),
+        supabase!.from("membership_plans").select("*").order("display_order", { ascending: true }),
       ]);
 
       if (!isMounted) return;
@@ -540,6 +558,7 @@ useEffect(() => {
         const nextSettings = sett ? rowToShopSettings(sett, prev.settings) : prev.settings;
         const nextOffers = Array.isArray(offs) ? offs.map(rowToOffer) : prev.offers;
         const nextVideos = Array.isArray(vids) ? vids.map(rowToVideo) : prev.videos;
+        const nextPlans = Array.isArray(plns) && plns.length > 0 ? plns.map(rowToMembershipPlan) : prev.plans;
 
         const nextCustomers = Array.isArray(profs)
           ? profs.map(rowToCustomer)
@@ -583,6 +602,7 @@ useEffect(() => {
           settings: nextSettings,
           offers: nextOffers,
           videos: nextVideos,
+          plans: nextPlans,
           customers: nextCustomers,
           accounts: nextAccounts,
           subscriptions: nextSubscriptions,
@@ -2365,7 +2385,11 @@ export function useCustomerRecords(cid: string) {
       l.filter((x) => resolvedIds.has(x.customerId));
 
     const matchedCustomer = s.customers.find((c) => resolvedIds.has(c.id));
-    const matchedSubscription = s.subscriptions.find((x) => resolvedIds.has(x.customerId));
+    // Prioritize active or past_due subscription, then fallback to any matched subscription
+    const matchedSubscription =
+      s.subscriptions.find((x) => resolvedIds.has(x.customerId) && (x.status === "active" || x.status === "past_due")) ||
+      s.subscriptions.find((x) => resolvedIds.has(x.customerId)) ||
+      (s.role === "customer" && s.subscriptions.find((x) => x.status === "active"));
 
     return {
       customer: matchedCustomer,

@@ -46,11 +46,28 @@ export interface Subscription {
   startedAt: string;
   nextBillingAt: string | null;
   price: number;
+  planId?: string | undefined;
   planName?: string | undefined;
   providerSubscriptionId?: string | undefined;
   cancellationDate?: string | undefined;
   cancellationReason?: string | undefined;
   cardPhotoUrl?: string | undefined;
+}
+
+export interface MembershipPlan {
+  id: string;
+  planCode: string;
+  name: string;
+  description: string;
+  amountInr: number;
+  billingInterval: "monthly" | "quarterly" | "half_yearly" | "yearly" | string;
+  durationMonths?: number;
+  benefits?: string[];
+  features?: string[];
+  isActive: boolean;
+  isRecommended?: boolean;
+  displayOrder?: number;
+  createdAt: string;
 }
 
 export interface Payment {

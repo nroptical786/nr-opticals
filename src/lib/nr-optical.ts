@@ -14,6 +14,8 @@ export const business = {
   openingTime: "10:00 AM",
   closingTime: "09:30 PM",
   membershipPriceRupees: 20,
+  instagramUrl: "https://www.instagram.com/nroptical786",
+  youtubeUrl: "https://www.youtube.com/@nroptical",
 } as const;
 
 export const membershipBenefits = [
