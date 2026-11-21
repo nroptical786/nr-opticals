@@ -1,4 +1,5 @@
 import { Link, useLocation } from "@tanstack/react-router";
+import { useState, useEffect } from "react";
 import {
   Home,
   Glasses,
@@ -33,23 +34,28 @@ export function MobileFloatingNav({
 }) {
   const location = useLocation();
   const { role } = useStore();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const accountLink =
-    role === "master_admin"
-      ? "/admin/master"
-      : role === "admin"
-        ? "/admin"
-        : role === "customer"
-          ? "/portal"
-          : "/login";
+  mounted && role === "master_admin"
+    ? "/admin/master"
+      : mounted && role === "admin"
+    ? "/admin"
+        : mounted && role === "customer"
+    ? "/portal"
+    : "/login";
   const accountLabel =
-    role === "master_admin"
-      ? "Master"
-      : role === "admin"
-        ? "Admin"
-        : role === "customer"
-          ? "Account"
-          : "Sign In";
+  mounted && role === "master_admin"
+    ? "Master"
+      : mounted && role === "admin"
+    ? "Admin"
+        : mounted && role === "customer"
+    ? "Account"
+    : "Sign In";
 
   // 1. PUBLIC WEBSITE: Exactly 5 items (Home, Services, Offers, Care Plus, Account)
   const publicItems: NavItem[] = [
@@ -143,7 +149,7 @@ export function MobileFloatingNav({
           const isActive = item.exact
             ? location.pathname === item.to
             : location.pathname === item.to ||
-              (item.to !== "/" && location.pathname.startsWith(item.to));
+            (item.to !== "/" && location.pathname.startsWith(item.to));
 
           return (
             <Link
@@ -165,16 +171,16 @@ export function MobileFloatingNav({
                   "py-1.5 px-1 rounded-[20px] transition-all duration-300 ease-out",
                   isActive
                     ? cn(
-                        // Luminous Liquid Glass Active Highlight
-                        "bg-gradient-to-b from-primary via-primary to-primary/95 text-white",
-                        "shadow-[inset_0_1px_1px_rgba(255,255,255,0.45),0_6px_18px_-2px_rgba(37,99,235,0.45),0_2px_6px_rgba(37,99,235,0.25)]",
-                        "border border-white/25 dark:border-white/35",
-                        "scale-[1.02]",
-                      )
+                      // Luminous Liquid Glass Active Highlight
+                      "bg-gradient-to-b from-primary via-primary to-primary/95 text-white",
+                      "shadow-[inset_0_1px_1px_rgba(255,255,255,0.45),0_6px_18px_-2px_rgba(37,99,235,0.45),0_2px_6px_rgba(37,99,235,0.25)]",
+                      "border border-white/25 dark:border-white/35",
+                      "scale-[1.02]",
+                    )
                     : cn(
-                        "text-slate-600 dark:text-slate-400",
-                        "hover:text-foreground hover:bg-black/5 dark:hover:bg-white/5",
-                      ),
+                      "text-slate-600 dark:text-slate-400",
+                      "hover:text-foreground hover:bg-black/5 dark:hover:bg-white/5",
+                    ),
                 )}
               >
                 <Icon

@@ -3789,8 +3789,327 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
             }
           }
 
+          // 41. Dynamic QR Code Management (GET & POST /api/admin/dynamic-qr)
+          if (url.pathname === "/api/admin/dynamic-qr") {
+            const session = await getAuthenticatedSession(request);
+            if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
+              return json({ success: false, error: "Admin session required" }, 401);
+            }
+
+            const supabase = createServerSupabaseClient();
+            if (!supabase) return json({ success: false, error: "Database unavailable" }, 503);
+
+            if (request.method === "GET") {
+              const { data: qr, error: qrErr } = await supabase
+                .from("dynamic_qr_codes")
+                .select("*")
+                .eq("slug", "optical")
+                .maybeSingle();
+
+              if (qrErr) return json({ success: false, error: qrErr.message }, 500);
+              return json({ success: true, qr });
+            }
+
+            if (request.method === "POST") {
+              if (session.role !== "master_admin") {
+                return json({ success: false, error: "Only Master Admin can modify dynamic QR code settings" }, 403);
+              }
+
+              const body = await request.json().catch(() => ({}));
+              const destinationUrl = String(body.destinationUrl || "").trim();
+              const isEnabled = typeof body.isEnabled === "boolean" ? body.isEnabled : true;
+
+              if (!destinationUrl) {
+                return json({ success: false, error: "Destination URL cannot be empty" }, 400);
+              }
+
+              // Security: validate destination URL to prevent open redirect vulnerabilities
+              const isRelative = destinationUrl.startsWith("/") && !destinationUrl.startsWith("//");
+              let isValidHttp = false;
+              if (!isRelative) {
+                try {
+                  const parsed = new URL(destinationUrl);
+                  isValidHttp = parsed.protocol === "https:" || parsed.protocol === "http:";
+                } catch {
+                  isValidHttp = false;
+                }
+              }
+
+              if (!isRelative && !isValidHttp) {
+                return json({
+                  success: false,
+                  error: "Invalid destination URL. Must be an internal path (e.g. /offers) or a secure https:// web address.",
+                }, 400);
+              }
+
+              const { data: updated, error: updErr } = await supabase
+                .from("dynamic_qr_codes")
+                .update({
+                  destination_url: destinationUrl,
+                  is_enabled: isEnabled,
+                  updated_at: new Date().toISOString(),
+                  updated_by: session.name || "Master Admin",
+                })
+                .eq("slug", "optical")
+                .select()
+                .single();
+
+              if (updErr) {
+                return json({ success: false, error: updErr.message }, 500);
+              }
+
+              // Audit logging
+              try {
+                await supabase.from("audit_logs").insert({
+                  actor_id: session.accountId || session.customerId || "master_admin",
+                  actor_name: session.name || "Master Admin",
+                  actor_role: session.role,
+                  action: "Dynamic QR updated",
+                  details: `Destination updated to ${destinationUrl} (Redirect Active: ${isEnabled})`,
+                  ip_address: getClientIp(request),
+                  created_at: new Date().toISOString(),
+                });
+              } catch (auditErr) {
+                console.warn("Audit log notice:", auditErr);
+              }
+
+              return json({ success: true, qr: updated });
+            }
+          }
+
+          // 42. Direct Dynamic QR Redirect Endpoint (/api/go/:slug)
+          if (url.pathname.startsWith("/api/go/")) {
+            const slug = url.pathname.replace(/^\/api\/go\//, "").split("/")[0] || "optical";
+            return await handleDynamicQrRedirect(request, slug);
+          }
+
           return null;
         }
+
+function renderDynamicQrStandbyHtml(opts: {
+  title: string;
+  heading: string;
+  message: string;
+}): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>${opts.title}</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: linear-gradient(135deg, #0F2027 0%, #203A43 50%, #2C5364 100%);
+      color: #F8FAFC;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 1.5rem;
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 24px;
+      padding: 2.5rem 2rem;
+      max-width: 440px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+    }
+    .badge {
+      display: inline-block;
+      background: rgba(59, 130, 246, 0.2);
+      color: #93C5FD;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 0.35rem 0.85rem;
+      border-radius: 9999px;
+      margin-bottom: 1.25rem;
+      border: 1px solid rgba(59, 130, 246, 0.3);
+    }
+    .brand {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: #FFFFFF;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.25rem;
+    }
+    .tagline {
+      font-size: 0.825rem;
+      color: #94A3B8;
+      margin-bottom: 1.5rem;
+    }
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #E2E8F0;
+      margin-bottom: 0.75rem;
+    }
+    p {
+      font-size: 0.9rem;
+      line-height: 1.5;
+      color: #CBD5E1;
+      margin-bottom: 1.75rem;
+    }
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 0.85rem 1rem;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: all 0.2s;
+      margin-bottom: 0.75rem;
+    }
+    .btn-primary {
+      background: #2563EB;
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+    }
+    .btn-primary:hover {
+      background: #1D4ED8;
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: #E2E8F0;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+    .footer-note {
+      font-size: 0.75rem;
+      color: #64748B;
+      margin-top: 1.25rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge">Dynamic QR Service</div>
+    <div class="brand">NR OPTICALS</div>
+    <div class="tagline">See Better. Live Better.</div>
+    <h1>${opts.heading}</h1>
+    <p>${opts.message}</p>
+    <a href="/" class="btn btn-primary">Visit Official Homepage</a>
+    <a href="tel:7093772338" class="btn btn-secondary">Call Shop (+91 70937 72338)</a>
+    <div class="footer-note">NR Optical • Hyderabad, Telangana</div>
+  </div>
+</body>
+</html>`;
+}
+
+/**
+ * Dynamic QR Code Redirect Handler
+ * Serves permanent redirect URLs (e.g. /go/optical).
+ * - Instant HTTP 302 redirect with no-store cache headers.
+ * - Increments scan analytics asynchronously.
+ * - Branded OptiCare standby HTML page if disabled or unconfigured.
+ */
+export async function handleDynamicQrRedirect(request: Request, slug = "optical"): Promise<Response> {
+  const cleanSlug = String(slug || "optical").trim().toLowerCase();
+  const fallbackUrl = "https://nr-opticals.vercel.app/";
+
+  const noCacheHeaders = {
+    "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0",
+    Pragma: "no-cache",
+    Expires: "0",
+  };
+
+  try {
+    const supabase = createServerSupabaseClient();
+    if (supabase) {
+      const { data: qr, error } = await supabase
+        .from("dynamic_qr_codes")
+        .select("*")
+        .eq("slug", cleanSlug)
+        .maybeSingle();
+
+      if (!error && qr) {
+        if (!qr.is_enabled) {
+          return new Response(
+            renderDynamicQrStandbyHtml({
+              title: "NR OPTICALS — Dynamic QR Service",
+              heading: "Notice from NR Optical",
+              message: "This QR Code redirect is currently paused by store administration. Please visit our homepage or contact us directly.",
+            }),
+            {
+              status: 200,
+              headers: {
+                "content-type": "text/html; charset=utf-8",
+                ...noCacheHeaders,
+              },
+            },
+          );
+        }
+
+        // Increment scan count and update last_scanned_at asynchronously without blocking
+        try {
+          void supabase
+            .from("dynamic_qr_codes")
+            .update({
+              scan_count: (Number(qr.scan_count) || 0) + 1,
+              last_scanned_at: new Date().toISOString(),
+            })
+            .eq("id", qr.id);
+        } catch (e) {
+          console.warn("Dynamic QR scan tracking update notice:", e);
+        }
+
+        // Resolve target URL (ensure absolute URL for 302 location)
+        let destination = String(qr.destination_url || "/").trim();
+        if (destination.startsWith("/")) {
+          const origin = new URL(request.url).origin || "https://nr-opticals.vercel.app";
+          destination = `${origin}${destination}`;
+        }
+
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: destination,
+            ...noCacheHeaders,
+          },
+        });
+      }
+    }
+  } catch (err) {
+    // DB offline or test environment fallback
+  }
+
+  // If slug is not found or not "optical", return branded standby page
+  if (cleanSlug !== "optical") {
+    return new Response(
+      renderDynamicQrStandbyHtml({
+        title: "NR OPTICALS — QR Code Not Found",
+        heading: "QR Destination Unavailable",
+        message: "The requested QR destination is not configured yet. Please visit our official homepage or contact our store.",
+      }),
+      {
+        status: 200,
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          ...noCacheHeaders,
+        },
+      },
+    );
+  }
+
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: fallbackUrl,
+      ...noCacheHeaders,
+    },
+  });
+}
 
 /**
  * Main HTTP Entry Point for NR OPTICALS Server APIs.

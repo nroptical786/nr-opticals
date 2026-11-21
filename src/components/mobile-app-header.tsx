@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useState, useEffect } from "react";
 import { User, Download } from "lucide-react";
 import { Logo } from "@/components/shared";
 import { useStore } from "@/lib/store";
@@ -9,7 +10,20 @@ import { cn } from "@/lib/utils";
 export function MobileAppHeader({ className }: { className?: string }) {
   const { role } = useStore();
   const { isInstalled } = usePwaInstall();
-  const accountLink = role === "admin" ? "/admin" : role === "customer" ? "/portal" : "/login";
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const accountLink =
+    mounted && role === "master_admin"
+      ? "/admin/master"
+      : mounted && role === "admin"
+        ? "/admin"
+        : mounted && role === "customer"
+          ? "/portal"
+          : "/login";
 
   return (
     <header

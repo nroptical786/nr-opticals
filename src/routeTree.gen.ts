@@ -36,6 +36,7 @@ import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminSubscriptionsRouteImport } from './routes/admin.subscriptions'
 import { Route as AdminVideosRouteImport } from './routes/admin.videos'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
+import { Route as GoSlugRouteImport } from './routes/go.$slug'
 import { Route as PortalIndexRouteImport } from './routes/portal.index'
 import { Route as PortalAppointmentsRouteImport } from './routes/portal.appointments'
 import { Route as PortalBenefitsRouteImport } from './routes/portal.benefits'
@@ -181,6 +182,11 @@ const ApiSplatRoute = ApiSplatRouteImport.update({
   path: '/api/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GoSlugRoute = GoSlugRouteImport.update({
+  id: '/go/$slug',
+  path: '/go/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PortalIndexRoute = PortalIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -260,6 +266,7 @@ export interface FileRoutesByFullPath {
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/admin/videos': typeof AdminVideosRoute
   '/api/$': typeof ApiSplatRoute
+  '/go/$slug': typeof GoSlugRoute
   '/portal/appointments': typeof PortalAppointmentsRoute
   '/portal/benefits': typeof PortalBenefitsRoute
   '/portal/membership': typeof PortalMembershipRoute
@@ -295,6 +302,7 @@ export interface FileRoutesByTo {
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/admin/videos': typeof AdminVideosRoute
   '/api/$': typeof ApiSplatRoute
+  '/go/$slug': typeof GoSlugRoute
   '/portal/appointments': typeof PortalAppointmentsRoute
   '/portal/benefits': typeof PortalBenefitsRoute
   '/portal/membership': typeof PortalMembershipRoute
@@ -335,6 +343,7 @@ export interface FileRoutesById {
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/admin/videos': typeof AdminVideosRoute
   '/api/$': typeof ApiSplatRoute
+  '/go/$slug': typeof GoSlugRoute
   '/portal/appointments': typeof PortalAppointmentsRoute
   '/portal/benefits': typeof PortalBenefitsRoute
   '/portal/membership': typeof PortalMembershipRoute
@@ -376,6 +385,7 @@ export interface FileRouteTypes {
     | '/admin/subscriptions'
     | '/admin/videos'
     | '/api/$'
+    | '/go/$slug'
     | '/portal/appointments'
     | '/portal/benefits'
     | '/portal/membership'
@@ -411,6 +421,7 @@ export interface FileRouteTypes {
     | '/admin/subscriptions'
     | '/admin/videos'
     | '/api/$'
+    | '/go/$slug'
     | '/portal/appointments'
     | '/portal/benefits'
     | '/portal/membership'
@@ -450,6 +461,7 @@ export interface FileRouteTypes {
     | '/admin/subscriptions'
     | '/admin/videos'
     | '/api/$'
+    | '/go/$slug'
     | '/portal/appointments'
     | '/portal/benefits'
     | '/portal/membership'
@@ -469,6 +481,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   PortalRoute: typeof PortalRouteWithChildren
   ApiSplatRoute: typeof ApiSplatRoute
+  GoSlugRoute: typeof GoSlugRoute
   ApiPublicWebhooksRazorpayRoute: typeof ApiPublicWebhooksRazorpayRoute
 }
 
@@ -663,6 +676,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/go/$slug': {
+      id: '/go/$slug'
+      path: '/go/$slug'
+      fullPath: '/go/$slug'
+      preLoaderRoute: typeof GoSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/portal/': {
       id: '/portal/'
       path: '/'
@@ -830,6 +850,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   PortalRoute: PortalRouteWithChildren,
   ApiSplatRoute: ApiSplatRoute,
+  GoSlugRoute: GoSlugRoute,
   ApiPublicWebhooksRazorpayRoute: ApiPublicWebhooksRazorpayRoute,
 }
 export const routeTree = rootRouteImport
