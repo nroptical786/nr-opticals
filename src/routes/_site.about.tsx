@@ -9,6 +9,7 @@ import {
   SectionMark,
 } from "@/components/site-chrome";
 import { business, opticalServices } from "@/lib/nr-optical";
+import { useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/_site/about")({
   head: () => ({
@@ -33,6 +34,10 @@ export const Route = createFileRoute("/_site/about")({
 });
 
 function AboutPage() {
+  const { settings } = useStore();
+  const phone = settings.phone || business.phone;
+  const phoneLink = `tel:${phone.replace(/\s+/g, "")}`;
+
   return (
     <>
       <PageIntro
@@ -41,10 +46,10 @@ function AboutPage() {
         description="NR Optical is a modern, independent eyewear boutique located in Mustafa Shaheen Nagar on Pahadi Shareef Road. Our philosophy is simple: help you see clearly with precision lenses, offer considered frames at 70% discount, and make choosing spectacles unhurried and comfortable."
       >
         <Button asChild className="h-12 gap-2 rounded-full px-6 font-semibold">
-          <a href={business.phoneLink}>
-            <Phone aria-hidden="true" className="size-4" />
-            Call the shop
-          </a>
+            <a href={phoneLink}>
+              <Phone aria-hidden="true" className="size-4" />
+              Call the shop
+            </a>
         </Button>
         <Button
           asChild

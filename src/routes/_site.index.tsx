@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowUpRight,
@@ -50,6 +51,14 @@ function HomePage() {
   const { videos, settings } = useStore();
   const displayVideos = videos.length > 0 ? videos.slice(0, 3) : [];
 
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    }
+  }, []);
+
+  const currentPhone = settings.phone || business.phone;
+
   return (
     <>
       {/* Mobile-Only Dedicated App Homepage */}
@@ -90,7 +99,7 @@ function HomePage() {
                 70% off frames & glasses
               </span>
               <span className="hidden h-4 w-px bg-brand-rule sm:block" aria-hidden="true" />
-              <span>Call: {business.phone}</span>
+              <span>Call: {currentPhone}</span>
             </div>
           </div>
 

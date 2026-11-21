@@ -7,6 +7,7 @@ import {
   PageIntro,
 } from "@/components/site-chrome";
 import { business, eyeCareNotes } from "@/lib/nr-optical";
+import { useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/_site/eye-care")({
   head: () => ({
@@ -31,6 +32,12 @@ export const Route = createFileRoute("/_site/eye-care")({
 });
 
 function EyeCarePage() {
+  const { settings } = useStore();
+  const phone = settings.phone || business.phone;
+  const phoneLink = `tel:${phone.replace(/\s+/g, "")}`;
+  const whatsappNumber = (settings.whatsapp || phone).replace(/\D/g, "");
+  const whatsappLink = whatsappNumber ? `https://wa.me/${whatsappNumber}` : business.whatsappLink;
+
   return (
     <>
       <PageIntro
@@ -68,20 +75,20 @@ function EyeCarePage() {
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <Button asChild className="h-12 gap-2 rounded-full px-6 font-semibold">
-              <a href={business.phoneLink}>
-                <Phone aria-hidden="true" className="size-4" />
-                Call {business.phone}
-              </a>
+                <a href={phoneLink}>
+                  <Phone aria-hidden="true" className="size-4" />
+                  Call {phone}
+                </a>
             </Button>
             <Button
               asChild
               variant="outline"
               className="h-12 gap-2 rounded-full border-brand-rule bg-brand-surface px-6 font-semibold"
             >
-              <a href={business.whatsappLink} target="_blank" rel="noreferrer">
-                <MessageCircle aria-hidden="true" className="size-4 text-emerald-600" />
-                Message on WhatsApp
-              </a>
+                <a href={whatsappLink} target="_blank" rel="noreferrer">
+                  <MessageCircle aria-hidden="true" className="size-4 text-emerald-600" />
+                  Message on WhatsApp
+                </a>
             </Button>
           </div>
         </div>

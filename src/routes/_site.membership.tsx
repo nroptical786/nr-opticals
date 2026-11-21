@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_site/membership")({
       {
         name: "description",
         content:
-        "Care Plus is a ₹20 monthly membership at NR Optical: a checkup every six months, 70% off frames and glasses, and a digital prescription history.",
+          "Care Plus is a ₹20 monthly membership at NR Optical: a checkup every six months, 70% off frames and glasses, and a digital prescription history.",
       },
       { property: "og:title", content: "Care Plus — ₹20 a month at NR Optical" },
       {
@@ -38,13 +38,19 @@ export const Route = createFileRoute("/_site/membership")({
 });
 
 function MembershipPage() {
-  const { plans } = useStore();
+  const { plans, settings } = useStore();
+  const phone = settings.phone || business.phone;
+  const phoneLink = `tel:${phone.replace(/\s+/g, "")}`;
+  const whatsappNumber = (settings.whatsapp || phone).replace(/\D/g, "");
+  const whatsappLink = whatsappNumber ? `https://wa.me/${whatsappNumber}` : business.whatsappLink;
+  const activePrice = settings.membershipPrice || business.membershipPriceRupees;
+
   return (
     <>
       <PageIntro
         eyebrow="Care Plus"
         title="A small monthly extra for your eyes."
-        description="Care Plus is the shop's membership: a modest ₹20 monthly amount that keeps your checkups regular, grants 70% off frames, and keeps your prescription in one secure place."
+        description={`Care Plus is the shop's membership: a modest ₹${activePrice} monthly amount that keeps your checkups regular, grants 70% off frames, and keeps your prescription in one secure place.`}
       >
         <Button asChild className="h-12 gap-2 rounded-full px-6 font-semibold">
           <Link to="/activate">
@@ -53,10 +59,10 @@ function MembershipPage() {
           </Link>
         </Button>
         <Button asChild variant="outline" className="h-12 gap-2 rounded-full border-brand-rule bg-brand-surface px-6 font-semibold">
-          <a href={business.phoneLink}>
-            <Phone aria-hidden="true" className="size-4" />
-            Ask the shop
-          </a>
+            <a href={phoneLink}>
+              <Phone aria-hidden="true" className="size-4" />
+              Ask the shop
+            </a>
         </Button>
         <VisitAction />
       </PageIntro>
@@ -67,12 +73,12 @@ function MembershipPage() {
             <Eyebrow className="text-brand-sky">The price</Eyebrow>
             <div className="mt-5 inline-flex items-baseline gap-2">
               <span className="font-display text-[52px] font-semibold leading-none">
-                {formatRupees(business.membershipPriceRupees)}
+                {formatRupees(activePrice)}
               </span>
               <span className="text-[14px] text-primary-foreground/65">/ month</span>
             </div>
             <p className="mt-5 max-w-[340px] text-[14px] leading-7 text-primary-foreground/70">
-              Only ₹20 every month. No hidden charges, no lock-in contract. Cancel anytime from your account.
+              Only ₹{activePrice} every month. No hidden charges, no lock-in contract. Cancel anytime from your account.
             </p>
             <div className="mt-7">
               <Button asChild className="h-12 gap-2 rounded-full bg-brand-blue text-white hover:bg-brand-blue/90 px-6 font-semibold">
@@ -115,11 +121,10 @@ function MembershipPage() {
             {plans.map((p) => (
               <div
                 key={p.id}
-                className={`relative flex flex-col justify-between rounded-3xl border p-6 transition-all shadow-xs ${
-                  p.isRecommended
+                className={`relative flex flex-col justify-between rounded-3xl border p-6 transition-all shadow-xs ${p.isRecommended
                     ? "border-brand-blue bg-brand-surface ring-2 ring-brand-blue/20"
                     : "border-brand-rule bg-brand-background hover:border-brand-blue/40"
-                }`}
+                  }`}
               >
                 {p.isRecommended && (
                   <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-brand-blue px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white shadow-2xs">
@@ -177,20 +182,20 @@ function MembershipPage() {
             <Button asChild className="h-12 gap-2 rounded-full px-6 font-semibold">
               <Link to="/activate">
                 <ShieldCheck aria-hidden="true" className="size-4" />
-                Activate ₹20 Plan
+                Activate ₹{activePrice} Plan
               </Link>
             </Button>
             <Button asChild variant="outline" className="h-12 gap-2 rounded-full border-brand-rule bg-brand-surface px-6 font-semibold">
-              <a href={business.phoneLink}>
-                <Phone aria-hidden="true" className="size-4" />
-                Call {business.phone}
-              </a>
+                <a href={phoneLink}>
+                  <Phone aria-hidden="true" className="size-4" />
+                  Call {phone}
+                </a>
             </Button>
             <Button asChild variant="outline" className="h-12 gap-2 rounded-full border-brand-rule bg-brand-surface px-6 font-semibold">
-              <a href={business.whatsappLink} target="_blank" rel="noreferrer">
-                <MessageCircle aria-hidden="true" className="size-4 text-emerald-600" />
-                WhatsApp us
-              </a>
+                <a href={whatsappLink} target="_blank" rel="noreferrer">
+                  <MessageCircle aria-hidden="true" className="size-4 text-emerald-600" />
+                  WhatsApp us
+                </a>
             </Button>
           </div>
         </div>

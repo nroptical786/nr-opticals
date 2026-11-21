@@ -1207,11 +1207,26 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
           );
         }
 
+        // Resolve canonical customer UUID in case an account ID or mobile was passed
+        let targetSubCustomerId = body.customerId;
+        try {
+          const { data: matchedAcc } = await supabase
+            .from("accounts")
+            .select("customer_id")
+            .or(`id.eq.${body.customerId},mobile.eq.${body.customerId}`)
+            .maybeSingle();
+          if (matchedAcc?.customer_id) {
+            targetSubCustomerId = matchedAcc.customer_id;
+          }
+        } catch {
+          // fallback to body.customerId
+        }
+
         // Strict One Payment per Month Guard: Check if another payment was already completed for current period
         const { data: paidMonthRows } = await supabase
           .from("payments")
           .select("id, billing_period, status, created_at, purpose")
-          .eq("customer_id", body.customerId)
+          .or(`customer_id.eq.${targetSubCustomerId},customer_id.eq.${body.customerId}`)
           .eq("status", "paid")
           .limit(10);
 
@@ -1242,7 +1257,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         const { data: payRow, error: payInsertErr } = await supabase
           .from("payments")
           .insert({
-            customer_id: body.customerId,
+            customer_id: targetSubCustomerId,
             amount_inr: amount,
             purpose: body.purpose || "NR OPTICALS Care Plus Membership (₹20/mo)",
             billing_period: currentBillingPeriod,
@@ -1273,943 +1288,981 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
 
         if (payRow) paymentRowId = payRow.id;
 
-        await supabase
-        // Resolve canonical customer UUID in case an account ID was passed
-        let targetSubCustomerId = body.customerId;
-        try {
-          const { data: matchedAcc } = await supabase
-            .from("accounts")
-            .select("customer_id")
-            .or(`id.eq.${body.customerId},mobile.eq.${body.customerId}`)
-            .maybeSingle();
-          if (matchedAcc?.customer_id) {
-            targetSubCustomerId = matchedAcc.customer_id;
+        // Robust subscription resolution:
+        // 1. Try matching by provider_subscription_id
+        let matchedSubId: string | null = null;
+        if (body.razorpay_subscription_id) {
+          const { data: subByProv } = await supabase
+            .from("subscriptions")
+            .select("id")
+            .eq("provider_subscription_id", body.razorpay_subscription_id)
+            .limit(1);
+          if (subByProv && subByProv.length > 0) {
+            matchedSubId = subByProv[0].id;
           }
-        } catch {
-          // fallback to body.customerId
         }
 
-        const { data: subExisting } = await supabase
-          .from("subscriptions")
-          .select("id")
-          .eq("customer_id", targetSubCustomerId)
-          .maybeSingle();
+        // 2. If not matched, query latest subscription for this customer
+        if (!matchedSubId) {
+          const { data: subByCust } = await supabase
+            .from("subscriptions")
+            .select("id")
+            .or(`customer_id.eq.${targetSubCustomerId},customer_id.eq.${body.customerId}`)
+            .order("created_at", { ascending: false })
+            .limit(1);
+          if (subByCust && subByCust.length > 0) {
+            matchedSubId = subByCust[0].id;
+          }
+        }
 
-        if (subExisting) {
+        const nowIso = new Date().toISOString();
+        const nextBillingIso = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+
+        if (matchedSubId) {
           await supabase
             .from("subscriptions")
             .update({
               status: "active",
               provider_subscription_id: body.razorpay_subscription_id || null,
               price_inr: 20,
-              next_billing_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-              updated_at: new Date().toISOString(),
+              plan_name: "Care Plus Membership",
+              started_at: nowIso,
+              activated_at: nowIso,
+              next_billing_at: nextBillingIso,
+              updated_at: nowIso,
             })
-            .eq("customer_id", targetSubCustomerId);
-        } else {
+            .eq("id", matchedSubId);
+
+          // Archive / cancel any stale duplicate pending_auth subscriptions for this customer
           await supabase
+            .from("subscriptions")
+            .update({
+              status: "cancelled",
+              updated_at: nowIso,
+            })
+            .or(`customer_id.eq.${targetSubCustomerId},customer_id.eq.${body.customerId}`)
+            .neq("id", matchedSubId)
+            .eq("status", "pending_auth");
+        } else {
+          const { data: newSub } = await supabase
             .from("subscriptions")
             .insert({
               customer_id: targetSubCustomerId,
               status: "active",
               price_inr: 20,
+              plan_name: "Care Plus Membership",
               provider_subscription_id: body.razorpay_subscription_id || null,
-              started_at: new Date().toISOString(),
-              next_billing_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+              started_at: nowIso,
+              activated_at: nowIso,
+              next_billing_at: nextBillingIso,
+              updated_at: nowIso,
+            })
+            .select("id")
+            .single();
+          if (newSub?.id) {
+            matchedSubId = newSub.id;
+          }
+        }
+
+        // Link subscription_id to payment row
+        if (paymentRowId && matchedSubId) {
+          await supabase
+            .from("payments")
+            .update({ subscription_id: matchedSubId })
+            .eq("id", paymentRowId);
+        }
+
+            // Record Partnership Allocation: ₹2 Developer, ₹2 Doctor, Remaining Optical Owner
+            const partnerShares = calculatePartnerShare(amount);
+            await supabase.from("partner_distributions").insert({
+              payment_id: paymentRowId,
+              gross_amount: partnerShares.grossAmount,
+              gateway_fee: partnerShares.gatewayFee,
+              tax_deductions: partnerShares.taxDeductions,
+              net_distributable: partnerShares.netDistributable,
+              developer_share: partnerShares.developerShare,
+              doctor_share: partnerShares.doctorShare,
+              optical_owner_share: partnerShares.opticalOwnerShare,
+              status: "allocated",
+              notes: "Allocated automatically upon verified payment.",
             });
-        }
+          }
 
-        // Record Partnership Allocation: ₹2 Developer, ₹2 Doctor, Remaining Optical Owner
-        const partnerShares = calculatePartnerShare(amount);
-        await supabase.from("partner_distributions").insert({
-          payment_id: paymentRowId,
-          gross_amount: partnerShares.grossAmount,
-          gateway_fee: partnerShares.gatewayFee,
-          tax_deductions: partnerShares.taxDeductions,
-          net_distributable: partnerShares.netDistributable,
-          developer_share: partnerShares.developerShare,
-          doctor_share: partnerShares.doctorShare,
-          optical_owner_share: partnerShares.opticalOwnerShare,
-          status: "allocated",
-          notes: "Allocated automatically upon verified payment.",
-        });
-      }
-
-      return new Response(
-        JSON.stringify({
-          success: true,
-          verified: true,
-          paymentId: body.razorpay_payment_id,
-          subscriptionId: body.razorpay_subscription_id,
-          status: "active",
-          price: 20,
-          nextBillingAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-          message: "Payment signature verified and membership activated at ₹20/month.",
-        }),
-        { headers: { "content-type": "application/json" } },
-      );
-    } catch (err: unknown) {
-      console.error("API /api/razorpay/verify-payment error:", err);
-      return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
-
-  // 5. Cancel Subscription
-  if (url.pathname === "/api/razorpay/cancel-subscription" && request.method === "POST") {
-    try {
-      const body = (await request.json()) as {
-        subscriptionId: string;
-        customerId: string;
-        reason?: string;
-      };
-      const accessDenied = await requireCustomerAccess(request, body.customerId);
-      if (accessDenied) return accessDenied;
-
-      const keyId = (process.env["RAZORPAY_KEY_ID"] || process.env["VITE_RAZORPAY_KEY_ID"]);
-      const keySecret = process.env["RAZORPAY_KEY_SECRET"];
-
-      if (
-        keyId &&
-        keySecret &&
-        !keyId.includes("yourKeyId") &&
-        !body.subscriptionId?.startsWith("sub_test") &&
-        !body.subscriptionId?.startsWith("sub_sim") &&
-        !body.subscriptionId?.includes("mock")
-      ) {
-        const basicAuth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
-        await fetch(`https://api.razorpay.com/v1/subscriptions/${body.subscriptionId}/cancel`, {
-          method: "POST",
-          headers: {
-            Authorization: `Basic ${basicAuth}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ cancel_at_cycle_end: 1 }),
-        });
-      }
-
-      const supabase = createServerSupabaseClient();
-      if (supabase && body.customerId) {
-        await supabase
-          .from("subscriptions")
-          .update({
-            status: "cancelled",
-            cancelled_at: new Date().toISOString(),
-            cancellation_reason: body.reason || "Cancelled by customer",
-            updated_at: new Date().toISOString(),
-          })
-          .eq("customer_id", body.customerId);
-
-        await supabase
-          .from("customer_autopay_authorizations")
-          .update({
-            status: "cancelled",
-            cancelled_at: new Date().toISOString(),
-          })
-          .eq("customer_id", body.customerId);
-      }
-
-      return new Response(
-        JSON.stringify({
-          success: true,
-          status: "cancelled",
-          message:
-            "Subscription cancelled successfully. Benefits remain active until current cycle ends.",
-        }),
-        { headers: { "content-type": "application/json" } },
-      );
-    } catch (err: unknown) {
-      return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
-
-  // 6. Master Admin Exclusive: Subscription Price Modification
-  if (url.pathname === "/api/admin/subscription-price" && request.method === "POST") {
-    try {
-      const rawText = await request.text();
-      interface PriceBody {
-        newPrice?: number;
-        planCode?: string;
-        effectiveDate?: string;
-        reason?: string;
-        actorRole?: string;
-        userRole?: string;
-        actorId?: string;
-        userId?: string;
-      }
-      let body: PriceBody = {};
-      try {
-        body = JSON.parse(rawText) as PriceBody;
-      } catch {
-        /* ignore invalid JSON in body */
-      }
-
-      const claimedRole = request.headers.get("x-user-role") || body.actorRole || body.userRole;
-      const claimedActorId = request.headers.get("x-user-id") || body.actorId || body.userId || "";
-
-      // 1. Strict Role Filter: Explicit non-master_admin claims are rejected immediately
-      if (claimedRole && claimedRole !== "master_admin") {
-        console.warn(`Unauthorized pricing modification attempt by role: ${claimedRole}`);
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error:
-              "Unauthorized: Only Master Admin can modify subscription pricing. Only Master Admin has permission to modify prices.",
-          }),
-          { status: 403, headers: { "content-type": "application/json" } },
-        );
-      }
-
-      // 2. Cryptographic and Database Identity Verification (C2 / H4)
-      const session = await getAuthenticatedSession(request);
-      let verifiedMasterAdmin = false;
-      let effectiveUserId = "master_admin";
-
-      if (session && session.role === "master_admin") {
-        verifiedMasterAdmin = true;
-        effectiveUserId = session.accountId;
-      }
-
-      if (!verifiedMasterAdmin) {
-        console.warn("Unverified pricing modification attempt rejected (fail-closed)");
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error:
-              "Unauthorized: Only Master Admin can modify subscription pricing. Only Master Admin has permission to modify prices.",
-          }),
-          { status: 403, headers: { "content-type": "application/json" } },
-        );
-      }
-
-      const userId = effectiveUserId;
-
-      if (!body.newPrice || body.newPrice <= 0) {
-        return new Response(
-          JSON.stringify({ success: false, error: "Price must be a positive number" }),
-          { status: 400, headers: { "content-type": "application/json" } },
-        );
-      }
-
-      const supabase = createServerSupabaseClient();
-      if (supabase) {
-        const { data: currentSettings } = await supabase
-          .from("shop_settings")
-          .select("id, membership_price")
-          .limit(1)
-          .maybeSingle();
-
-        const oldPrice = currentSettings?.membership_price || 20;
-
-        if (!currentSettings?.id) {
-          return json({ success: false, error: "Shop settings are missing. Please save shop settings first." }, 400);
-        }
-        const { error: priceErr } = await supabase
-          .from("shop_settings")
-          .update({
-            membership_price: body.newPrice,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", currentSettings.id);
-        if (priceErr) return json({ success: false, error: priceErr.message }, 400);
-
-        const { error: planErr } = await supabase
-          .from("membership_plans")
-          .update({ amount_inr: body.newPrice })
-          .eq("is_active", true);
-        if (planErr) return json({ success: false, error: planErr.message }, 400);
-
-        await supabase.from("pricing_history").insert({
-          plan_code: body.planCode || "opticare_monthly_20",
-          old_price: oldPrice,
-          new_price: body.newPrice,
-          effective_from: body.effectiveDate || new Date().toISOString().slice(0, 10),
-          changed_by: userId,
-          changed_by_role: "master_admin",
-          reason: body.reason || "Master Admin price adjustment",
-        });
-      }
-
-      return new Response(
-        JSON.stringify({
-          success: true,
-          newPrice: body.newPrice,
-          message: `Subscription price successfully updated to ₹${body.newPrice}/month.`,
-        }),
-        { headers: { "content-type": "application/json" } },
-      );
-    } catch (err: unknown) {
-      return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
-
-  // 7. Master Admin & Admin: Subscription Statistics (C2 Protected)
-  if (url.pathname === "/api/admin/subscription-stats" && request.method === "GET") {
-    try {
-      const session = await getAuthenticatedSession(request);
-      if (!session || !["admin", "master_admin"].includes(session.role)) {
-        return new Response(
-          JSON.stringify({ success: false, error: "Unauthorized: Admin or Master Admin only" }),
-          { status: 403, headers: { "content-type": "application/json" } },
-        );
-      }
-
-      const supabase = createServerSupabaseClient();
-      if (!supabase) {
-        return new Response(
-          JSON.stringify({
-            activeSubscribers: 0,
-            mrr: 0,
-            pastDueSubscribers: 0,
-            activePrice: 20,
-          }),
-          { headers: { "content-type": "application/json" } },
-        );
-      }
-
-      const [{ count: activeCount }, { count: pastDueCount }, { data: settings }] =
-        await Promise.all([
-          supabase
-            .from("subscriptions")
-            .select("*", { count: "exact", head: true })
-            .eq("status", "active"),
-          supabase
-            .from("subscriptions")
-            .select("*", { count: "exact", head: true })
-            .eq("status", "past_due"),
-          supabase.from("shop_settings").select("membership_price").single(),
-        ]);
-
-      const activePrice = settings?.membership_price || 20;
-      const mrr = (activeCount || 0) * activePrice;
-
-      return new Response(
-        JSON.stringify({
-          activeSubscribers: activeCount || 0,
-          pastDueSubscribers: pastDueCount || 0,
-          activePrice,
-          mrr,
-        }),
-        { headers: { "content-type": "application/json" } },
-      );
-    } catch (err: unknown) {
-      return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
-
-  // 8. Master Admin Exclusive: Partnership Revenue Distribution Summary (C2 Protected)
-  if (url.pathname === "/api/admin/partnership-stats" && request.method === "GET") {
-    try {
-      const session = await getAuthenticatedSession(request);
-      if (!session || (session.role !== "master_admin" && session.role !== "admin")) {
-        return new Response(
-          JSON.stringify({ success: false, error: "Unauthorized: Admin privilege required" }),
-          { status: 403, headers: { "content-type": "application/json" } },
-        );
-      }
-
-      const supabase = createServerSupabaseClient();
-      if (!supabase) {
-        return new Response(
-          JSON.stringify({
-            totalCollections: 0,
-            totalGatewayFees: 0,
-            netDistributable: 0,
-            developerTotal: 0,
-            doctorTotal: 0,
-            opticalOwnerTotal: 0,
-            distributions: [],
-            agreement: null,
-          }),
-          { headers: { "content-type": "application/json" } },
-        );
-      }
-
-      const [{ data: distributions }, { data: agreement }] = await Promise.all([
-        supabase
-          .from("partner_distributions")
-          .select("*")
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("partnership_agreement")
-          .select("*")
-          .eq("status", "active")
-          .limit(1)
-          .maybeSingle(),
-      ]);
-
-      let totalCollections = 0;
-      let totalGatewayFees = 0;
-      let netDistributable = 0;
-      let developerTotal = 0;
-      let doctorTotal = 0;
-      let opticalOwnerTotal = 0;
-
-      if (distributions) {
-        for (const d of distributions) {
-          totalCollections += Number(d.gross_amount || 0);
-          totalGatewayFees += Number(d.gateway_fee || 0);
-          netDistributable += Number(d.net_distributable || 0);
-          developerTotal += Number(d.developer_share || 0);
-          doctorTotal += Number(d.doctor_share || 0);
-          opticalOwnerTotal += Number(d.optical_owner_share || 0);
-        }
-      }
-
-      return new Response(
-        JSON.stringify({
-          success: true,
-          totalCollections: Number(totalCollections.toFixed(2)),
-          totalGatewayFees: Number(totalGatewayFees.toFixed(2)),
-          netDistributable: Number(netDistributable.toFixed(2)),
-          developerTotal: Number(developerTotal.toFixed(2)),
-          doctorTotal: Number(doctorTotal.toFixed(2)),
-          opticalOwnerTotal: Number(opticalOwnerTotal.toFixed(2)),
-          distributions: distributions || [],
-          agreement,
-        }),
-        { headers: { "content-type": "application/json" } },
-      );
-    } catch (err: unknown) {
-      return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
-
-  // 9. QR Customer Onboarding: Generate Single-Use Activation Token & QR Code (C2 Protected)
-  if (url.pathname === "/api/customer/generate-activation-qr" && request.method === "POST") {
-    try {
-      const session = await getAuthenticatedSession(request);
-      if (!session || !["admin", "master_admin"].includes(session.role)) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: "Unauthorized: Store Admin or Master Admin required to generate activation QR",
-          }),
-          { status: 403, headers: { "content-type": "application/json" } },
-        );
-      }
-
-      const body = (await request.json()) as { customerId: string };
-      if (!body.customerId) {
-        return new Response(JSON.stringify({ success: false, error: "customerId is required" }), {
-          status: 400,
-          headers: { "content-type": "application/json" },
-        });
-      }
-
-      const supabase = createServerSupabaseClient();
-      if (supabase) {
-        // Validate customer identity: customerId must exist in profiles or accounts
-        const [{ data: prof }, { data: acc }] = await Promise.all([
-          supabase.from("profiles").select("id").eq("id", body.customerId).maybeSingle(),
-          supabase.from("accounts").select("id").eq("id", body.customerId).maybeSingle(),
-        ]);
-        if (!prof && !acc) {
-          return new Response(
-            JSON.stringify({ success: false, error: "Customer not found or invalid customer ID" }),
-            { status: 404, headers: { "content-type": "application/json" } },
-          );
-        }
-      }
-
-      const rawToken = crypto.randomBytes(32).toString("hex");
-      const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
-      const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
-
-      const appBaseUrl = resolveCanonicalAppUrl(url.origin);
-      const activationUrl = `${appBaseUrl}/activate?token=${rawToken}`;
-      const qrDataUrl = await QRCode.toDataURL(activationUrl, {
-        width: 320,
-        margin: 2,
-        color: { dark: "#0f172a", light: "#ffffff" },
-      });
-
-      if (supabase) {
-        await supabase.from("customer_activations").insert({
-          customer_id: body.customerId,
-          token_hash: tokenHash,
-          raw_token_display: rawToken.slice(0, 8) + "...",
-          status: "pending",
-          expires_at: expiresAt,
-        });
-      }
-
-      return new Response(
-        JSON.stringify({
-          success: true,
-          customerId: body.customerId,
-          activationUrl,
-          qrDataUrl,
-          expiresAt,
-        }),
-        { headers: { "content-type": "application/json" } },
-      );
-    } catch (err: unknown) {
-      console.error("API /api/customer/generate-activation-qr error:", err);
-      return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
-
-  // 10. QR Customer Onboarding: Validate Activation Token or Customer UUID
-  if (url.pathname === "/api/customer/validate-activation" && request.method === "POST") {
-    try {
-      const body = (await request.json()) as { token: string };
-      const rawInput = (body.token || "").trim();
-      if (!rawInput) {
-        return new Response(JSON.stringify({ valid: false, error: "Token is required" }), {
-          status: 400,
-          headers: { "content-type": "application/json" },
-        });
-      }
-
-      const tokenHash = crypto.createHash("sha256").update(rawInput).digest("hex");
-      let supabase: any = null;
-      try {
-        supabase = createServerSupabaseClient();
-      } catch {
-        supabase = null;
-      }
-
-      if (!supabase) {
-        return new Response(
-          JSON.stringify({
-            valid: false,
-            error: "Invalid activation QR code. Database service is unavailable or not configured.",
-          }),
-          { status: 404, headers: { "content-type": "application/json" } },
-        );
-      }
-
-      let actRow: any = null;
-      try {
-        // 1. Check customer_activations table first
-        const { data } = await supabase
-          .from("customer_activations")
-          .select("id, customer_id, status, expires_at")
-          .eq("token_hash", tokenHash)
-          .maybeSingle();
-        actRow = data;
-      } catch {
-        return new Response(
-          JSON.stringify({
-            valid: false,
-            error: "Invalid activation QR code. Database service is unavailable or not configured.",
-          }),
-          { status: 404, headers: { "content-type": "application/json" } },
-        );
-      }
-
-      if (actRow) {
-        if (actRow.status === "activated") {
           return new Response(
             JSON.stringify({
-              valid: false,
-              error: "This activation QR code has already been used. Please log in with your PIN.",
+              success: true,
+              verified: true,
+              paymentId: body.razorpay_payment_id,
+              subscriptionId: body.razorpay_subscription_id,
+              status: "active",
+              price: 20,
+              nextBillingAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+              message: "Payment signature verified and membership activated at ₹20/month.",
             }),
-            { status: 400, headers: { "content-type": "application/json" } },
+            { headers: { "content-type": "application/json" } },
           );
+        } catch (err: unknown) {
+          console.error("API /api/razorpay/verify-payment error:", err);
+          return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
+            status: 500,
+            headers: { "content-type": "application/json" },
+          });
         }
-
-        if (new Date(actRow.expires_at).getTime() < Date.now()) {
-          return new Response(
-            JSON.stringify({
-              valid: false,
-              error:
-                "This activation QR code has expired. Please ask store admin to generate a new QR.",
-            }),
-            { status: 410, headers: { "content-type": "application/json" } },
-          );
-        }
-
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("id, name, phone, email, city")
-          .eq("id", actRow.customer_id)
-          .maybeSingle();
-
-        return new Response(
-          JSON.stringify({
-            valid: true,
-            activationId: actRow.id,
-            customer: profile || { id: actRow.customer_id, name: "Customer" },
-          }),
-          { headers: { "content-type": "application/json" } },
-        );
       }
 
-      // 2. Direct Customer Profile Fallback (supports customer UUID QR codes)
-      const isUuidCandidate =
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(rawInput);
+      // 5. Cancel Subscription
+      if (url.pathname === "/api/razorpay/cancel-subscription" && request.method === "POST") {
+        try {
+          const body = (await request.json()) as {
+            subscriptionId: string;
+            customerId: string;
+            reason?: string;
+          };
+          const accessDenied = await requireCustomerAccess(request, body.customerId);
+          if (accessDenied) return accessDenied;
 
-      if (isUuidCandidate) {
-        const { data: directProfile } = await supabase
-          .from("profiles")
-          .select("id, name, phone, email, city")
-          .eq("id", rawInput)
-          .maybeSingle();
+          const keyId = (process.env["RAZORPAY_KEY_ID"] || process.env["VITE_RAZORPAY_KEY_ID"]);
+          const keySecret = process.env["RAZORPAY_KEY_SECRET"];
 
-        if (directProfile) {
-          const { data: existingAccount } = await supabase
-            .from("accounts")
-            .select("id, auth_user_id, status")
-            .eq("id", directProfile.id)
-            .maybeSingle();
+          if (
+            keyId &&
+            keySecret &&
+            !keyId.includes("yourKeyId") &&
+            !body.subscriptionId?.startsWith("sub_test") &&
+            !body.subscriptionId?.startsWith("sub_sim") &&
+            !body.subscriptionId?.includes("mock")
+          ) {
+            const basicAuth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+            await fetch(`https://api.razorpay.com/v1/subscriptions/${body.subscriptionId}/cancel`, {
+              method: "POST",
+              headers: {
+                Authorization: `Basic ${basicAuth}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ cancel_at_cycle_end: 1 }),
+            });
+          }
 
-          if (existingAccount && existingAccount.auth_user_id) {
+          const supabase = createServerSupabaseClient();
+          if (supabase && body.customerId) {
+            await supabase
+              .from("subscriptions")
+              .update({
+                status: "cancelled",
+                cancelled_at: new Date().toISOString(),
+                cancellation_reason: body.reason || "Cancelled by customer",
+                updated_at: new Date().toISOString(),
+              })
+              .eq("customer_id", body.customerId);
+
+            await supabase
+              .from("customer_autopay_authorizations")
+              .update({
+                status: "cancelled",
+                cancelled_at: new Date().toISOString(),
+              })
+              .eq("customer_id", body.customerId);
+          }
+
+          return new Response(
+            JSON.stringify({
+              success: true,
+              status: "cancelled",
+              message:
+                "Subscription cancelled successfully. Benefits remain active until current cycle ends.",
+            }),
+            { headers: { "content-type": "application/json" } },
+          );
+        } catch (err: unknown) {
+          return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
+            status: 500,
+            headers: { "content-type": "application/json" },
+          });
+        }
+      }
+
+      // 6. Master Admin Exclusive: Subscription Price Modification
+      if (url.pathname === "/api/admin/subscription-price" && request.method === "POST") {
+        try {
+          const rawText = await request.text();
+          interface PriceBody {
+            newPrice?: number;
+            planCode?: string;
+            effectiveDate?: string;
+            reason?: string;
+            actorRole?: string;
+            userRole?: string;
+            actorId?: string;
+            userId?: string;
+          }
+          let body: PriceBody = {};
+          try {
+            body = JSON.parse(rawText) as PriceBody;
+          } catch {
+            /* ignore invalid JSON in body */
+          }
+
+          const claimedRole = request.headers.get("x-user-role") || body.actorRole || body.userRole;
+          const claimedActorId = request.headers.get("x-user-id") || body.actorId || body.userId || "";
+
+          // 1. Strict Role Filter: Explicit non-master_admin claims are rejected immediately
+          if (claimedRole && claimedRole !== "master_admin") {
+            console.warn(`Unauthorized pricing modification attempt by role: ${claimedRole}`);
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error:
+                  "Unauthorized: Only Master Admin can modify subscription pricing. Only Master Admin has permission to modify prices.",
+              }),
+              { status: 403, headers: { "content-type": "application/json" } },
+            );
+          }
+
+          // 2. Cryptographic and Database Identity Verification (C2 / H4)
+          const session = await getAuthenticatedSession(request);
+          let verifiedMasterAdmin = false;
+          let effectiveUserId = "master_admin";
+
+          if (session && session.role === "master_admin") {
+            verifiedMasterAdmin = true;
+            effectiveUserId = session.accountId;
+          }
+
+          if (!verifiedMasterAdmin) {
+            console.warn("Unverified pricing modification attempt rejected (fail-closed)");
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error:
+                  "Unauthorized: Only Master Admin can modify subscription pricing. Only Master Admin has permission to modify prices.",
+              }),
+              { status: 403, headers: { "content-type": "application/json" } },
+            );
+          }
+
+          const userId = effectiveUserId;
+
+          if (!body.newPrice || body.newPrice <= 0) {
+            return new Response(
+              JSON.stringify({ success: false, error: "Price must be a positive number" }),
+              { status: 400, headers: { "content-type": "application/json" } },
+            );
+          }
+
+          const supabase = createServerSupabaseClient();
+          if (supabase) {
+            const { data: currentSettings } = await supabase
+              .from("shop_settings")
+              .select("id, membership_price")
+              .limit(1)
+              .maybeSingle();
+
+            const oldPrice = currentSettings?.membership_price || 20;
+
+            if (!currentSettings?.id) {
+              return json({ success: false, error: "Shop settings are missing. Please save shop settings first." }, 400);
+            }
+            const { error: priceErr } = await supabase
+              .from("shop_settings")
+              .update({
+                membership_price: body.newPrice,
+                updated_at: new Date().toISOString(),
+              })
+              .eq("id", currentSettings.id);
+            if (priceErr) return json({ success: false, error: priceErr.message }, 400);
+
+            const { error: planErr } = await supabase
+              .from("membership_plans")
+              .update({ amount_inr: body.newPrice })
+              .eq("is_active", true);
+            if (planErr) return json({ success: false, error: planErr.message }, 400);
+
+            await supabase.from("pricing_history").insert({
+              plan_code: body.planCode || "opticare_monthly_20",
+              old_price: oldPrice,
+              new_price: body.newPrice,
+              effective_from: body.effectiveDate || new Date().toISOString().slice(0, 10),
+              changed_by: userId,
+              changed_by_role: "master_admin",
+              reason: body.reason || "Master Admin price adjustment",
+            });
+          }
+
+          return new Response(
+            JSON.stringify({
+              success: true,
+              newPrice: body.newPrice,
+              message: `Subscription price successfully updated to ₹${body.newPrice}/month.`,
+            }),
+            { headers: { "content-type": "application/json" } },
+          );
+        } catch (err: unknown) {
+          return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
+            status: 500,
+            headers: { "content-type": "application/json" },
+          });
+        }
+      }
+
+      // 7. Master Admin & Admin: Subscription Statistics (C2 Protected)
+      if (url.pathname === "/api/admin/subscription-stats" && request.method === "GET") {
+        try {
+          const session = await getAuthenticatedSession(request);
+          if (!session || !["admin", "master_admin"].includes(session.role)) {
+            return new Response(
+              JSON.stringify({ success: false, error: "Unauthorized: Admin or Master Admin only" }),
+              { status: 403, headers: { "content-type": "application/json" } },
+            );
+          }
+
+          const supabase = createServerSupabaseClient();
+          if (!supabase) {
+            return new Response(
+              JSON.stringify({
+                activeSubscribers: 0,
+                mrr: 0,
+                pastDueSubscribers: 0,
+                activePrice: 20,
+              }),
+              { headers: { "content-type": "application/json" } },
+            );
+          }
+
+          const [{ count: activeCount }, { count: pastDueCount }, { data: settings }] =
+            await Promise.all([
+              supabase
+                .from("subscriptions")
+                .select("*", { count: "exact", head: true })
+                .eq("status", "active"),
+              supabase
+                .from("subscriptions")
+                .select("*", { count: "exact", head: true })
+                .eq("status", "past_due"),
+              supabase.from("shop_settings").select("membership_price").single(),
+            ]);
+
+          const activePrice = settings?.membership_price || 20;
+          const mrr = (activeCount || 0) * activePrice;
+
+          return new Response(
+            JSON.stringify({
+              activeSubscribers: activeCount || 0,
+              pastDueSubscribers: pastDueCount || 0,
+              activePrice,
+              mrr,
+            }),
+            { headers: { "content-type": "application/json" } },
+          );
+        } catch (err: unknown) {
+          return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
+            status: 500,
+            headers: { "content-type": "application/json" },
+          });
+        }
+      }
+
+      // 8. Master Admin Exclusive: Partnership Revenue Distribution Summary (C2 Protected)
+      if (url.pathname === "/api/admin/partnership-stats" && request.method === "GET") {
+        try {
+          const session = await getAuthenticatedSession(request);
+          if (!session || (session.role !== "master_admin" && session.role !== "admin")) {
+            return new Response(
+              JSON.stringify({ success: false, error: "Unauthorized: Admin privilege required" }),
+              { status: 403, headers: { "content-type": "application/json" } },
+            );
+          }
+
+          const supabase = createServerSupabaseClient();
+          if (!supabase) {
+            return new Response(
+              JSON.stringify({
+                totalCollections: 0,
+                totalGatewayFees: 0,
+                netDistributable: 0,
+                developerTotal: 0,
+                doctorTotal: 0,
+                opticalOwnerTotal: 0,
+                distributions: [],
+                agreement: null,
+              }),
+              { headers: { "content-type": "application/json" } },
+            );
+          }
+
+          const [{ data: distributions }, { data: agreement }] = await Promise.all([
+            supabase
+              .from("partner_distributions")
+              .select("*")
+              .order("created_at", { ascending: false }),
+            supabase
+              .from("partnership_agreement")
+              .select("*")
+              .eq("status", "active")
+              .limit(1)
+              .maybeSingle(),
+          ]);
+
+          let totalCollections = 0;
+          let totalGatewayFees = 0;
+          let netDistributable = 0;
+          let developerTotal = 0;
+          let doctorTotal = 0;
+          let opticalOwnerTotal = 0;
+
+          if (distributions) {
+            for (const d of distributions) {
+              totalCollections += Number(d.gross_amount || 0);
+              totalGatewayFees += Number(d.gateway_fee || 0);
+              netDistributable += Number(d.net_distributable || 0);
+              developerTotal += Number(d.developer_share || 0);
+              doctorTotal += Number(d.doctor_share || 0);
+              opticalOwnerTotal += Number(d.optical_owner_share || 0);
+            }
+          }
+
+          return new Response(
+            JSON.stringify({
+              success: true,
+              totalCollections: Number(totalCollections.toFixed(2)),
+              totalGatewayFees: Number(totalGatewayFees.toFixed(2)),
+              netDistributable: Number(netDistributable.toFixed(2)),
+              developerTotal: Number(developerTotal.toFixed(2)),
+              doctorTotal: Number(doctorTotal.toFixed(2)),
+              opticalOwnerTotal: Number(opticalOwnerTotal.toFixed(2)),
+              distributions: distributions || [],
+              agreement,
+            }),
+            { headers: { "content-type": "application/json" } },
+          );
+        } catch (err: unknown) {
+          return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
+            status: 500,
+            headers: { "content-type": "application/json" },
+          });
+        }
+      }
+
+      // 9. QR Customer Onboarding: Generate Single-Use Activation Token & QR Code (C2 Protected)
+      if (url.pathname === "/api/customer/generate-activation-qr" && request.method === "POST") {
+        try {
+          const session = await getAuthenticatedSession(request);
+          if (!session || !["admin", "master_admin"].includes(session.role)) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error: "Unauthorized: Store Admin or Master Admin required to generate activation QR",
+              }),
+              { status: 403, headers: { "content-type": "application/json" } },
+            );
+          }
+
+          const body = (await request.json()) as { customerId: string };
+          if (!body.customerId) {
+            return new Response(JSON.stringify({ success: false, error: "customerId is required" }), {
+              status: 400,
+              headers: { "content-type": "application/json" },
+            });
+          }
+
+          const supabase = createServerSupabaseClient();
+          if (supabase) {
+            // Validate customer identity: customerId must exist in profiles or accounts
+            const [{ data: prof }, { data: acc }] = await Promise.all([
+              supabase.from("profiles").select("id").eq("id", body.customerId).maybeSingle(),
+              supabase.from("accounts").select("id").eq("id", body.customerId).maybeSingle(),
+            ]);
+            if (!prof && !acc) {
+              return new Response(
+                JSON.stringify({ success: false, error: "Customer not found or invalid customer ID" }),
+                { status: 404, headers: { "content-type": "application/json" } },
+              );
+            }
+          }
+
+          const rawToken = crypto.randomBytes(32).toString("hex");
+          const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+          const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
+
+          const appBaseUrl = resolveCanonicalAppUrl(url.origin);
+          const activationUrl = `${appBaseUrl}/activate?token=${rawToken}`;
+          const qrDataUrl = await QRCode.toDataURL(activationUrl, {
+            width: 320,
+            margin: 2,
+            color: { dark: "#0f172a", light: "#ffffff" },
+          });
+
+          if (supabase) {
+            await supabase.from("customer_activations").insert({
+              customer_id: body.customerId,
+              token_hash: tokenHash,
+              raw_token_display: rawToken.slice(0, 8) + "...",
+              status: "pending",
+              expires_at: expiresAt,
+            });
+          }
+
+          return new Response(
+            JSON.stringify({
+              success: true,
+              customerId: body.customerId,
+              activationUrl,
+              qrDataUrl,
+              expiresAt,
+            }),
+            { headers: { "content-type": "application/json" } },
+          );
+        } catch (err: unknown) {
+          console.error("API /api/customer/generate-activation-qr error:", err);
+          return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
+            status: 500,
+            headers: { "content-type": "application/json" },
+          });
+        }
+      }
+
+      // 10. QR Customer Onboarding: Validate Activation Token or Customer UUID
+      if (url.pathname === "/api/customer/validate-activation" && request.method === "POST") {
+        try {
+          const body = (await request.json()) as { token: string };
+          const rawInput = (body.token || "").trim();
+          if (!rawInput) {
+            return new Response(JSON.stringify({ valid: false, error: "Token is required" }), {
+              status: 400,
+              headers: { "content-type": "application/json" },
+            });
+          }
+
+          const tokenHash = crypto.createHash("sha256").update(rawInput).digest("hex");
+          let supabase: any = null;
+          try {
+            supabase = createServerSupabaseClient();
+          } catch {
+            supabase = null;
+          }
+
+          if (!supabase) {
             return new Response(
               JSON.stringify({
                 valid: false,
-                error:
-                  "This customer account has already been activated. Please log in with your 6-digit PIN.",
+                error: "Invalid activation QR code. Database service is unavailable or not configured.",
+              }),
+              { status: 404, headers: { "content-type": "application/json" } },
+            );
+          }
+
+          let actRow: any = null;
+          try {
+            // 1. Check customer_activations table first
+            const { data } = await supabase
+              .from("customer_activations")
+              .select("id, customer_id, status, expires_at")
+              .eq("token_hash", tokenHash)
+              .maybeSingle();
+            actRow = data;
+          } catch {
+            return new Response(
+              JSON.stringify({
+                valid: false,
+                error: "Invalid activation QR code. Database service is unavailable or not configured.",
+              }),
+              { status: 404, headers: { "content-type": "application/json" } },
+            );
+          }
+
+          if (actRow) {
+            if (actRow.status === "activated") {
+              return new Response(
+                JSON.stringify({
+                  valid: false,
+                  error: "This activation QR code has already been used. Please log in with your PIN.",
+                }),
+                { status: 400, headers: { "content-type": "application/json" } },
+              );
+            }
+
+            if (new Date(actRow.expires_at).getTime() < Date.now()) {
+              return new Response(
+                JSON.stringify({
+                  valid: false,
+                  error:
+                    "This activation QR code has expired. Please ask store admin to generate a new QR.",
+                }),
+                { status: 410, headers: { "content-type": "application/json" } },
+              );
+            }
+
+            const { data: profile } = await supabase
+              .from("profiles")
+              .select("id, name, phone, email, city")
+              .eq("id", actRow.customer_id)
+              .maybeSingle();
+
+            return new Response(
+              JSON.stringify({
+                valid: true,
+                activationId: actRow.id,
+                customer: profile || { id: actRow.customer_id, name: "Customer" },
+              }),
+              { headers: { "content-type": "application/json" } },
+            );
+          }
+
+          // 2. Direct Customer Profile Fallback (supports customer UUID QR codes)
+          const isUuidCandidate =
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(rawInput);
+
+          if (isUuidCandidate) {
+            const { data: directProfile } = await supabase
+              .from("profiles")
+              .select("id, name, phone, email, city")
+              .eq("id", rawInput)
+              .maybeSingle();
+
+            if (directProfile) {
+              const { data: existingAccount } = await supabase
+                .from("accounts")
+                .select("id, auth_user_id, status")
+                .eq("id", directProfile.id)
+                .maybeSingle();
+
+              if (existingAccount && existingAccount.auth_user_id) {
+                return new Response(
+                  JSON.stringify({
+                    valid: false,
+                    error:
+                      "This customer account has already been activated. Please log in with your 6-digit PIN.",
+                  }),
+                  { status: 400, headers: { "content-type": "application/json" } },
+                );
+              }
+
+              return new Response(
+                JSON.stringify({
+                  valid: true,
+                  activationId: `direct_${directProfile.id}`,
+                  customer: directProfile,
+                }),
+                { headers: { "content-type": "application/json" } },
+              );
+            }
+          }
+
+          return new Response(
+            JSON.stringify({
+              valid: false,
+              error: "Invalid activation QR code. Please request a new one from store admin.",
+            }),
+            { status: 404, headers: { "content-type": "application/json" } },
+          );
+        } catch (err: unknown) {
+          return new Response(JSON.stringify({ valid: false, error: (err as Error).message }), {
+            status: 500,
+            headers: { "content-type": "application/json" },
+          });
+        }
+      }
+
+      // 11. QR Customer Onboarding: Complete Activation (Set PIN, Accept Legal Agreements, Establish Session)
+      if (url.pathname === "/api/customer/complete-activation" && request.method === "POST") {
+        try {
+          const body = (await request.json()) as {
+            token: string;
+            pin: string;
+            consents: { terms: boolean; privacy: boolean; membership: boolean; autopay: boolean };
+            marketingConsents?: { whatsapp: boolean; sms: boolean; email: boolean };
+            deviceInfo?: string;
+          };
+
+          const rawInput = (body.token || "").trim();
+          if (!rawInput || !body.pin || !/^\d{6}$/.test(body.pin)) {
+            return new Response(
+              JSON.stringify({ success: false, error: "Valid 6-digit PIN and token are required" }),
+              { status: 400, headers: { "content-type": "application/json" } },
+            );
+          }
+
+          if (!body.consents?.terms || !body.consents?.privacy || !body.consents?.membership) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error: "Mandatory legal agreements must be accepted to activate service",
               }),
               { status: 400, headers: { "content-type": "application/json" } },
             );
           }
 
-          return new Response(
-            JSON.stringify({
-              valid: true,
-              activationId: `direct_${directProfile.id}`,
-              customer: directProfile,
-            }),
-            { headers: { "content-type": "application/json" } },
-          );
-        }
-      }
+          const tokenHash = crypto.createHash("sha256").update(rawInput).digest("hex");
+          const supabase = createServerSupabaseClient();
+          if (!supabase) {
+            return new Response(JSON.stringify({ success: false, error: "Database not configured" }), {
+              status: 500,
+              headers: { "content-type": "application/json" },
+            });
+          }
 
-      return new Response(
-        JSON.stringify({
-          valid: false,
-          error: "Invalid activation QR code. Please request a new one from store admin.",
-        }),
-        { status: 404, headers: { "content-type": "application/json" } },
-      );
-    } catch (err: unknown) {
-      return new Response(JSON.stringify({ valid: false, error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
+          let targetCustomerId = "";
 
-  // 11. QR Customer Onboarding: Complete Activation (Set PIN, Accept Legal Agreements, Establish Session)
-  if (url.pathname === "/api/customer/complete-activation" && request.method === "POST") {
-    try {
-      const body = (await request.json()) as {
-        token: string;
-        pin: string;
-        consents: { terms: boolean; privacy: boolean; membership: boolean; autopay: boolean };
-        marketingConsents?: { whatsapp: boolean; sms: boolean; email: boolean };
-        deviceInfo?: string;
-      };
+          const { data: actRow } = await supabase
+            .from("customer_activations")
+            .select("id, customer_id, status, expires_at")
+            .eq("token_hash", tokenHash)
+            .maybeSingle();
 
-      const rawInput = (body.token || "").trim();
-      if (!rawInput || !body.pin || !/^\d{6}$/.test(body.pin)) {
-        return new Response(
-          JSON.stringify({ success: false, error: "Valid 6-digit PIN and token are required" }),
-          { status: 400, headers: { "content-type": "application/json" } },
-        );
-      }
+          if (actRow) {
+            if (actRow.status !== "pending") {
+              return new Response(
+                JSON.stringify({
+                  success: false,
+                  error: "Activation token is invalid or already used",
+                }),
+                { status: 400, headers: { "content-type": "application/json" } },
+              );
+            }
 
-      if (!body.consents?.terms || !body.consents?.privacy || !body.consents?.membership) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: "Mandatory legal agreements must be accepted to activate service",
-          }),
-          { status: 400, headers: { "content-type": "application/json" } },
-        );
-      }
+            // Atomic Single-Use Token Consumption
+            const { data: consumedRows, error: consumeErr } = await supabase
+              .from("customer_activations")
+              .update({
+                status: "activated",
+                activated_at: new Date().toISOString(),
+                device_info: body.deviceInfo || null,
+              })
+              .eq("id", actRow.id)
+              .eq("status", "pending")
+              .select("id");
 
-      const tokenHash = crypto.createHash("sha256").update(rawInput).digest("hex");
-      const supabase = createServerSupabaseClient();
-      if (!supabase) {
-        return new Response(JSON.stringify({ success: false, error: "Database not configured" }), {
-          status: 500,
-          headers: { "content-type": "application/json" },
-        });
-      }
+            if (consumeErr || !consumedRows || consumedRows.length === 0) {
+              return new Response(
+                JSON.stringify({
+                  success: false,
+                  error: "Activation token is invalid or already used",
+                }),
+                { status: 400, headers: { "content-type": "application/json" } },
+              );
+            }
 
-      let targetCustomerId = "";
+            targetCustomerId = actRow.customer_id;
+          } else {
+            // Fallback: Check if rawInput is direct profile ID
+            const isUuidCandidate =
+              /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+                rawInput,
+              );
 
-      const { data: actRow } = await supabase
-        .from("customer_activations")
-        .select("id, customer_id, status, expires_at")
-        .eq("token_hash", tokenHash)
-        .maybeSingle();
+            if (!isUuidCandidate) {
+              return new Response(
+                JSON.stringify({ success: false, error: "Invalid activation token or customer ID" }),
+                { status: 404, headers: { "content-type": "application/json" } },
+              );
+            }
 
-      if (actRow) {
-        if (actRow.status !== "pending") {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error: "Activation token is invalid or already used",
-            }),
-            { status: 400, headers: { "content-type": "application/json" } },
-          );
-        }
+            const { data: directProfile } = await supabase
+              .from("profiles")
+              .select("id")
+              .eq("id", rawInput)
+              .maybeSingle();
 
-        // Atomic Single-Use Token Consumption
-        const { data: consumedRows, error: consumeErr } = await supabase
-          .from("customer_activations")
-          .update({
-            status: "activated",
-            activated_at: new Date().toISOString(),
-            device_info: body.deviceInfo || null,
-          })
-          .eq("id", actRow.id)
-          .eq("status", "pending")
-          .select("id");
+            if (!directProfile) {
+              return new Response(
+                JSON.stringify({ success: false, error: "Invalid activation token or customer ID" }),
+                { status: 404, headers: { "content-type": "application/json" } },
+              );
+            }
 
-        if (consumeErr || !consumedRows || consumedRows.length === 0) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error: "Activation token is invalid or already used",
-            }),
-            { status: 400, headers: { "content-type": "application/json" } },
-          );
-        }
+            const { data: existingAccount } = await supabase
+              .from("accounts")
+              .select("id, auth_user_id")
+              .eq("id", directProfile.id)
+              .maybeSingle();
 
-        targetCustomerId = actRow.customer_id;
-      } else {
-        // Fallback: Check if rawInput is direct profile ID
-        const isUuidCandidate =
-          /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-            rawInput,
-          );
+            if (existingAccount && existingAccount.auth_user_id) {
+              return new Response(
+                JSON.stringify({
+                  success: false,
+                  error:
+                    "This customer account has already been activated. Please log in with your PIN.",
+                }),
+                { status: 400, headers: { "content-type": "application/json" } },
+              );
+            }
 
-        if (!isUuidCandidate) {
-          return new Response(
-            JSON.stringify({ success: false, error: "Invalid activation token or customer ID" }),
-            { status: 404, headers: { "content-type": "application/json" } },
-          );
-        }
+            targetCustomerId = directProfile.id;
+          }
 
-        const { data: directProfile } = await supabase
-          .from("profiles")
-          .select("id")
-          .eq("id", rawInput)
-          .maybeSingle();
+          const { data: profile } = await supabase
+            .from("profiles")
+            .select("id, name, phone, email")
+            .eq("id", targetCustomerId)
+            .single();
 
-        if (!directProfile) {
-          return new Response(
-            JSON.stringify({ success: false, error: "Invalid activation token or customer ID" }),
-            { status: 404, headers: { "content-type": "application/json" } },
-          );
-        }
+          if (!profile) {
+            return new Response(
+              JSON.stringify({ success: false, error: "Customer profile not found" }),
+              { status: 404, headers: { "content-type": "application/json" } },
+            );
+          }
 
-        const { data: existingAccount } = await supabase
-          .from("accounts")
-          .select("id, auth_user_id")
-          .eq("id", directProfile.id)
-          .maybeSingle();
-
-        if (existingAccount && existingAccount.auth_user_id) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error:
-                "This customer account has already been activated. Please log in with your PIN.",
-            }),
-            { status: 400, headers: { "content-type": "application/json" } },
-          );
-        }
-
-        targetCustomerId = directProfile.id;
-      }
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("id, name, phone, email")
-        .eq("id", targetCustomerId)
-        .single();
-
-      if (!profile) {
-        return new Response(
-          JSON.stringify({ success: false, error: "Customer profile not found" }),
-          { status: 404, headers: { "content-type": "application/json" } },
-        );
-      }
-
-      // Create or update the sign-in account, then set the chosen PIN in Cloud auth
-      const mobile = profile.phone.replace(/\D/g, "").slice(-10);
-      const { data: existingByMobile } = await supabase
-        .from("accounts")
-        .select("id")
-        .eq("mobile", mobile)
-        .maybeSingle();
-      const accountId = existingByMobile?.id || profile.id;
-      const { error: accErr } = await supabase.from("accounts").upsert({
-        id: accountId,
-        customer_id: profile.id,
-        mobile,
-        name: profile.name,
-        role: "customer",
-        status: "active",
-        must_change_pin: false,
-        failed_attempts: 0,
-        locked_until: null,
-        updated_at: new Date().toISOString(),
-      });
-      if (accErr) {
-        return json({ success: false, error: `Could not create account: ${accErr.message}` }, 400);
-      }
-      const activatedAccount = (await findAccountById(accountId)) as AccountRow;
-      if (activatedAccount.role !== "customer") {
-        return json({ success: false, error: "This mobile number belongs to a staff account." }, 409);
-      }
-      await setAccountPin(activatedAccount, body.pin);
-      const pinSession = await signInAccountWithPin(
-        (await findAccountById(accountId)) as AccountRow,
-        body.pin,
-      );
-
-      // Record immutable consent events for each mandatory legal agreement
-      // Record immutable consent events for each mandatory legal agreement with actual document hashes
-      const mandatoryDocs = [
-        { id: "terms", type: "Terms and Conditions" },
-        { id: "privacy", type: "Privacy Policy" },
-        { id: "membership", type: "Membership Agreement" },
-        { id: "autopay", type: "Subscription and AutoPay Policy" },
-      ];
-
-      const { data: legalDocs } = await supabase
-        .from("legal_documents")
-        .select("slug, document_type, version, content_hash")
-        .in("slug", ["terms", "privacy", "membership", "autopay"]);
-
-      const legalMap = new Map<
-        string,
-        { document_type: string; version: string; content_hash: string }
-      >(
-        (legalDocs || []).map((d: Record<string, unknown>) => [
-          String(d["slug"]),
-          d as unknown as { document_type: string; version: string; content_hash: string },
-        ]),
-      );
-
-      for (const doc of mandatoryDocs) {
-        const liveDoc = legalMap.get(doc.id);
-        const docVersion = liveDoc?.version || "1.0";
-        const docHash =
-          liveDoc?.content_hash ||
-          crypto.createHash("sha256").update(`${doc.type}_v1.0`).digest("hex");
-
-        await supabase.from("customer_consent_events").insert({
-          customer_id: profile.id,
-          document_id: doc.id,
-          document_type: liveDoc?.document_type || doc.type,
-          document_version: docVersion,
-          document_content_hash: docHash,
-          action: "accepted",
-          consent_status: "active",
-          server_timestamp: new Date().toISOString(),
-          acceptance_source: "qr_activation",
-          user_agent: body.deviceInfo || null,
-        });
-      }
-
-      // Record optional marketing preferences
-      if (body.marketingConsents) {
-        const channels: Array<"whatsapp" | "sms" | "email"> = ["whatsapp", "sms", "email"];
-        for (const ch of channels) {
-          const isConsented = Boolean(body.marketingConsents[ch]);
-          await supabase.from("customer_marketing_consents").upsert({
+          // Create or update the sign-in account, then set the chosen PIN in Cloud auth
+          const mobile = profile.phone.replace(/\D/g, "").slice(-10);
+          const { data: existingByMobile } = await supabase
+            .from("accounts")
+            .select("id")
+            .eq("mobile", mobile)
+            .maybeSingle();
+          const accountId = existingByMobile?.id || profile.id;
+          const { error: accErr } = await supabase.from("accounts").upsert({
+            id: accountId,
             customer_id: profile.id,
-            channel: ch,
-            is_consented: isConsented,
-            consent_source: "qr_onboarding",
-            consented_at: isConsented ? new Date().toISOString() : null,
-            withdrawn_at: !isConsented ? new Date().toISOString() : null,
+            mobile,
+            name: profile.name,
+            role: "customer",
+            status: "active",
+            must_change_pin: false,
+            failed_attempts: 0,
+            locked_until: null,
+            updated_at: new Date().toISOString(),
+          });
+          if (accErr) {
+            return json({ success: false, error: `Could not create account: ${accErr.message}` }, 400);
+          }
+          const activatedAccount = (await findAccountById(accountId)) as AccountRow;
+          if (activatedAccount.role !== "customer") {
+            return json({ success: false, error: "This mobile number belongs to a staff account." }, 409);
+          }
+          await setAccountPin(activatedAccount, body.pin);
+          const pinSession = await signInAccountWithPin(
+            (await findAccountById(accountId)) as AccountRow,
+            body.pin,
+          );
+
+          // Record immutable consent events for each mandatory legal agreement
+          // Record immutable consent events for each mandatory legal agreement with actual document hashes
+          const mandatoryDocs = [
+            { id: "terms", type: "Terms and Conditions" },
+            { id: "privacy", type: "Privacy Policy" },
+            { id: "membership", type: "Membership Agreement" },
+            { id: "autopay", type: "Subscription and AutoPay Policy" },
+          ];
+
+          const { data: legalDocs } = await supabase
+            .from("legal_documents")
+            .select("slug, document_type, version, content_hash")
+            .in("slug", ["terms", "privacy", "membership", "autopay"]);
+
+          const legalMap = new Map<
+            string,
+            { document_type: string; version: string; content_hash: string }
+          >(
+            (legalDocs || []).map((d: Record<string, unknown>) => [
+              String(d["slug"]),
+              d as unknown as { document_type: string; version: string; content_hash: string },
+            ]),
+          );
+
+          for (const doc of mandatoryDocs) {
+            const liveDoc = legalMap.get(doc.id);
+            const docVersion = liveDoc?.version || "1.0";
+            const docHash =
+              liveDoc?.content_hash ||
+              crypto.createHash("sha256").update(`${doc.type}_v1.0`).digest("hex");
+
+            await supabase.from("customer_consent_events").insert({
+              customer_id: profile.id,
+              document_id: doc.id,
+              document_type: liveDoc?.document_type || doc.type,
+              document_version: docVersion,
+              document_content_hash: docHash,
+              action: "accepted",
+              consent_status: "active",
+              server_timestamp: new Date().toISOString(),
+              acceptance_source: "qr_activation",
+              user_agent: body.deviceInfo || null,
+            });
+          }
+
+          // Record optional marketing preferences
+          if (body.marketingConsents) {
+            const channels: Array<"whatsapp" | "sms" | "email"> = ["whatsapp", "sms", "email"];
+            for (const ch of channels) {
+              const isConsented = Boolean(body.marketingConsents[ch]);
+              await supabase.from("customer_marketing_consents").upsert({
+                customer_id: profile.id,
+                channel: ch,
+                is_consented: isConsented,
+                consent_source: "qr_onboarding",
+                consented_at: isConsented ? new Date().toISOString() : null,
+                withdrawn_at: !isConsented ? new Date().toISOString() : null,
+              });
+            }
+          }
+
+          return json({
+            success: true,
+            customerId: profile.id,
+            accountId,
+            role: "customer",
+            name: profile.name,
+            token: pinSession?.access_token || "",
+            session: pinSession,
+            message: "Account activated successfully. Your device session is now established.",
+          });
+        } catch (err: unknown) {
+          console.error("API /api/customer/complete-activation error:", err);
+          return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
+            status: 500,
+            headers: { "content-type": "application/json" },
           });
         }
       }
 
-      return json({
-        success: true,
-        customerId: profile.id,
-        accountId,
-        role: "customer",
-        name: profile.name,
-        token: pinSession?.access_token || "",
-        session: pinSession,
-        message: "Account activated successfully. Your device session is now established.",
-      });
-    } catch (err: unknown) {
-      console.error("API /api/customer/complete-activation error:", err);
-      return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
+      // 12. Legal Compliance: List All Published Legal Documents
+      if (url.pathname === "/api/legal/documents" && request.method === "GET") {
+        try {
+          const supabase = createServerSupabaseClient();
+          if (!supabase) {
+            return new Response(JSON.stringify([]), {
+              headers: { "content-type": "application/json" },
+            });
+          }
 
-  // 12. Legal Compliance: List All Published Legal Documents
-  if (url.pathname === "/api/legal/documents" && request.method === "GET") {
-    try {
-      const supabase = createServerSupabaseClient();
-      if (!supabase) {
-        return new Response(JSON.stringify([]), {
-          headers: { "content-type": "application/json" },
-        });
+          const { data: docs } = await supabase
+            .from("legal_documents")
+            .select("id, document_type, title, slug, version, effective_date, published_at")
+            .eq("status", "published")
+            .order("title", { ascending: true });
+
+          return new Response(JSON.stringify(docs || []), {
+            headers: { "content-type": "application/json" },
+          });
+        } catch (err: unknown) {
+          return new Response(JSON.stringify({ error: (err as Error).message }), {
+            status: 500,
+            headers: { "content-type": "application/json" },
+          });
+        }
       }
 
-      const { data: docs } = await supabase
-        .from("legal_documents")
-        .select("id, document_type, title, slug, version, effective_date, published_at")
-        .eq("status", "published")
-        .order("title", { ascending: true });
+      // 12b. Legal Compliance: List Customer DPDP Consent Audit Trail
+      if (url.pathname === "/api/legal/consent-events" && request.method === "GET") {
+        try {
+          const session = await getAuthenticatedSession(request);
+          if (!session || (session.role !== "master_admin" && session.role !== "admin")) {
+            return new Response(
+              JSON.stringify({ success: false, error: "Unauthorized: Admin privilege required" }),
+              { status: 403, headers: { "content-type": "application/json" } },
+            );
+          }
 
-      return new Response(JSON.stringify(docs || []), {
-        headers: { "content-type": "application/json" },
-      });
-    } catch (err: unknown) {
-      return new Response(JSON.stringify({ error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
+          const supabase = createServerSupabaseClient();
+          if (!supabase) {
+            return new Response(JSON.stringify({ success: true, events: [] }), {
+              headers: { "content-type": "application/json" },
+            });
+          }
 
-  // 12b. Legal Compliance: List Customer DPDP Consent Audit Trail
-  if (url.pathname === "/api/legal/consent-events" && request.method === "GET") {
-    try {
-      const session = await getAuthenticatedSession(request);
-      if (!session || (session.role !== "master_admin" && session.role !== "admin")) {
-        return new Response(
-          JSON.stringify({ success: false, error: "Unauthorized: Admin privilege required" }),
-          { status: 403, headers: { "content-type": "application/json" } },
-        );
-      }
-
-      const supabase = createServerSupabaseClient();
-      if (!supabase) {
-        return new Response(JSON.stringify({ success: true, events: [] }), {
-          headers: { "content-type": "application/json" },
-        });
-      }
-
-      const { data: events, error } = await supabase
-        .from("customer_consent_events")
-        .select(`
+          const { data: events, error } = await supabase
+            .from("customer_consent_events")
+            .select(`
           id,
           customer_id,
           document_id,
@@ -2224,379 +2277,467 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
           user_agent,
           created_at
         `)
-        .order("created_at", { ascending: false })
-        .limit(200);
+            .order("created_at", { ascending: false })
+            .limit(200);
 
-      if (error) {
-        console.warn("Could not query customer_consent_events:", error);
-      }
-
-      const customerIds = Array.from(
-        new Set((events || []).map((e) => e.customer_id).filter(Boolean)),
-      );
-      let profilesMap: Record<string, { name?: string; phone?: string; age?: number }> = {};
-
-      if (customerIds.length > 0) {
-        const { data: profiles } = await supabase
-          .from("profiles")
-          .select("id, name, phone, age")
-          .in("id", customerIds);
-
-        if (profiles) {
-          for (const p of profiles) {
-            profilesMap[p.id] = p;
+          if (error) {
+            console.warn("Could not query customer_consent_events:", error);
           }
-        }
-      }
 
-      const enrichedEvents = (events || []).map((e) => {
-        const profile = profilesMap[e.customer_id];
-        return {
-          ...e,
-          customer_name: profile?.name || "Care Member",
-          customer_phone: profile?.phone || "—",
-          customer_age: profile?.age,
-        };
-      });
-
-      return new Response(JSON.stringify({ success: true, events: enrichedEvents }), {
-        headers: { "content-type": "application/json" },
-      });
-    } catch (err: unknown) {
-      return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
-
-  // 13. Legal Compliance: Get Single Legal Document Full Text
-  if (url.pathname.startsWith("/api/legal/documents/") && request.method === "GET") {
-    try {
-      const docId = url.pathname.replace("/api/legal/documents/", "");
-      const supabase = createServerSupabaseClient();
-      if (!supabase) {
-        return new Response(JSON.stringify({ error: "Database not configured" }), {
-          status: 500,
-          headers: { "content-type": "application/json" },
-        });
-      }
-
-      const { data: doc } = await supabase
-        .from("legal_documents")
-        .select("*")
-        .eq("id", docId)
-        .single();
-
-      if (!doc) {
-        return new Response(JSON.stringify({ error: "Document not found" }), {
-          status: 404,
-          headers: { "content-type": "application/json" },
-        });
-      }
-
-      return new Response(JSON.stringify(doc), {
-        headers: { "content-type": "application/json" },
-      });
-    } catch (err: unknown) {
-      return new Response(JSON.stringify({ error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
-
-  // 14. Legal Compliance: Submit & Manage Privacy & Grievance Requests (C2 Protected)
-  if (url.pathname === "/api/legal/privacy-request" && request.method === "GET") {
-    try {
-      const customerId = url.searchParams.get("customerId");
-      const callerRole = request.headers.get("x-user-role");
-
-      // IDOR & Privacy Defense: If no specific customerId requested, require admin role
-      if (
-        !customerId &&
-        callerRole &&
-        !["admin", "master_admin", "supervisor", "staff"].includes(callerRole)
-      ) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: "Unauthorized: Administrative privileges required to view all privacy requests",
-          }),
-          { status: 403, headers: { "content-type": "application/json" } },
-        );
-      }
-
-      const session = await getAuthenticatedSession(request);
-
-      if (!customerId) {
-        if (!session || !["admin", "master_admin"].includes(session.role)) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error:
-                "Unauthorized: Administrative privileges required to view all privacy requests",
-            }),
-            { status: 403, headers: { "content-type": "application/json" } },
+          const customerIds = Array.from(
+            new Set((events || []).map((e) => e.customer_id).filter(Boolean)),
           );
-        }
-      } else if (
-        !session ||
-        (session.role === "customer" &&
-          session.customerId !== customerId &&
-          session.accountId !== customerId)
-      ) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: "Unauthorized: You can only view your own privacy requests",
-          }),
-          { status: 403, headers: { "content-type": "application/json" } },
-        );
-      }
+          let profilesMap: Record<string, { name?: string; phone?: string; age?: number }> = {};
 
-      const supabase = createServerSupabaseClient();
-      if (!supabase) {
-        return new Response(JSON.stringify({ requests: [] }), {
-          headers: { "content-type": "application/json" },
-        });
-      }
+          if (customerIds.length > 0) {
+            const { data: profiles } = await supabase
+              .from("profiles")
+              .select("id, name, phone, age")
+              .in("id", customerIds);
 
-      let query = supabase
-        .from("customer_privacy_requests")
-        .select("*")
-        .order("submitted_at", { ascending: false });
+            if (profiles) {
+              for (const p of profiles) {
+                profilesMap[p.id] = p;
+              }
+            }
+          }
 
-      if (customerId) {
-        query = query.eq("customer_id", customerId);
-      }
+          const enrichedEvents = (events || []).map((e) => {
+            const profile = profilesMap[e.customer_id];
+            return {
+              ...e,
+              customer_name: profile?.name || "Care Member",
+              customer_phone: profile?.phone || "—",
+              customer_age: profile?.age,
+            };
+          });
 
-      const { data: requests, error } = await query;
-      if (error) throw error;
-
-      return new Response(JSON.stringify({ success: true, requests: requests || [] }), {
-        headers: { "content-type": "application/json" },
-      });
-    } catch (err: unknown) {
-      return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
-
-  if (url.pathname === "/api/legal/privacy-request" && request.method === "PATCH") {
-    try {
-      const callerRole = request.headers.get("x-user-role");
-      if (callerRole && !["admin", "master_admin", "supervisor"].includes(callerRole)) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error:
-              "Unauthorized: Only Store Admin, Supervisor, or Master Admin can update privacy requests",
-          }),
-          { status: 403, headers: { "content-type": "application/json" } },
-        );
-      }
-
-      const session = await getAuthenticatedSession(request);
-      if (!session || !["admin", "master_admin"].includes(session.role)) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error:
-              "Unauthorized: Only Store Admin, Supervisor, or Master Admin can update privacy requests",
-          }),
-          { status: 403, headers: { "content-type": "application/json" } },
-        );
-      }
-
-      const body = (await request.json()) as {
-        requestId: string;
-        status: "pending" | "in_review" | "completed" | "rejected";
-        resolutionNotes?: string;
-      };
-
-      const supabase = createServerSupabaseClient();
-      if (!supabase) {
-        return new Response(JSON.stringify({ success: false, error: "Database not configured" }), {
-          status: 500,
-          headers: { "content-type": "application/json" },
-        });
-      }
-
-      const { data, error } = await supabase
-        .from("customer_privacy_requests")
-        .update({
-          status: body.status,
-          resolution_notes: body.resolutionNotes || null,
-          resolved_at:
-            body.status === "completed" || body.status === "rejected"
-              ? new Date().toISOString()
-              : null,
-        })
-        .eq("id", body.requestId)
-        .select()
-        .single();
-
-      if (error) throw error;
-
-      return new Response(JSON.stringify({ success: true, request: data }), {
-        headers: { "content-type": "application/json" },
-      });
-    } catch (err: unknown) {
-      return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
-
-  if (url.pathname === "/api/legal/privacy-request" && request.method === "POST") {
-    try {
-      const body = (await request.json()) as {
-        customerId: string;
-        requestType: "access" | "correction" | "deletion" | "grievance";
-        description: string;
-      };
-
-      if (!body.customerId || !body.requestType || !body.description) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: "customerId, requestType, and description are required",
-          }),
-          { status: 400, headers: { "content-type": "application/json" } },
-        );
-      }
-
-      const privacySession = await getAuthenticatedSession(request);
-      const ownsRequest =
-        privacySession &&
-        (privacySession.role !== "customer" ||
-          privacySession.customerId === body.customerId ||
-          privacySession.accountId === body.customerId);
-      if (!ownsRequest) {
-        return new Response(
-          JSON.stringify({ success: false, error: "Please sign in to submit a privacy request" }),
-          { status: 401, headers: { "content-type": "application/json" } },
-        );
-      }
-
-      const supabase = createServerSupabaseClient();
-      if (!supabase) {
-        return new Response(JSON.stringify({ success: false, error: "Database not configured" }), {
-          status: 500,
-          headers: { "content-type": "application/json" },
-        });
-      }
-
-      const { data: reqRow, error: reqErr } = await supabase
-        .from("customer_privacy_requests")
-        .insert({
-          customer_id: body.customerId,
-          request_type: body.requestType,
-          description: body.description.trim(),
-          status: "pending",
-          submitted_at: new Date().toISOString(),
-        })
-        .select("id, submitted_at")
-        .single();
-
-      if (reqErr) throw reqErr;
-
-      return new Response(
-        JSON.stringify({
-          success: true,
-          requestId: reqRow?.id,
-          message:
-            "Your request has been received. Our Grievance & Privacy Officer will respond within statutory timelines (15 business days).",
-        }),
-        { headers: { "content-type": "application/json" } },
-      );
-    } catch (err: unknown) {
-      return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
-
-  // 15. Razorpay Webhooks (Idempotent Processing with Event Logging)
-  if (url.pathname === "/api/webhooks/razorpay" && request.method === "POST") {
-    try {
-      const rawBody = await request.text();
-      const signature = request.headers.get("x-razorpay-signature") || "";
-      const webhookSecret = process.env["RAZORPAY_WEBHOOK_SECRET"];
-
-      // CRITICAL SECURITY: Fail-closed if RAZORPAY_WEBHOOK_SECRET is unconfigured or empty
-      if (!webhookSecret) {
-        console.error(
-          "RAZORPAY_WEBHOOK_SECRET is not configured. Webhooks rejected (fail-closed).",
-        );
-        return new Response(JSON.stringify({ error: "Webhook endpoint not configured" }), {
-          status: 500,
-          headers: { "content-type": "application/json" },
-        });
-      }
-
-      if (!signature || !(await verifyWebhookSignature(rawBody, signature, webhookSecret))) {
-        console.error("Invalid webhook signature rejected");
-        return new Response("Invalid signature", { status: 401 });
-      }
-
-      const payload = JSON.parse(rawBody) as {
-        event: string;
-        contains?: string[];
-        payload?: {
-          payment?: {
-            entity?: { id: string; amount: number; status: string; notes?: Record<string, string> };
-          };
-          subscription?: {
-            entity?: { id: string; status: string; notes?: Record<string, string> };
-          };
-        };
-      };
-
-      const eventId = `wh_${crypto.createHash("sha256").update(rawBody).digest("hex").slice(0, 16)}`;
-      const supabase = createServerSupabaseClient();
-
-      if (supabase) {
-        const { data: existing } = await supabase
-          .from("webhook_events")
-          .select("event_id")
-          .eq("provider", "razorpay")
-          .eq("event_id", eventId)
-          .maybeSingle();
-
-        if (existing) {
-          return new Response(JSON.stringify({ status: "already_processed", eventId }), {
+          return new Response(JSON.stringify({ success: true, events: enrichedEvents }), {
+            headers: { "content-type": "application/json" },
+          });
+        } catch (err: unknown) {
+          return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
+            status: 500,
             headers: { "content-type": "application/json" },
           });
         }
+      }
 
-        await supabase.from("webhook_events").insert({
-          event_id: eventId,
-          provider: "razorpay",
-          event_type: payload.event,
-          payload: payload,
-          status: "processed",
-          processed: true,
-          processed_at: new Date().toISOString(),
-        });
+      // 13. Legal Compliance: Get Single Legal Document Full Text
+      if (url.pathname.startsWith("/api/legal/documents/") && request.method === "GET") {
+        try {
+          const docId = url.pathname.replace("/api/legal/documents/", "");
+          const supabase = createServerSupabaseClient();
+          if (!supabase) {
+            return new Response(JSON.stringify({ error: "Database not configured" }), {
+              status: 500,
+              headers: { "content-type": "application/json" },
+            });
+          }
 
-        // Handle Subscription Charging & Partner Distribution
-        if (payload.event === "subscription.charged" || payload.event === "payment.captured") {
+          const { data: doc } = await supabase
+            .from("legal_documents")
+            .select("*")
+            .eq("id", docId)
+            .single();
+
+          if (!doc) {
+            return new Response(JSON.stringify({ error: "Document not found" }), {
+              status: 404,
+              headers: { "content-type": "application/json" },
+            });
+          }
+
+          return new Response(JSON.stringify(doc), {
+            headers: { "content-type": "application/json" },
+          });
+        } catch (err: unknown) {
+          return new Response(JSON.stringify({ error: (err as Error).message }), {
+            status: 500,
+            headers: { "content-type": "application/json" },
+          });
+        }
+      }
+
+      // 14. Legal Compliance: Submit & Manage Privacy & Grievance Requests (C2 Protected)
+      if (url.pathname === "/api/legal/privacy-request" && request.method === "GET") {
+        try {
+          const customerId = url.searchParams.get("customerId");
+          const callerRole = request.headers.get("x-user-role");
+
+          // IDOR & Privacy Defense: If no specific customerId requested, require admin role
+          if (
+            !customerId &&
+            callerRole &&
+            !["admin", "master_admin", "supervisor", "staff"].includes(callerRole)
+          ) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error: "Unauthorized: Administrative privileges required to view all privacy requests",
+              }),
+              { status: 403, headers: { "content-type": "application/json" } },
+            );
+          }
+
+          const session = await getAuthenticatedSession(request);
+
+          if (!customerId) {
+            if (!session || !["admin", "master_admin"].includes(session.role)) {
+              return new Response(
+                JSON.stringify({
+                  success: false,
+                  error:
+                    "Unauthorized: Administrative privileges required to view all privacy requests",
+                }),
+                { status: 403, headers: { "content-type": "application/json" } },
+              );
+            }
+          } else if (
+            !session ||
+            (session.role === "customer" &&
+              session.customerId !== customerId &&
+              session.accountId !== customerId)
+          ) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error: "Unauthorized: You can only view your own privacy requests",
+              }),
+              { status: 403, headers: { "content-type": "application/json" } },
+            );
+          }
+
+          const supabase = createServerSupabaseClient();
+          if (!supabase) {
+            return new Response(JSON.stringify({ requests: [] }), {
+              headers: { "content-type": "application/json" },
+            });
+          }
+
+          let query = supabase
+            .from("customer_privacy_requests")
+            .select("*")
+            .order("submitted_at", { ascending: false });
+
+          if (customerId) {
+            query = query.eq("customer_id", customerId);
+          }
+
+          const { data: requests, error } = await query;
+          if (error) throw error;
+
+          return new Response(JSON.stringify({ success: true, requests: requests || [] }), {
+            headers: { "content-type": "application/json" },
+          });
+        } catch (err: unknown) {
+          return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
+            status: 500,
+            headers: { "content-type": "application/json" },
+          });
+        }
+      }
+
+      if (url.pathname === "/api/legal/privacy-request" && request.method === "PATCH") {
+        try {
+          const callerRole = request.headers.get("x-user-role");
+          if (callerRole && !["admin", "master_admin", "supervisor"].includes(callerRole)) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error:
+                  "Unauthorized: Only Store Admin, Supervisor, or Master Admin can update privacy requests",
+              }),
+              { status: 403, headers: { "content-type": "application/json" } },
+            );
+          }
+
+          const session = await getAuthenticatedSession(request);
+          if (!session || !["admin", "master_admin"].includes(session.role)) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error:
+                  "Unauthorized: Only Store Admin, Supervisor, or Master Admin can update privacy requests",
+              }),
+              { status: 403, headers: { "content-type": "application/json" } },
+            );
+          }
+
+          const body = (await request.json()) as {
+            requestId: string;
+            status: "pending" | "in_review" | "completed" | "rejected";
+            resolutionNotes?: string;
+          };
+
+          const supabase = createServerSupabaseClient();
+          if (!supabase) {
+            return new Response(JSON.stringify({ success: false, error: "Database not configured" }), {
+              status: 500,
+              headers: { "content-type": "application/json" },
+            });
+          }
+
+          const { data, error } = await supabase
+            .from("customer_privacy_requests")
+            .update({
+              status: body.status,
+              resolution_notes: body.resolutionNotes || null,
+              resolved_at:
+                body.status === "completed" || body.status === "rejected"
+                  ? new Date().toISOString()
+                  : null,
+            })
+            .eq("id", body.requestId)
+            .select()
+            .single();
+
+          if (error) throw error;
+
+          return new Response(JSON.stringify({ success: true, request: data }), {
+            headers: { "content-type": "application/json" },
+          });
+        } catch (err: unknown) {
+          return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
+            status: 500,
+            headers: { "content-type": "application/json" },
+          });
+        }
+      }
+
+      if (url.pathname === "/api/legal/privacy-request" && request.method === "POST") {
+        try {
+          const body = (await request.json()) as {
+            customerId: string;
+            requestType: "access" | "correction" | "deletion" | "grievance";
+            description: string;
+          };
+
+          if (!body.customerId || !body.requestType || !body.description) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error: "customerId, requestType, and description are required",
+              }),
+              { status: 400, headers: { "content-type": "application/json" } },
+            );
+          }
+
+          const privacySession = await getAuthenticatedSession(request);
+          const ownsRequest =
+            privacySession &&
+            (privacySession.role !== "customer" ||
+              privacySession.customerId === body.customerId ||
+              privacySession.accountId === body.customerId);
+          if (!ownsRequest) {
+            return new Response(
+              JSON.stringify({ success: false, error: "Please sign in to submit a privacy request" }),
+              { status: 401, headers: { "content-type": "application/json" } },
+            );
+          }
+
+          const supabase = createServerSupabaseClient();
+          if (!supabase) {
+            return new Response(JSON.stringify({ success: false, error: "Database not configured" }), {
+              status: 500,
+              headers: { "content-type": "application/json" },
+            });
+          }
+
+          const { data: reqRow, error: reqErr } = await supabase
+            .from("customer_privacy_requests")
+            .insert({
+              customer_id: body.customerId,
+              request_type: body.requestType,
+              description: body.description.trim(),
+              status: "pending",
+              submitted_at: new Date().toISOString(),
+            })
+            .select("id, submitted_at")
+            .single();
+
+          if (reqErr) throw reqErr;
+
+          return new Response(
+            JSON.stringify({
+              success: true,
+              requestId: reqRow?.id,
+              message:
+                "Your request has been received. Our Grievance & Privacy Officer will respond within statutory timelines (15 business days).",
+            }),
+            { headers: { "content-type": "application/json" } },
+          );
+        } catch (err: unknown) {
+          return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
+            status: 500,
+            headers: { "content-type": "application/json" },
+          });
+        }
+      }
+
+      // 15. Razorpay Webhooks (Idempotent Processing with Event Logging)
+      if (url.pathname === "/api/webhooks/razorpay" && request.method === "POST") {
+        try {
+          const rawBody = await request.text();
+          const signature = request.headers.get("x-razorpay-signature") || "";
+          const webhookSecret = process.env["RAZORPAY_WEBHOOK_SECRET"];
+
+          // CRITICAL SECURITY: Fail-closed if RAZORPAY_WEBHOOK_SECRET is unconfigured or empty
+          if (!webhookSecret) {
+            console.error(
+              "RAZORPAY_WEBHOOK_SECRET is not configured. Webhooks rejected (fail-closed).",
+            );
+            return new Response(JSON.stringify({ error: "Webhook endpoint not configured" }), {
+              status: 500,
+              headers: { "content-type": "application/json" },
+            });
+          }
+
+          if (!signature || !(await verifyWebhookSignature(rawBody, signature, webhookSecret))) {
+            console.error("Invalid webhook signature rejected");
+            return new Response("Invalid signature", { status: 401 });
+          }
+
+          const payload = JSON.parse(rawBody) as {
+            event: string;
+            contains?: string[];
+            payload?: {
+              payment?: {
+                entity?: { id: string; amount: number; status: string; notes?: Record<string, string> };
+              };
+              subscription?: {
+                entity?: { id: string; status: string; notes?: Record<string, string> };
+              };
+            };
+          };
+
+          const eventId = `wh_${crypto.createHash("sha256").update(rawBody).digest("hex").slice(0, 16)}`;
+          const supabase = createServerSupabaseClient();
+
+          if (supabase) {
+            const { data: existing } = await supabase
+              .from("webhook_events")
+              .select("event_id")
+              .eq("provider", "razorpay")
+              .eq("event_id", eventId)
+              .maybeSingle();
+
+            if (existing) {
+              return new Response(JSON.stringify({ status: "already_processed", eventId }), {
+                headers: { "content-type": "application/json" },
+              });
+            }
+
+            await supabase.from("webhook_events").insert({
+              event_id: eventId,
+              provider: "razorpay",
+              event_type: payload.event,
+              payload: payload,
+              status: "processed",
+              processed: true,
+              processed_at: new Date().toISOString(),
+            });
+
+        // Handle Subscription Charging, Activation & Mandate Authorization
+        const isPaymentEvent =
+          payload.event === "subscription.charged" || payload.event === "payment.captured";
+        const isAuthEvent =
+          payload.event === "subscription.authenticated" ||
+          payload.event === "subscription.activated";
+
+        if (isPaymentEvent || isAuthEvent) {
           const payment = payload.payload?.payment?.entity;
           const sub = payload.payload?.subscription?.entity;
-          const custId = payment?.notes?.["customerId"] || sub?.notes?.["customerId"];
+          const subId = sub?.id || payment?.subscription_id;
+          let custId = payment?.notes?.["customerId"] || sub?.notes?.["customerId"];
 
-          if (payment && custId) {
+          // If not in notes, resolve by provider_subscription_id
+          if (!custId && subId) {
+            const { data: subRow } = await supabase
+              .from("subscriptions")
+              .select("customer_id")
+              .eq("provider_subscription_id", subId)
+              .limit(1);
+            if (subRow && subRow.length > 0) {
+              custId = subRow[0].customer_id;
+            }
+          }
+
+          // Resolve canonical customer UUID
+          if (custId) {
+            try {
+              const { data: matchedAcc } = await supabase
+                .from("accounts")
+                .select("customer_id")
+                .or(`id.eq.${custId},mobile.eq.${custId}`)
+                .maybeSingle();
+              if (matchedAcc?.customer_id) {
+                custId = matchedAcc.customer_id;
+              }
+            } catch {
+              // fallback
+            }
+          }
+
+          // Match or find subscription
+          let matchedSubId: string | null = null;
+          if (subId) {
+            const { data: subMatch } = await supabase
+              .from("subscriptions")
+              .select("id")
+              .eq("provider_subscription_id", subId)
+              .limit(1);
+            if (subMatch && subMatch.length > 0) {
+              matchedSubId = subMatch[0].id;
+            }
+          }
+
+          if (!matchedSubId && custId) {
+            const { data: subList } = await supabase
+              .from("subscriptions")
+              .select("id")
+              .eq("customer_id", custId)
+              .order("created_at", { ascending: false })
+              .limit(1);
+            if (subList && subList.length > 0) {
+              matchedSubId = subList[0].id;
+            }
+          }
+
+          const nowIso = new Date().toISOString();
+          const nextBilling = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+
+          if (matchedSubId) {
+            await supabase
+              .from("subscriptions")
+              .update({
+                status: "active",
+                provider_subscription_id: subId || null,
+                price_inr: 20,
+                plan_name: "Care Plus Membership",
+                activated_at: nowIso,
+                next_billing_at: nextBilling,
+                updated_at: nowIso,
+              })
+              .eq("id", matchedSubId);
+
+            if (custId) {
+              await supabase
+                .from("subscriptions")
+                .update({ status: "cancelled", updated_at: nowIso })
+                .eq("customer_id", custId)
+                .neq("id", matchedSubId)
+                .eq("status", "pending_auth");
+            }
+          }
+
+          if (isPaymentEvent && payment && custId) {
             const amountInr = Math.round((payment.amount || 2000) / 100);
             const { data: payRow } = await supabase
               .from("payments")
               .insert({
                 customer_id: custId,
+                subscription_id: matchedSubId,
                 amount_inr: amountInr,
                 purpose: "NR OPTICALS Care Plus Membership (₹20/mo)",
                 status: "paid",
@@ -2624,1049 +2765,1049 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         }
       }
 
-      return new Response(
-        JSON.stringify({ received: true, status: "processed", event: payload.event }),
-        {
-          headers: { "content-type": "application/json" },
-        },
-      );
-    } catch (err: unknown) {
-      console.error("Webhook processing error:", err);
-      return new Response(JSON.stringify({ error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
-
-  // 16. Authoritative Cloud Data Synchronization (/api/data/sync)
-  if (url.pathname === "/api/data/sync" && request.method === "GET") {
-    const session = await getAuthenticatedSession(request);
-    if (!session) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: "Unauthorized: Active session required for cloud sync",
-        }),
-        { status: 401, headers: { "content-type": "application/json" } },
-      );
-    }
-
-    const supabase = createServerSupabaseClient();
-    if (!supabase) {
-      return new Response(
-        JSON.stringify({
-          success: true,
-          role: session.role,
-          data: {
-            profiles: [],
-            accounts: [],
-            subscriptions: [],
-            payments: [],
-            visits: [],
-            prescriptions: [],
-            appointments: [],
-            purchases: [],
-            auditLogs: [],
-            shopSettings: null,
-            offers: [],
-            videos: [],
-            platformSettings: null,
-          },
-        }),
-        { headers: { "content-type": "application/json" } },
-      );
-    }
-
-    try {
-      if (session.role === "admin" || session.role === "master_admin") {
-        const [
-          resProfiles,
-          resAccounts,
-          resSubs,
-          resPayments,
-          resVisits,
-          resPrescriptions,
-          resAppointments,
-          resPurchases,
-          resAuditLogs,
-          resShopSettings,
-          resOffers,
-          resVideos,
-        ] = await Promise.all([
-          supabase.from("profiles").select("*").order("created_at", { ascending: false }),
-          supabase
-            .from("accounts")
-            .select(
-              "id, mobile, name, role, status, must_change_pin, failed_attempts, locked_until, created_at, updated_at",
-            )
-            .order("created_at", { ascending: false }),
-          supabase.from("subscriptions").select("*"),
-          supabase.from("payments").select("*").order("created_at", { ascending: false }),
-          supabase.from("visits").select("*").order("visit_date", { ascending: false }),
-          supabase
-            .from("prescriptions")
-            .select("*")
-            .order("prescription_date", { ascending: false }),
-          supabase.from("appointments").select("*").order("appointment_date", { ascending: false }),
-          supabase.from("purchases").select("*").order("purchase_date", { ascending: false }),
-          supabase
-            .from("audit_logs")
-            .select("*")
-            .order("created_at", { ascending: false })
-            .limit(100),
-          supabase.from("shop_settings").select("*").maybeSingle(),
-          supabase.from("offers").select("*"),
-          supabase.from("videos").select("*"),
-        ]);
-        const adminFailed = [
-          resProfiles, resAccounts, resSubs, resPayments, resVisits, resPrescriptions,
-          resAppointments, resPurchases, resAuditLogs, resShopSettings, resOffers, resVideos,
-        ].find((r) => r.error);
-        if (adminFailed?.error) {
-          console.error("Cloud data sync query error:", adminFailed.error);
-          return json({ success: false, error: "Could not load shop records. Please retry." }, 500);
-        }
-
-        return new Response(
-          JSON.stringify({
-            success: true,
-            role: session.role,
-            data: {
-              profiles: resProfiles.data || [],
-              accounts: resAccounts.data || [],
-              subscriptions: resSubs.data || [],
-              payments: resPayments.data || [],
-              visits: resVisits.data || [],
-              prescriptions: resPrescriptions.data || [],
-              appointments: resAppointments.data || [],
-              purchases: resPurchases.data || [],
-              auditLogs: resAuditLogs.data || [],
-              shopSettings: resShopSettings.data || null,
-              offers: resOffers.data || [],
-              videos: resVideos.data || [],
-              platformSettings: null,
-            },
-          }),
-          { headers: { "content-type": "application/json" } },
-        );
-      } else {
-        // Customer session: scoped strictly to session.customerId
-        const custId = session.customerId;
-        const [
-          resProfiles,
-          resSubs,
-          resPayments,
-          resVisits,
-          resPrescriptions,
-          resAppointments,
-          resPurchases,
-          resShopSettings,
-          resOffers,
-          resVideos,
-        ] = await Promise.all([
-          custId
-            ? supabase.from("profiles").select("*").eq("id", custId)
-            : Promise.resolve({ data: [] }),
-          custId
-            ? supabase.from("subscriptions").select("*").eq("customer_id", custId)
-            : Promise.resolve({ data: [] }),
-          custId
-            ? supabase
-              .from("payments")
-              .select("*")
-              .eq("customer_id", custId)
-              .order("created_at", { ascending: false })
-            : Promise.resolve({ data: [] }),
-          custId
-            ? supabase
-              .from("visits")
-              .select("*")
-              .eq("customer_id", custId)
-              .order("visit_date", { ascending: false })
-            : Promise.resolve({ data: [] }),
-          custId
-            ? supabase
-              .from("prescriptions")
-              .select("*")
-              .eq("customer_id", custId)
-              .order("prescription_date", { ascending: false })
-            : Promise.resolve({ data: [] }),
-          custId
-            ? supabase
-              .from("appointments")
-              .select("*")
-              .eq("customer_id", custId)
-              .order("appointment_date", { ascending: false })
-            : Promise.resolve({ data: [] }),
-          custId
-            ? supabase
-              .from("purchases")
-              .select("*")
-              .eq("customer_id", custId)
-              .order("purchase_date", { ascending: false })
-            : Promise.resolve({ data: [] }),
-          supabase.from("shop_settings").select("*").maybeSingle(),
-          supabase.from("offers").select("*"),
-          supabase.from("videos").select("*"),
-        ]);
-        const customerFailed = [
-          resProfiles, resSubs, resPayments, resVisits, resPrescriptions,
-          resAppointments, resPurchases, resShopSettings, resOffers, resVideos,
-        ].find((r) => (r as { error?: unknown }).error);
-        if ((customerFailed as { error?: unknown } | undefined)?.error) {
-          console.error("Cloud data sync query error:", (customerFailed as { error?: unknown }).error);
-          return json({ success: false, error: "Could not load your records. Please retry." }, 500);
-        }
-
-        return new Response(
-          JSON.stringify({
-            success: true,
-            role: "customer",
-            data: {
-              profiles: resProfiles.data || [],
-              subscriptions: resSubs.data || [],
-              payments: resPayments.data || [],
-              visits: resVisits.data || [],
-              prescriptions: resPrescriptions.data || [],
-              appointments: resAppointments.data || [],
-              purchases: resPurchases.data || [],
-              shopSettings: resShopSettings.data || null,
-              offers: resOffers.data || [],
-              videos: resVideos.data || [],
-            },
-          }),
-          { headers: { "content-type": "application/json" } },
-        );
-      }
-    } catch (err: unknown) {
-      console.error("Cloud data sync error:", err);
-      return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
-
-  // 17. Server-Authoritative Customer Management (/api/customers)
-  if (url.pathname === "/api/customers" && request.method === "POST") {
-    const session = await getAuthenticatedSession(request);
-    if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: "Forbidden: Admin or Master Admin privilege required",
-        }),
-        { status: 403, headers: { "content-type": "application/json" } },
-      );
-    }
-
-    try {
-      const body = await request.json();
-      const name = String(body.name || "").trim();
-      const rawPhone = String(body.phone || body.mobile || "").replace(/\D/g, "");
-      const phone = rawPhone.length >= 10 ? rawPhone.slice(-10) : rawPhone;
-
-      if (!name || phone.length !== 10) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: "Valid customer name and 10-digit mobile number are required",
-          }),
-          { status: 400, headers: { "content-type": "application/json" } },
-        );
-      }
-
-      const supabase = createServerSupabaseClient();
-      const { data: mobileClash, error: clashErr } = await supabase
-        .from("accounts")
-        .select("id")
-        .eq("mobile", phone)
-        .limit(1);
-      if (clashErr) return json({ success: false, error: clashErr.message }, 500);
-      if (mobileClash && mobileClash.length > 0) {
-        return json(
-          {
-            success: false,
-            error: `Mobile number ${phone} is already registered. Search for the existing customer instead.`,
-          },
-          409,
-        );
-      }
-      const customerId =
-        typeof body.id === "string" && /^[0-9a-f-]{36}$/i.test(body.id)
-          ? body.id
-          : crypto.randomUUID();
-      const email =
-        body.email && String(body.email).includes("@")
-          ? String(body.email).trim()
-          : `${phone}@opticare.local`;
-      const age =
-        body.age !== undefined && body.age !== null && String(body.age).trim() !== "" && !isNaN(Number(body.age))
-          ? Number(body.age)
-          : null;
-      const city = String(body.city || "Hyderabad").trim();
-      const address = body.address ? String(body.address).trim() : null;
-      const notes = body.notes ? String(body.notes).trim() : null;
-
-      const profileRow = {
-        id: customerId,
-        name,
-        phone,
-        age,
-        email,
-        city,
-        address,
-        notes,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
-
-      const subId = crypto.randomUUID ? crypto.randomUUID() : `sub_${Date.now()}`;
-      const subPrice = Number(body.membershipPrice || 20);
-      const subRow = {
-        id: subId,
-        customer_id: customerId,
-        status: "pending_auth",
-        started_at: new Date().toISOString().slice(0, 10),
-        next_billing_at: new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().slice(0, 10),
-        price_inr: subPrice,
-        plan_name: "Care Plus Membership",
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
-
-      if (supabase) {
-        const { error: profErr } = await supabase.from("profiles").insert(profileRow);
-        if (profErr) {
-          console.error("Supabase insert profile error:", profErr);
-          return new Response(JSON.stringify({ success: false, error: profErr.message }), {
-            status: 500,
-            headers: { "content-type": "application/json" },
-          });
-        }
-
-        // Create the customer's sign-in account (no PIN yet: the customer sets one through the
-        // activation QR, or the shop sets one with "Reset PIN").
-        const { error: accErr } = await supabase.from("accounts").insert({
-          id: customerId,
-          customer_id: customerId,
-          mobile: phone,
-          name,
-          role: "customer",
-          must_change_pin: false,
-          failed_attempts: 0,
-          status: "active",
-        });
-        if (accErr) {
-          await supabase.from("profiles").delete().eq("id", customerId);
-          return json({ success: false, error: accErr.message }, 400);
-        }
-
-        const { error: subErr } = await supabase.from("subscriptions").insert(subRow);
-        if (subErr) {
-          await supabase.from("accounts").delete().eq("id", customerId);
-          await supabase.from("profiles").delete().eq("id", customerId);
-          return json({ success: false, error: subErr.message }, 400);
-        }
-
-        // Audit log
-        await supabase.from("audit_logs").insert({
-          actor: session.accountId,
-          actor_role: session.role,
-          action: `Customer registered: ${name}`,
-          target_customer_id: customerId,
-          details: `Registered with mobile ${phone}`,
-          created_at: new Date().toISOString(),
-        });
-      }
-
-      return new Response(
-        JSON.stringify({
-          success: true,
-          id: customerId,
-          profile: profileRow,
-          subscription: subRow,
-        }),
-        { headers: { "content-type": "application/json" } },
-      );
-    } catch (err: unknown) {
-      console.error("Add customer error:", err);
-      return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
-
-  // PATCH or DELETE /api/customers/:id
-  if (
-    url.pathname.startsWith("/api/customers/") &&
-    (request.method === "PATCH" || request.method === "DELETE")
-  ) {
-    const session = await getAuthenticatedSession(request);
-    const targetCustomerId = url.pathname.slice("/api/customers/".length).trim();
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetCustomerId)) {
-      return json({ success: false, error: "Invalid customer reference" }, 400);
-    }
-
-    if (!session) {
-      return new Response(JSON.stringify({ success: false, error: "Unauthorized" }), {
-        status: 401,
-        headers: { "content-type": "application/json" },
-      });
-    }
-
-    const isAdmin = session.role === "admin" || session.role === "master_admin";
-    const isOwner = session.role === "customer" && session.customerId === targetCustomerId;
-
-    if (!isAdmin && !isOwner) {
-      return new Response(JSON.stringify({ success: false, error: "Forbidden" }), {
-        status: 403,
-        headers: { "content-type": "application/json" },
-      });
-    }
-
-    const supabase = createServerSupabaseClient();
-
-    if (request.method === "DELETE") {
-      if (!isAdmin) {
-        return new Response(
-          JSON.stringify({ success: false, error: "Forbidden: Admin required to delete customer" }),
-          {
-            status: 403,
-            headers: { "content-type": "application/json" },
-          },
-        );
-      }
-
-      if (supabase) {
-        const { data: linkedAccounts, error: findErr } = await supabase
-          .from("accounts")
-          .select("id, role, auth_user_id")
-          .or(`id.eq.${targetCustomerId},customer_id.eq.${targetCustomerId}`);
-        if (findErr) return json({ success: false, error: findErr.message }, 500);
-        if ((linkedAccounts || []).some((a: { role: string }) => a.role !== "customer")) {
-          return json(
-            { success: false, error: "This record belongs to a staff account and cannot be deleted here." },
-            400,
-          );
-        }
-        // Visits, prescriptions, payments, subscriptions and appointments are removed with the profile.
-        const { error: profDelErr } = await supabase
-          .from("profiles")
-          .delete()
-          .eq("id", targetCustomerId);
-        if (profDelErr) return json({ success: false, error: profDelErr.message }, 500);
-        for (const acc of (linkedAccounts || []) as { id: string; auth_user_id: string | null }[]) {
-          const { error: accDelErr } = await supabase.from("accounts").delete().eq("id", acc.id);
-          if (accDelErr) return json({ success: false, error: accDelErr.message }, 500);
-          if (acc.auth_user_id) await supabase.auth.admin.deleteUser(acc.auth_user_id);
-        }
-
-        await supabase.from("audit_logs").insert({
-          actor: session.accountId,
-          actor_role: session.role,
-          action: `Customer deleted: ${targetCustomerId}`,
-          target_customer_id: targetCustomerId,
-          created_at: new Date().toISOString(),
-        });
-      }
-
-      return new Response(JSON.stringify({ success: true }), {
-        headers: { "content-type": "application/json" },
-      });
-    }
-
-    if (request.method === "PATCH") {
-      try {
-        const body = await request.json();
-        const updateData: Record<string, unknown> = {
-          updated_at: new Date().toISOString(),
-        };
-        let newPhone: string | null = null;
-        if (body.name !== undefined) {
-          const n = String(body.name).trim().slice(0, 120);
-          if (!n) return json({ success: false, error: "Name is required" }, 400);
-          updateData["name"] = n;
-        }
-        if (body.phone !== undefined) {
-          const digits = String(body.phone).replace(/\D/g, "").slice(-10);
-          if (digits.length !== 10) {
-            return json({ success: false, error: "A valid 10-digit mobile number is required" }, 400);
+              return new Response(
+                JSON.stringify({ received: true, status: "processed", event: payload.event }),
+                {
+                  headers: { "content-type": "application/json" },
+                },
+              );
+            } catch (err: unknown) {
+              console.error("Webhook processing error:", err);
+              return new Response(JSON.stringify({ error: (err as Error).message }), {
+                status: 500,
+                headers: { "content-type": "application/json" },
+              });
+            }
           }
-          const { data: current } = await supabase
-            .from("profiles")
-            .select("phone")
-            .eq("id", targetCustomerId)
-            .maybeSingle();
-          if (current && String(current.phone).replace(/\D/g, "").slice(-10) !== digits) {
-            // The mobile number is the customer's sign-in ID: only the shop may change it.
-            if (!isAdmin) {
-              return json(
-                { success: false, error: "Please ask the store to change your mobile number." },
-                403,
+
+          // 16. Authoritative Cloud Data Synchronization (/api/data/sync)
+          if (url.pathname === "/api/data/sync" && request.method === "GET") {
+            const session = await getAuthenticatedSession(request);
+            if (!session) {
+              return new Response(
+                JSON.stringify({
+                  success: false,
+                  error: "Unauthorized: Active session required for cloud sync",
+                }),
+                { status: 401, headers: { "content-type": "application/json" } },
               );
             }
-            const { data: clash } = await supabase
-              .from("accounts")
-              .select("id")
-              .eq("mobile", digits)
-              .neq("id", targetCustomerId)
-              .neq("customer_id", targetCustomerId)
-              .limit(1);
-            if (clash && clash.length > 0) {
-              return json(
-                { success: false, error: `Mobile ${digits} is already registered to another account.` },
-                409,
+
+            const supabase = createServerSupabaseClient();
+            if (!supabase) {
+              return new Response(
+                JSON.stringify({
+                  success: true,
+                  role: session.role,
+                  data: {
+                    profiles: [],
+                    accounts: [],
+                    subscriptions: [],
+                    payments: [],
+                    visits: [],
+                    prescriptions: [],
+                    appointments: [],
+                    purchases: [],
+                    auditLogs: [],
+                    shopSettings: null,
+                    offers: [],
+                    videos: [],
+                    platformSettings: null,
+                  },
+                }),
+                { headers: { "content-type": "application/json" } },
               );
             }
-            newPhone = digits;
+
+            try {
+              if (session.role === "admin" || session.role === "master_admin") {
+                const [
+                  resProfiles,
+                  resAccounts,
+                  resSubs,
+                  resPayments,
+                  resVisits,
+                  resPrescriptions,
+                  resAppointments,
+                  resPurchases,
+                  resAuditLogs,
+                  resShopSettings,
+                  resOffers,
+                  resVideos,
+                ] = await Promise.all([
+                  supabase.from("profiles").select("*").order("created_at", { ascending: false }),
+                  supabase
+                    .from("accounts")
+                    .select(
+                      "id, mobile, name, role, status, must_change_pin, failed_attempts, locked_until, created_at, updated_at",
+                    )
+                    .order("created_at", { ascending: false }),
+                  supabase.from("subscriptions").select("*"),
+                  supabase.from("payments").select("*").order("created_at", { ascending: false }),
+                  supabase.from("visits").select("*").order("visit_date", { ascending: false }),
+                  supabase
+                    .from("prescriptions")
+                    .select("*")
+                    .order("prescription_date", { ascending: false }),
+                  supabase.from("appointments").select("*").order("appointment_date", { ascending: false }),
+                  supabase.from("purchases").select("*").order("purchase_date", { ascending: false }),
+                  supabase
+                    .from("audit_logs")
+                    .select("*")
+                    .order("created_at", { ascending: false })
+                    .limit(100),
+                  supabase.from("shop_settings").select("*").maybeSingle(),
+                  supabase.from("offers").select("*"),
+                  supabase.from("videos").select("*"),
+                ]);
+                const adminFailed = [
+                  resProfiles, resAccounts, resSubs, resPayments, resVisits, resPrescriptions,
+                  resAppointments, resPurchases, resAuditLogs, resShopSettings, resOffers, resVideos,
+                ].find((r) => r.error);
+                if (adminFailed?.error) {
+                  console.error("Cloud data sync query error:", adminFailed.error);
+                  return json({ success: false, error: "Could not load shop records. Please retry." }, 500);
+                }
+
+                return new Response(
+                  JSON.stringify({
+                    success: true,
+                    role: session.role,
+                    data: {
+                      profiles: resProfiles.data || [],
+                      accounts: resAccounts.data || [],
+                      subscriptions: resSubs.data || [],
+                      payments: resPayments.data || [],
+                      visits: resVisits.data || [],
+                      prescriptions: resPrescriptions.data || [],
+                      appointments: resAppointments.data || [],
+                      purchases: resPurchases.data || [],
+                      auditLogs: resAuditLogs.data || [],
+                      shopSettings: resShopSettings.data || null,
+                      offers: resOffers.data || [],
+                      videos: resVideos.data || [],
+                      platformSettings: null,
+                    },
+                  }),
+                  { headers: { "content-type": "application/json" } },
+                );
+              } else {
+                // Customer session: scoped strictly to session.customerId
+                const custId = session.customerId;
+                const [
+                  resProfiles,
+                  resSubs,
+                  resPayments,
+                  resVisits,
+                  resPrescriptions,
+                  resAppointments,
+                  resPurchases,
+                  resShopSettings,
+                  resOffers,
+                  resVideos,
+                ] = await Promise.all([
+                  custId
+                    ? supabase.from("profiles").select("*").eq("id", custId)
+                    : Promise.resolve({ data: [] }),
+                  custId
+                    ? supabase.from("subscriptions").select("*").eq("customer_id", custId)
+                    : Promise.resolve({ data: [] }),
+                  custId
+                    ? supabase
+                      .from("payments")
+                      .select("*")
+                      .eq("customer_id", custId)
+                      .order("created_at", { ascending: false })
+                    : Promise.resolve({ data: [] }),
+                  custId
+                    ? supabase
+                      .from("visits")
+                      .select("*")
+                      .eq("customer_id", custId)
+                      .order("visit_date", { ascending: false })
+                    : Promise.resolve({ data: [] }),
+                  custId
+                    ? supabase
+                      .from("prescriptions")
+                      .select("*")
+                      .eq("customer_id", custId)
+                      .order("prescription_date", { ascending: false })
+                    : Promise.resolve({ data: [] }),
+                  custId
+                    ? supabase
+                      .from("appointments")
+                      .select("*")
+                      .eq("customer_id", custId)
+                      .order("appointment_date", { ascending: false })
+                    : Promise.resolve({ data: [] }),
+                  custId
+                    ? supabase
+                      .from("purchases")
+                      .select("*")
+                      .eq("customer_id", custId)
+                      .order("purchase_date", { ascending: false })
+                    : Promise.resolve({ data: [] }),
+                  supabase.from("shop_settings").select("*").maybeSingle(),
+                  supabase.from("offers").select("*"),
+                  supabase.from("videos").select("*"),
+                ]);
+                const customerFailed = [
+                  resProfiles, resSubs, resPayments, resVisits, resPrescriptions,
+                  resAppointments, resPurchases, resShopSettings, resOffers, resVideos,
+                ].find((r) => (r as { error?: unknown }).error);
+                if ((customerFailed as { error?: unknown } | undefined)?.error) {
+                  console.error("Cloud data sync query error:", (customerFailed as { error?: unknown }).error);
+                  return json({ success: false, error: "Could not load your records. Please retry." }, 500);
+                }
+
+                return new Response(
+                  JSON.stringify({
+                    success: true,
+                    role: "customer",
+                    data: {
+                      profiles: resProfiles.data || [],
+                      subscriptions: resSubs.data || [],
+                      payments: resPayments.data || [],
+                      visits: resVisits.data || [],
+                      prescriptions: resPrescriptions.data || [],
+                      appointments: resAppointments.data || [],
+                      purchases: resPurchases.data || [],
+                      shopSettings: resShopSettings.data || null,
+                      offers: resOffers.data || [],
+                      videos: resVideos.data || [],
+                    },
+                  }),
+                  { headers: { "content-type": "application/json" } },
+                );
+              }
+            } catch (err: unknown) {
+              console.error("Cloud data sync error:", err);
+              return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
+                status: 500,
+                headers: { "content-type": "application/json" },
+              });
+            }
           }
-          updateData["phone"] = digits;
-        }
-        if (body.age !== undefined) {
-          const parsedAge = body.age === "" || body.age === null ? null : Number(body.age);
-          updateData["age"] = isNaN(parsedAge as number) ? null : parsedAge;
-        }
-        if (body.email !== undefined) updateData["email"] = String(body.email).trim();
-        if (body.city !== undefined) updateData["city"] = String(body.city).trim();
-        if (body.address !== undefined) updateData["address"] = String(body.address).trim();
-        if (body.notes !== undefined) updateData["notes"] = String(body.notes).trim();
 
-        if (supabase) {
-          const { error: updateErr } = await supabase
-            .from("profiles")
-            .update(updateData)
-            .eq("id", targetCustomerId);
-          if (updateErr) throw updateErr;
+          // 17. Server-Authoritative Customer Management (/api/customers)
+          if (url.pathname === "/api/customers" && request.method === "POST") {
+            const session = await getAuthenticatedSession(request);
+            if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
+              return new Response(
+                JSON.stringify({
+                  success: false,
+                  error: "Forbidden: Admin or Master Admin privilege required",
+                }),
+                { status: 403, headers: { "content-type": "application/json" } },
+              );
+            }
 
-          if (updateData["name"] !== undefined || newPhone) {
-            const accUpdate: Record<string, unknown> = { updated_at: new Date().toISOString() };
-            if (updateData["name"] !== undefined) accUpdate["name"] = updateData["name"];
-            if (newPhone) accUpdate["mobile"] = newPhone;
-            const { error: accErr } = await supabase
-              .from("accounts")
-              .update(accUpdate)
-              .or(`id.eq.${targetCustomerId},customer_id.eq.${targetCustomerId}`)
-              .eq("role", "customer");
-            if (accErr) throw accErr;
+            try {
+              const body = await request.json();
+              const name = String(body.name || "").trim();
+              const rawPhone = String(body.phone || body.mobile || "").replace(/\D/g, "");
+              const phone = rawPhone.length >= 10 ? rawPhone.slice(-10) : rawPhone;
+
+              if (!name || phone.length !== 10) {
+                return new Response(
+                  JSON.stringify({
+                    success: false,
+                    error: "Valid customer name and 10-digit mobile number are required",
+                  }),
+                  { status: 400, headers: { "content-type": "application/json" } },
+                );
+              }
+
+              const supabase = createServerSupabaseClient();
+              const { data: mobileClash, error: clashErr } = await supabase
+                .from("accounts")
+                .select("id")
+                .eq("mobile", phone)
+                .limit(1);
+              if (clashErr) return json({ success: false, error: clashErr.message }, 500);
+              if (mobileClash && mobileClash.length > 0) {
+                return json(
+                  {
+                    success: false,
+                    error: `Mobile number ${phone} is already registered. Search for the existing customer instead.`,
+                  },
+                  409,
+                );
+              }
+              const customerId =
+                typeof body.id === "string" && /^[0-9a-f-]{36}$/i.test(body.id)
+                  ? body.id
+                  : crypto.randomUUID();
+              const email =
+                body.email && String(body.email).includes("@")
+                  ? String(body.email).trim()
+                  : `${phone}@opticare.local`;
+              const age =
+                body.age !== undefined && body.age !== null && String(body.age).trim() !== "" && !isNaN(Number(body.age))
+                  ? Number(body.age)
+                  : null;
+              const city = String(body.city || "Hyderabad").trim();
+              const address = body.address ? String(body.address).trim() : null;
+              const notes = body.notes ? String(body.notes).trim() : null;
+
+              const profileRow = {
+                id: customerId,
+                name,
+                phone,
+                age,
+                email,
+                city,
+                address,
+                notes,
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+              };
+
+              const subId = crypto.randomUUID ? crypto.randomUUID() : `sub_${Date.now()}`;
+              const subPrice = Number(body.membershipPrice || 20);
+              const subRow = {
+                id: subId,
+                customer_id: customerId,
+                status: "pending_auth",
+                started_at: new Date().toISOString().slice(0, 10),
+                next_billing_at: new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().slice(0, 10),
+                price_inr: subPrice,
+                plan_name: "Care Plus Membership",
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+              };
+
+              if (supabase) {
+                const { error: profErr } = await supabase.from("profiles").insert(profileRow);
+                if (profErr) {
+                  console.error("Supabase insert profile error:", profErr);
+                  return new Response(JSON.stringify({ success: false, error: profErr.message }), {
+                    status: 500,
+                    headers: { "content-type": "application/json" },
+                  });
+                }
+
+                // Create the customer's sign-in account (no PIN yet: the customer sets one through the
+                // activation QR, or the shop sets one with "Reset PIN").
+                const { error: accErr } = await supabase.from("accounts").insert({
+                  id: customerId,
+                  customer_id: customerId,
+                  mobile: phone,
+                  name,
+                  role: "customer",
+                  must_change_pin: false,
+                  failed_attempts: 0,
+                  status: "active",
+                });
+                if (accErr) {
+                  await supabase.from("profiles").delete().eq("id", customerId);
+                  return json({ success: false, error: accErr.message }, 400);
+                }
+
+                const { error: subErr } = await supabase.from("subscriptions").insert(subRow);
+                if (subErr) {
+                  await supabase.from("accounts").delete().eq("id", customerId);
+                  await supabase.from("profiles").delete().eq("id", customerId);
+                  return json({ success: false, error: subErr.message }, 400);
+                }
+
+                // Audit log
+                await supabase.from("audit_logs").insert({
+                  actor: session.accountId,
+                  actor_role: session.role,
+                  action: `Customer registered: ${name}`,
+                  target_customer_id: customerId,
+                  details: `Registered with mobile ${phone}`,
+                  created_at: new Date().toISOString(),
+                });
+              }
+
+              return new Response(
+                JSON.stringify({
+                  success: true,
+                  id: customerId,
+                  profile: profileRow,
+                  subscription: subRow,
+                }),
+                { headers: { "content-type": "application/json" } },
+              );
+            } catch (err: unknown) {
+              console.error("Add customer error:", err);
+              return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
+                status: 500,
+                headers: { "content-type": "application/json" },
+              });
+            }
           }
-        }
 
-        return new Response(JSON.stringify({ success: true }), {
-          headers: { "content-type": "application/json" },
-        });
-      } catch (err: unknown) {
-        return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
-          status: 500,
-          headers: { "content-type": "application/json" },
-        });
-      }
-    }
-  }
+          // PATCH or DELETE /api/customers/:id
+          if (
+            url.pathname.startsWith("/api/customers/") &&
+            (request.method === "PATCH" || request.method === "DELETE")
+          ) {
+            const session = await getAuthenticatedSession(request);
+            const targetCustomerId = url.pathname.slice("/api/customers/".length).trim();
+            if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetCustomerId)) {
+              return json({ success: false, error: "Invalid customer reference" }, 400);
+            }
 
-  // 18. Server-Side Clinical Record Ingestion (/api/prescriptions, /api/visits, /api/appointments, /api/audit-logs)
-  if (url.pathname === "/api/prescriptions" && request.method === "POST") {
-    const session = await getAuthenticatedSession(request);
-    if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
-      return new Response(JSON.stringify({ success: false, error: "Forbidden: Admin required" }), {
-        status: 403,
-        headers: { "content-type": "application/json" },
-      });
-    }
-    try {
-      const body = await request.json();
-      const supabase = createServerSupabaseClient();
-      const id = body.id || (crypto.randomUUID ? crypto.randomUUID() : `rx_${Date.now()}`);
-      const row = {
-        id,
-        customer_id: body.customerId,
-        prescription_date: body.date || new Date().toISOString().slice(0, 10),
-        optometrist: body.prescribingOptometrist || "Staff Optometrist",
-        prescribing_optometrist: body.prescribingOptometrist || "Staff Optometrist",
-        right_sph: body.right?.sph ?? 0,
-        right_cyl: body.right?.cyl ?? 0,
-        right_axis: body.right?.axis ?? 0,
-        right_add: body.nearAdd ?? 0,
-        od_sph: body.right?.sph ?? 0,
-        od_cyl: body.right?.cyl ?? 0,
-        od_axis: body.right?.axis ?? 0,
-        left_sph: body.left?.sph ?? 0,
-        left_cyl: body.left?.cyl ?? 0,
-        left_axis: body.left?.axis ?? 0,
-        left_add: body.nearAdd ?? 0,
-        os_sph: body.left?.sph ?? 0,
-        os_cyl: body.left?.cyl ?? 0,
-        os_axis: body.left?.axis ?? 0,
-        pd: body.pd ?? 63,
-        pd_mm: body.pd ?? 63,
-        notes: body.notes || "",
-        created_at: new Date().toISOString(),
-      };
-      if (supabase) {
-        const { error } = await supabase.from("prescriptions").insert(row);
-        if (error) throw error;
-        await supabase.from("audit_logs").insert({
-          actor: session.accountId,
-          actor_role: session.role,
-          action: "Prescription recorded",
-          target_customer_id: body.customerId,
-          created_at: new Date().toISOString(),
-        });
-      }
-      return new Response(JSON.stringify({ success: true, id }), {
-        headers: { "content-type": "application/json" },
-      });
-    } catch (err: unknown) {
-      return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
+            if (!session) {
+              return new Response(JSON.stringify({ success: false, error: "Unauthorized" }), {
+                status: 401,
+                headers: { "content-type": "application/json" },
+              });
+            }
 
-  if (url.pathname === "/api/visits" && request.method === "POST") {
-    const session = await getAuthenticatedSession(request);
-    if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
-      return new Response(JSON.stringify({ success: false, error: "Forbidden: Admin required" }), {
-        status: 403,
-        headers: { "content-type": "application/json" },
-      });
-    }
-    try {
-      const body = await request.json();
-      const supabase = createServerSupabaseClient();
-      const id = body.id || (crypto.randomUUID ? crypto.randomUUID() : `vst_${Date.now()}`);
-      const row = {
-        id,
-        customer_id: body.customerId,
-        visit_date: body.date || new Date().toISOString().slice(0, 10),
-        visit_type: body.type || "Eye Examination",
-        notes: body.notes || "",
-        staff: body.staff || "Staff Optometrist",
-        summary: body.notes || "",
-        optometrist: body.staff || "Staff Optometrist",
-        created_at: new Date().toISOString(),
-      };
-      if (supabase) {
-        const { error } = await supabase.from("visits").insert(row);
-        if (error) throw error;
-        await supabase.from("audit_logs").insert({
-          actor: session.accountId,
-          actor_role: session.role,
-          action: `Eye visit recorded: ${body.type}`,
-          target_customer_id: body.customerId,
-          created_at: new Date().toISOString(),
-        });
-      }
-      return new Response(JSON.stringify({ success: true, id }), {
-        headers: { "content-type": "application/json" },
-      });
-    } catch (err: unknown) {
-      return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
+            const isAdmin = session.role === "admin" || session.role === "master_admin";
+            const isOwner = session.role === "customer" && session.customerId === targetCustomerId;
 
-  if (url.pathname === "/api/appointments" && request.method === "POST") {
-    const session = await getAuthenticatedSession(request);
-    if (!session) {
-      return new Response(JSON.stringify({ success: false, error: "Unauthorized" }), {
-        status: 401,
-        headers: { "content-type": "application/json" },
-      });
-    }
-    try {
-      const body = await request.json();
-      const targetCustomerId = body.customerId || session.customerId;
-      if (session.role === "customer" && session.customerId !== targetCustomerId) {
-        return new Response(JSON.stringify({ success: false, error: "Forbidden" }), {
-          status: 403,
-          headers: { "content-type": "application/json" },
-        });
-      }
-      const supabase = createServerSupabaseClient();
-      const id = body.id || (crypto.randomUUID ? crypto.randomUUID() : `appt_${Date.now()}`);
-      const row = {
-        id,
-        customer_id: targetCustomerId,
-        appointment_date: body.date || new Date().toISOString().slice(0, 10),
-        appointment_time: String(body.timeSlot || body.time || "10:00 AM").slice(0, 40),
-        purpose: String(body.type || body.purpose || "Comprehensive Eye Test").slice(0, 120),
-        status: ["scheduled", "completed", "cancelled"].includes(body.status)
-          ? body.status
-          : "scheduled",
-        ...(body.staff ? { staff: String(body.staff).slice(0, 120) } : {}),
-        created_at: new Date().toISOString(),
-      };
-      if (supabase) {
-        const { error } = await supabase.from("appointments").insert(row);
-        if (error) throw error;
-        await supabase.from("audit_logs").insert({
-          actor: session.accountId,
-          actor_role: session.role,
-          action: `Appointment scheduled: ${body.date} ${body.timeSlot}`,
-          target_customer_id: targetCustomerId,
-          created_at: new Date().toISOString(),
-        });
-      }
-      return new Response(JSON.stringify({ success: true, id }), {
-        headers: { "content-type": "application/json" },
-      });
-    } catch (err: unknown) {
-      return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
+            if (!isAdmin && !isOwner) {
+              return new Response(JSON.stringify({ success: false, error: "Forbidden" }), {
+                status: 403,
+                headers: { "content-type": "application/json" },
+              });
+            }
 
-  // Public: eye-checkup request from the Contact page (no sign-in; validated and rate limited)
-  if (url.pathname === "/api/checkup-requests" && request.method === "POST") {
-    if (!checkRateLimit(`checkup_${getClientIp(request)}`, 5, 10 * 60_000)) {
-      return json({ success: false, error: "Too many requests. Please call or WhatsApp the store." }, 429);
-    }
-    try {
-      const body = (await request.json()) as {
-        name?: string;
-        phone?: string;
-        preferredTime?: string;
-        notes?: string;
-      };
-      const name = String(body.name || "").trim().slice(0, 120);
-      const phone = String(body.phone || "").replace(/\D/g, "").slice(-10);
-      if (name.length < 2) return json({ success: false, error: "Please enter your name" }, 400);
-      if (phone.length !== 10) {
-        return json({ success: false, error: "Please enter a 10-digit mobile number" }, 400);
-      }
-      const session = await getAuthenticatedSession(request);
-      const { error } = await createServerSupabaseClient()
-        .from("checkup_requests")
-        .insert({
-          name,
-          phone,
-          preferred_time: String(body.preferredTime || "").trim().slice(0, 40) || null,
-          notes: String(body.notes || "").trim().slice(0, 500) || null,
-          customer_id: session?.role === "customer" && session.customerId ? session.customerId : null,
-        });
-      if (error) return json({ success: false, error: "Could not save your request. Please try again." }, 500);
-      return json({ success: true });
-    } catch {
-      return json({ success: false, error: "Could not save your request. Please try again." }, 500);
-    }
-  }
+            const supabase = createServerSupabaseClient();
 
-  if (url.pathname === "/api/audit-logs" && request.method === "POST") {
-    const session = await getAuthenticatedSession(request);
-    if (!session) return json({ success: false, error: "Unauthorized" }, 401);
-    try {
-      const body = await request.json();
-      const supabase = createServerSupabaseClient();
-      if (supabase) {
-        await supabase.from("audit_logs").insert({
-          actor: String(body.actor || session.accountId).slice(0, 120),
-          actor_role: session.role,
-          action: String(body.action || "").slice(0, 200),
-          target_customer_id: body.targetCustomerId || null,
-          details: body.details ? String(body.details).slice(0, 500) : null,
-          created_at: new Date().toISOString(),
-        });
-      }
-      return new Response(JSON.stringify({ success: true }), {
-        headers: { "content-type": "application/json" },
-      });
-    } catch (err: unknown) {
-      return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
+            if (request.method === "DELETE") {
+              if (!isAdmin) {
+                return new Response(
+                  JSON.stringify({ success: false, error: "Forbidden: Admin required to delete customer" }),
+                  {
+                    status: 403,
+                    headers: { "content-type": "application/json" },
+                  },
+                );
+              }
 
-  // --- Offers Management API ---
-  if (url.pathname === "/api/admin/offers") {
-    if (request.method === "GET") {
-      try {
-        const session = await getAuthenticatedSession(request);
-        const supabase = createServerSupabaseClient();
-        let query = supabase.from("offers").select("*").order("created_at", { ascending: false });
-        if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
-          query = query.eq("is_active", true);
-        }
-        const { data, error } = await query;
-        if (error) return json({ success: false, error: error.message }, 500);
-        return json({ success: true, offers: data || [] });
-      } catch (err: any) {
-        return json({ success: false, error: err.message }, 500);
-      }
-    }
+              if (supabase) {
+                const { data: linkedAccounts, error: findErr } = await supabase
+                  .from("accounts")
+                  .select("id, role, auth_user_id")
+                  .or(`id.eq.${targetCustomerId},customer_id.eq.${targetCustomerId}`);
+                if (findErr) return json({ success: false, error: findErr.message }, 500);
+                if ((linkedAccounts || []).some((a: { role: string }) => a.role !== "customer")) {
+                  return json(
+                    { success: false, error: "This record belongs to a staff account and cannot be deleted here." },
+                    400,
+                  );
+                }
+                // Visits, prescriptions, payments, subscriptions and appointments are removed with the profile.
+                const { error: profDelErr } = await supabase
+                  .from("profiles")
+                  .delete()
+                  .eq("id", targetCustomerId);
+                if (profDelErr) return json({ success: false, error: profDelErr.message }, 500);
+                for (const acc of (linkedAccounts || []) as { id: string; auth_user_id: string | null }[]) {
+                  const { error: accDelErr } = await supabase.from("accounts").delete().eq("id", acc.id);
+                  if (accDelErr) return json({ success: false, error: accDelErr.message }, 500);
+                  if (acc.auth_user_id) await supabase.auth.admin.deleteUser(acc.auth_user_id);
+                }
 
-    if (request.method === "POST") {
-      const session = await getAuthenticatedSession(request);
-      if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
-        return json({ success: false, error: "Only admins can manage offers" }, 403);
-      }
-      try {
-        const body = await request.json();
-        if (!body.title || !String(body.title).trim()) {
-          return json({ success: false, error: "Offer title is required" }, 400);
-        }
-        const isUuidStr = (str?: string) =>
-          Boolean(str && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str));
+                await supabase.from("audit_logs").insert({
+                  actor: session.accountId,
+                  actor_role: session.role,
+                  action: `Customer deleted: ${targetCustomerId}`,
+                  target_customer_id: targetCustomerId,
+                  created_at: new Date().toISOString(),
+                });
+              }
 
-        const supabase = createServerSupabaseClient();
-        const targetId = isUuidStr(body.id) ? body.id : crypto.randomUUID();
+              return new Response(JSON.stringify({ success: true }), {
+                headers: { "content-type": "application/json" },
+              });
+            }
 
-        const offerRow = {
-          id: targetId,
-          title: String(body.title).trim(),
-          description: String(body.description || "").trim(),
-          valid_until: body.validUntil || null,
-          is_active: body.active !== undefined ? Boolean(body.active) : true,
-          is_members_only: Boolean(body.membersOnly),
-          discount_percentage: Number(body.discountPercentage || 0),
-          terms: body.terms ? String(body.terms).trim() : null,
-          updated_at: new Date().toISOString(),
-        };
+            if (request.method === "PATCH") {
+              try {
+                const body = await request.json();
+                const updateData: Record<string, unknown> = {
+                  updated_at: new Date().toISOString(),
+                };
+                let newPhone: string | null = null;
+                if (body.name !== undefined) {
+                  const n = String(body.name).trim().slice(0, 120);
+                  if (!n) return json({ success: false, error: "Name is required" }, 400);
+                  updateData["name"] = n;
+                }
+                if (body.phone !== undefined) {
+                  const digits = String(body.phone).replace(/\D/g, "").slice(-10);
+                  if (digits.length !== 10) {
+                    return json({ success: false, error: "A valid 10-digit mobile number is required" }, 400);
+                  }
+                  const { data: current } = await supabase
+                    .from("profiles")
+                    .select("phone")
+                    .eq("id", targetCustomerId)
+                    .maybeSingle();
+                  if (current && String(current.phone).replace(/\D/g, "").slice(-10) !== digits) {
+                    // The mobile number is the customer's sign-in ID: only the shop may change it.
+                    if (!isAdmin) {
+                      return json(
+                        { success: false, error: "Please ask the store to change your mobile number." },
+                        403,
+                      );
+                    }
+                    const { data: clash } = await supabase
+                      .from("accounts")
+                      .select("id")
+                      .eq("mobile", digits)
+                      .neq("id", targetCustomerId)
+                      .neq("customer_id", targetCustomerId)
+                      .limit(1);
+                    if (clash && clash.length > 0) {
+                      return json(
+                        { success: false, error: `Mobile ${digits} is already registered to another account.` },
+                        409,
+                      );
+                    }
+                    newPhone = digits;
+                  }
+                  updateData["phone"] = digits;
+                }
+                if (body.age !== undefined) {
+                  const parsedAge = body.age === "" || body.age === null ? null : Number(body.age);
+                  updateData["age"] = isNaN(parsedAge as number) ? null : parsedAge;
+                }
+                if (body.email !== undefined) updateData["email"] = String(body.email).trim();
+                if (body.city !== undefined) updateData["city"] = String(body.city).trim();
+                if (body.address !== undefined) updateData["address"] = String(body.address).trim();
+                if (body.notes !== undefined) updateData["notes"] = String(body.notes).trim();
 
-        const { data: saved, error } = await supabase
-          .from("offers")
-          .upsert(offerRow, { onConflict: "id" })
-          .select()
-          .single();
+                if (supabase) {
+                  const { error: updateErr } = await supabase
+                    .from("profiles")
+                    .update(updateData)
+                    .eq("id", targetCustomerId);
+                  if (updateErr) throw updateErr;
 
-        if (error) {
-          console.error("Save offer error:", error);
-          return json({ success: false, error: error.message }, 500);
-        }
+                  if (updateData["name"] !== undefined || newPhone) {
+                    const accUpdate: Record<string, unknown> = { updated_at: new Date().toISOString() };
+                    if (updateData["name"] !== undefined) accUpdate["name"] = updateData["name"];
+                    if (newPhone) accUpdate["mobile"] = newPhone;
+                    const { error: accErr } = await supabase
+                      .from("accounts")
+                      .update(accUpdate)
+                      .or(`id.eq.${targetCustomerId},customer_id.eq.${targetCustomerId}`)
+                      .eq("role", "customer");
+                    if (accErr) throw accErr;
+                  }
+                }
 
-        return json({ success: true, offer: saved });
-      } catch (err: any) {
-        return json({ success: false, error: err.message }, 500);
-      }
-    }
-
-    if (request.method === "DELETE") {
-      const session = await getAuthenticatedSession(request);
-      if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
-        return json({ success: false, error: "Only admins can delete offers" }, 403);
-      }
-      try {
-        let id = url.searchParams.get("id");
-        if (!id) {
-          const body = await request.json().catch(() => ({}));
-          id = body.id;
-        }
-        if (!id) {
-          return json({ success: false, error: "Offer id is required" }, 400);
-        }
-        const supabase = createServerSupabaseClient();
-        const { error } = await supabase.from("offers").delete().eq("id", id);
-        if (error) return json({ success: false, error: error.message }, 500);
-        return json({ success: true });
-      } catch (err: any) {
-        return json({ success: false, error: err.message }, 500);
-      }
-    }
-  }
-
-  if (url.pathname === "/api/admin/offers/delete" && request.method === "POST") {
-    const session = await getAuthenticatedSession(request);
-    if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
-      return json({ success: false, error: "Only admins can delete offers" }, 403);
-    }
-    try {
-      const body = await request.json();
-      if (!body.id) return json({ success: false, error: "Offer id is required" }, 400);
-      const supabase = createServerSupabaseClient();
-      const { error } = await supabase.from("offers").delete().eq("id", body.id);
-      if (error) return json({ success: false, error: error.message }, 500);
-      return json({ success: true });
-    } catch (err: any) {
-      return json({ success: false, error: err.message }, 500);
-    }
-  }
-
-  // --- Membership Card Photograph API ---
-  if (url.pathname === "/api/admin/membership-card-photo") {
-    const session = await getAuthenticatedSession(request);
-    if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
-      return json({ success: false, error: "Only admins can manage membership card photos" }, 403);
-    }
-
-    if (request.method === "POST") {
-      try {
-        const body = await request.json();
-        const customerId = String(body.customerId || "").trim();
-        const photoBase64 = String(body.photoBase64 || "").trim();
-        if (!customerId) return json({ success: false, error: "customerId is required" }, 400);
-        if (!photoBase64) return json({ success: false, error: "photoBase64 is required" }, 400);
-
-        const isUuidCandidate = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(customerId);
-        const supabase = createServerSupabaseClient();
-        let targetCustId = customerId;
-
-        if (!isUuidCandidate) {
-          const { data: acc } = await supabase
-            .from("accounts")
-            .select("customer_id")
-            .or(`id.eq.${customerId},mobile.eq.${customerId}`)
-            .maybeSingle();
-          if (acc?.customer_id) {
-            targetCustId = acc.customer_id;
+                return new Response(JSON.stringify({ success: true }), {
+                  headers: { "content-type": "application/json" },
+                });
+              } catch (err: unknown) {
+                return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
+                  status: 500,
+                  headers: { "content-type": "application/json" },
+                });
+              }
+            }
           }
+
+          // 18. Server-Side Clinical Record Ingestion (/api/prescriptions, /api/visits, /api/appointments, /api/audit-logs)
+          if (url.pathname === "/api/prescriptions" && request.method === "POST") {
+            const session = await getAuthenticatedSession(request);
+            if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
+              return new Response(JSON.stringify({ success: false, error: "Forbidden: Admin required" }), {
+                status: 403,
+                headers: { "content-type": "application/json" },
+              });
+            }
+            try {
+              const body = await request.json();
+              const supabase = createServerSupabaseClient();
+              const id = body.id || (crypto.randomUUID ? crypto.randomUUID() : `rx_${Date.now()}`);
+              const row = {
+                id,
+                customer_id: body.customerId,
+                prescription_date: body.date || new Date().toISOString().slice(0, 10),
+                optometrist: body.prescribingOptometrist || "Staff Optometrist",
+                prescribing_optometrist: body.prescribingOptometrist || "Staff Optometrist",
+                right_sph: body.right?.sph ?? 0,
+                right_cyl: body.right?.cyl ?? 0,
+                right_axis: body.right?.axis ?? 0,
+                right_add: body.nearAdd ?? 0,
+                od_sph: body.right?.sph ?? 0,
+                od_cyl: body.right?.cyl ?? 0,
+                od_axis: body.right?.axis ?? 0,
+                left_sph: body.left?.sph ?? 0,
+                left_cyl: body.left?.cyl ?? 0,
+                left_axis: body.left?.axis ?? 0,
+                left_add: body.nearAdd ?? 0,
+                os_sph: body.left?.sph ?? 0,
+                os_cyl: body.left?.cyl ?? 0,
+                os_axis: body.left?.axis ?? 0,
+                pd: body.pd ?? 63,
+                pd_mm: body.pd ?? 63,
+                notes: body.notes || "",
+                created_at: new Date().toISOString(),
+              };
+              if (supabase) {
+                const { error } = await supabase.from("prescriptions").insert(row);
+                if (error) throw error;
+                await supabase.from("audit_logs").insert({
+                  actor: session.accountId,
+                  actor_role: session.role,
+                  action: "Prescription recorded",
+                  target_customer_id: body.customerId,
+                  created_at: new Date().toISOString(),
+                });
+              }
+              return new Response(JSON.stringify({ success: true, id }), {
+                headers: { "content-type": "application/json" },
+              });
+            } catch (err: unknown) {
+              return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
+                status: 500,
+                headers: { "content-type": "application/json" },
+              });
+            }
+          }
+
+          if (url.pathname === "/api/visits" && request.method === "POST") {
+            const session = await getAuthenticatedSession(request);
+            if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
+              return new Response(JSON.stringify({ success: false, error: "Forbidden: Admin required" }), {
+                status: 403,
+                headers: { "content-type": "application/json" },
+              });
+            }
+            try {
+              const body = await request.json();
+              const supabase = createServerSupabaseClient();
+              const id = body.id || (crypto.randomUUID ? crypto.randomUUID() : `vst_${Date.now()}`);
+              const row = {
+                id,
+                customer_id: body.customerId,
+                visit_date: body.date || new Date().toISOString().slice(0, 10),
+                visit_type: body.type || "Eye Examination",
+                notes: body.notes || "",
+                staff: body.staff || "Staff Optometrist",
+                summary: body.notes || "",
+                optometrist: body.staff || "Staff Optometrist",
+                created_at: new Date().toISOString(),
+              };
+              if (supabase) {
+                const { error } = await supabase.from("visits").insert(row);
+                if (error) throw error;
+                await supabase.from("audit_logs").insert({
+                  actor: session.accountId,
+                  actor_role: session.role,
+                  action: `Eye visit recorded: ${body.type}`,
+                  target_customer_id: body.customerId,
+                  created_at: new Date().toISOString(),
+                });
+              }
+              return new Response(JSON.stringify({ success: true, id }), {
+                headers: { "content-type": "application/json" },
+              });
+            } catch (err: unknown) {
+              return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
+                status: 500,
+                headers: { "content-type": "application/json" },
+              });
+            }
+          }
+
+          if (url.pathname === "/api/appointments" && request.method === "POST") {
+            const session = await getAuthenticatedSession(request);
+            if (!session) {
+              return new Response(JSON.stringify({ success: false, error: "Unauthorized" }), {
+                status: 401,
+                headers: { "content-type": "application/json" },
+              });
+            }
+            try {
+              const body = await request.json();
+              const targetCustomerId = body.customerId || session.customerId;
+              if (session.role === "customer" && session.customerId !== targetCustomerId) {
+                return new Response(JSON.stringify({ success: false, error: "Forbidden" }), {
+                  status: 403,
+                  headers: { "content-type": "application/json" },
+                });
+              }
+              const supabase = createServerSupabaseClient();
+              const id = body.id || (crypto.randomUUID ? crypto.randomUUID() : `appt_${Date.now()}`);
+              const row = {
+                id,
+                customer_id: targetCustomerId,
+                appointment_date: body.date || new Date().toISOString().slice(0, 10),
+                appointment_time: String(body.timeSlot || body.time || "10:00 AM").slice(0, 40),
+                purpose: String(body.type || body.purpose || "Comprehensive Eye Test").slice(0, 120),
+                status: ["scheduled", "completed", "cancelled"].includes(body.status)
+                  ? body.status
+                  : "scheduled",
+                ...(body.staff ? { staff: String(body.staff).slice(0, 120) } : {}),
+                created_at: new Date().toISOString(),
+              };
+              if (supabase) {
+                const { error } = await supabase.from("appointments").insert(row);
+                if (error) throw error;
+                await supabase.from("audit_logs").insert({
+                  actor: session.accountId,
+                  actor_role: session.role,
+                  action: `Appointment scheduled: ${body.date} ${body.timeSlot}`,
+                  target_customer_id: targetCustomerId,
+                  created_at: new Date().toISOString(),
+                });
+              }
+              return new Response(JSON.stringify({ success: true, id }), {
+                headers: { "content-type": "application/json" },
+              });
+            } catch (err: unknown) {
+              return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
+                status: 500,
+                headers: { "content-type": "application/json" },
+              });
+            }
+          }
+
+          // Public: eye-checkup request from the Contact page (no sign-in; validated and rate limited)
+          if (url.pathname === "/api/checkup-requests" && request.method === "POST") {
+            if (!checkRateLimit(`checkup_${getClientIp(request)}`, 5, 10 * 60_000)) {
+              return json({ success: false, error: "Too many requests. Please call or WhatsApp the store." }, 429);
+            }
+            try {
+              const body = (await request.json()) as {
+                name?: string;
+                phone?: string;
+                preferredTime?: string;
+                notes?: string;
+              };
+              const name = String(body.name || "").trim().slice(0, 120);
+              const phone = String(body.phone || "").replace(/\D/g, "").slice(-10);
+              if (name.length < 2) return json({ success: false, error: "Please enter your name" }, 400);
+              if (phone.length !== 10) {
+                return json({ success: false, error: "Please enter a 10-digit mobile number" }, 400);
+              }
+              const session = await getAuthenticatedSession(request);
+              const { error } = await createServerSupabaseClient()
+                .from("checkup_requests")
+                .insert({
+                  name,
+                  phone,
+                  preferred_time: String(body.preferredTime || "").trim().slice(0, 40) || null,
+                  notes: String(body.notes || "").trim().slice(0, 500) || null,
+                  customer_id: session?.role === "customer" && session.customerId ? session.customerId : null,
+                });
+              if (error) return json({ success: false, error: "Could not save your request. Please try again." }, 500);
+              return json({ success: true });
+            } catch {
+              return json({ success: false, error: "Could not save your request. Please try again." }, 500);
+            }
+          }
+
+          if (url.pathname === "/api/audit-logs" && request.method === "POST") {
+            const session = await getAuthenticatedSession(request);
+            if (!session) return json({ success: false, error: "Unauthorized" }, 401);
+            try {
+              const body = await request.json();
+              const supabase = createServerSupabaseClient();
+              if (supabase) {
+                await supabase.from("audit_logs").insert({
+                  actor: String(body.actor || session.accountId).slice(0, 120),
+                  actor_role: session.role,
+                  action: String(body.action || "").slice(0, 200),
+                  target_customer_id: body.targetCustomerId || null,
+                  details: body.details ? String(body.details).slice(0, 500) : null,
+                  created_at: new Date().toISOString(),
+                });
+              }
+              return new Response(JSON.stringify({ success: true }), {
+                headers: { "content-type": "application/json" },
+              });
+            } catch (err: unknown) {
+              return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
+                status: 500,
+                headers: { "content-type": "application/json" },
+              });
+            }
+          }
+
+          // --- Offers Management API ---
+          if (url.pathname === "/api/admin/offers") {
+            if (request.method === "GET") {
+              try {
+                const session = await getAuthenticatedSession(request);
+                const supabase = createServerSupabaseClient();
+                let query = supabase.from("offers").select("*").order("created_at", { ascending: false });
+                if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
+                  query = query.eq("is_active", true);
+                }
+                const { data, error } = await query;
+                if (error) return json({ success: false, error: error.message }, 500);
+                return json({ success: true, offers: data || [] });
+              } catch (err: any) {
+                return json({ success: false, error: err.message }, 500);
+              }
+            }
+
+            if (request.method === "POST") {
+              const session = await getAuthenticatedSession(request);
+              if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
+                return json({ success: false, error: "Only admins can manage offers" }, 403);
+              }
+              try {
+                const body = await request.json();
+                if (!body.title || !String(body.title).trim()) {
+                  return json({ success: false, error: "Offer title is required" }, 400);
+                }
+                const isUuidStr = (str?: string) =>
+                  Boolean(str && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str));
+
+                const supabase = createServerSupabaseClient();
+                const targetId = isUuidStr(body.id) ? body.id : crypto.randomUUID();
+
+                const offerRow = {
+                  id: targetId,
+                  title: String(body.title).trim(),
+                  description: String(body.description || "").trim(),
+                  valid_until: body.validUntil || null,
+                  is_active: body.active !== undefined ? Boolean(body.active) : true,
+                  is_members_only: Boolean(body.membersOnly),
+                  discount_percentage: Number(body.discountPercentage || 0),
+                  terms: body.terms ? String(body.terms).trim() : null,
+                  updated_at: new Date().toISOString(),
+                };
+
+                const { data: saved, error } = await supabase
+                  .from("offers")
+                  .upsert(offerRow, { onConflict: "id" })
+                  .select()
+                  .single();
+
+                if (error) {
+                  console.error("Save offer error:", error);
+                  return json({ success: false, error: error.message }, 500);
+                }
+
+                return json({ success: true, offer: saved });
+              } catch (err: any) {
+                return json({ success: false, error: err.message }, 500);
+              }
+            }
+
+            if (request.method === "DELETE") {
+              const session = await getAuthenticatedSession(request);
+              if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
+                return json({ success: false, error: "Only admins can delete offers" }, 403);
+              }
+              try {
+                let id = url.searchParams.get("id");
+                if (!id) {
+                  const body = await request.json().catch(() => ({}));
+                  id = body.id;
+                }
+                if (!id) {
+                  return json({ success: false, error: "Offer id is required" }, 400);
+                }
+                const supabase = createServerSupabaseClient();
+                const { error } = await supabase.from("offers").delete().eq("id", id);
+                if (error) return json({ success: false, error: error.message }, 500);
+                return json({ success: true });
+              } catch (err: any) {
+                return json({ success: false, error: err.message }, 500);
+              }
+            }
+          }
+
+          if (url.pathname === "/api/admin/offers/delete" && request.method === "POST") {
+            const session = await getAuthenticatedSession(request);
+            if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
+              return json({ success: false, error: "Only admins can delete offers" }, 403);
+            }
+            try {
+              const body = await request.json();
+              if (!body.id) return json({ success: false, error: "Offer id is required" }, 400);
+              const supabase = createServerSupabaseClient();
+              const { error } = await supabase.from("offers").delete().eq("id", body.id);
+              if (error) return json({ success: false, error: error.message }, 500);
+              return json({ success: true });
+            } catch (err: any) {
+              return json({ success: false, error: err.message }, 500);
+            }
+          }
+
+          // --- Membership Card Photograph API ---
+          if (url.pathname === "/api/admin/membership-card-photo") {
+            const session = await getAuthenticatedSession(request);
+            if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
+              return json({ success: false, error: "Only admins can manage membership card photos" }, 403);
+            }
+
+            if (request.method === "POST") {
+              try {
+                const body = await request.json();
+                const customerId = String(body.customerId || "").trim();
+                const photoBase64 = String(body.photoBase64 || "").trim();
+                if (!customerId) return json({ success: false, error: "customerId is required" }, 400);
+                if (!photoBase64) return json({ success: false, error: "photoBase64 is required" }, 400);
+
+                const isUuidCandidate = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(customerId);
+                const supabase = createServerSupabaseClient();
+                let targetCustId = customerId;
+
+                if (!isUuidCandidate) {
+                  const { data: acc } = await supabase
+                    .from("accounts")
+                    .select("customer_id")
+                    .or(`id.eq.${customerId},mobile.eq.${customerId}`)
+                    .maybeSingle();
+                  if (acc?.customer_id) {
+                    targetCustId = acc.customer_id;
+                  }
+                }
+
+                // Strip data url scheme if present
+                const cleanBase64 = photoBase64.replace(/^data:image\/[a-zA-Z+]+;base64,/, "");
+                const buffer = Buffer.from(cleanBase64, "base64");
+                const mimeType = body.mimeType || "image/webp";
+                const storagePath = `${targetCustId}/card-${Date.now()}.webp`;
+
+                const { error: uploadError } = await supabase.storage
+                  .from("membership-card-photos")
+                  .upload(storagePath, buffer, {
+                    contentType: mimeType,
+                    upsert: true,
+                  });
+
+                if (uploadError) {
+                  console.error("Storage upload error:", uploadError);
+                  return json({ success: false, error: "Failed to upload photo to storage" }, 500);
+                }
+
+                const { data: urlData } = supabase.storage
+                  .from("membership-card-photos")
+                  .getPublicUrl(storagePath);
+                const photoUrl = urlData.publicUrl;
+
+                // Update profile and subscription
+                await supabase
+                  .from("profiles")
+                  .update({ membership_card_url: photoUrl, updated_at: new Date().toISOString() })
+                  .eq("id", targetCustId);
+
+                await supabase
+                  .from("subscriptions")
+                  .update({ card_photo_url: photoUrl, updated_at: new Date().toISOString() })
+                  .eq("customer_id", targetCustId);
+
+                // Track in membership_card_photos table
+                await supabase.from("membership_card_photos").insert({
+                  customer_id: targetCustId,
+                  storage_path: storagePath,
+                  photo_url: photoUrl,
+                  file_size: buffer.length,
+                  mime_type: mimeType,
+                  uploaded_by: session.accountId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(session.accountId) ? session.accountId : null,
+                });
+
+                return json({ success: true, photoUrl });
+              } catch (err: any) {
+                return json({ success: false, error: err.message }, 500);
+              }
+            }
+
+            if (request.method === "DELETE") {
+              try {
+                let customerId = url.searchParams.get("customerId");
+                if (!customerId) {
+                  const body = await request.json().catch(() => ({}));
+                  customerId = body.customerId;
+                }
+                if (!customerId) return json({ success: false, error: "customerId is required" }, 400);
+
+                const isUuidCandidate = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(customerId);
+                const supabase = createServerSupabaseClient();
+                let targetCustId = customerId;
+
+                if (!isUuidCandidate) {
+                  const { data: acc } = await supabase
+                    .from("accounts")
+                    .select("customer_id")
+                    .or(`id.eq.${customerId},mobile.eq.${customerId}`)
+                    .maybeSingle();
+                  if (acc?.customer_id) targetCustId = acc.customer_id;
+                }
+
+                await supabase
+                  .from("profiles")
+                  .update({ membership_card_url: null, updated_at: new Date().toISOString() })
+                  .eq("id", targetCustId);
+
+                await supabase
+                  .from("subscriptions")
+                  .update({ card_photo_url: null, updated_at: new Date().toISOString() })
+                  .eq("customer_id", targetCustId);
+
+                return json({ success: true });
+              } catch (err: any) {
+                return json({ success: false, error: err.message }, 500);
+              }
+            }
+          }
+
+          if (url.pathname === "/api/admin/membership-card-photo/delete" && request.method === "POST") {
+            const session = await getAuthenticatedSession(request);
+            if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
+              return json({ success: false, error: "Only admins can manage membership card photos" }, 403);
+            }
+            try {
+              const body = await request.json();
+              const customerId = String(body.customerId || "").trim();
+              if (!customerId) return json({ success: false, error: "customerId is required" }, 400);
+
+              const isUuidCandidate = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(customerId);
+              const supabase = createServerSupabaseClient();
+              let targetCustId = customerId;
+
+              if (!isUuidCandidate) {
+                const { data: acc } = await supabase
+                  .from("accounts")
+                  .select("customer_id")
+                  .or(`id.eq.${customerId},mobile.eq.${customerId}`)
+                  .maybeSingle();
+                if (acc?.customer_id) targetCustId = acc.customer_id;
+              }
+
+              await supabase
+                .from("profiles")
+                .update({ membership_card_url: null, updated_at: new Date().toISOString() })
+                .eq("id", targetCustId);
+
+              await supabase
+                .from("subscriptions")
+                .update({ card_photo_url: null, updated_at: new Date().toISOString() })
+                .eq("customer_id", targetCustId);
+
+              return json({ success: true });
+            } catch (err: any) {
+              return json({ success: false, error: err.message }, 500);
+            }
+          }
+
+          return null;
         }
-
-        // Strip data url scheme if present
-        const cleanBase64 = photoBase64.replace(/^data:image\/[a-zA-Z+]+;base64,/, "");
-        const buffer = Buffer.from(cleanBase64, "base64");
-        const mimeType = body.mimeType || "image/webp";
-        const storagePath = `${targetCustId}/card-${Date.now()}.webp`;
-
-        const { error: uploadError } = await supabase.storage
-          .from("membership-card-photos")
-          .upload(storagePath, buffer, {
-            contentType: mimeType,
-            upsert: true,
-          });
-
-        if (uploadError) {
-          console.error("Storage upload error:", uploadError);
-          return json({ success: false, error: "Failed to upload photo to storage" }, 500);
-        }
-
-        const { data: urlData } = supabase.storage
-          .from("membership-card-photos")
-          .getPublicUrl(storagePath);
-        const photoUrl = urlData.publicUrl;
-
-        // Update profile and subscription
-        await supabase
-          .from("profiles")
-          .update({ membership_card_url: photoUrl, updated_at: new Date().toISOString() })
-          .eq("id", targetCustId);
-
-        await supabase
-          .from("subscriptions")
-          .update({ card_photo_url: photoUrl, updated_at: new Date().toISOString() })
-          .eq("customer_id", targetCustId);
-
-        // Track in membership_card_photos table
-        await supabase.from("membership_card_photos").insert({
-          customer_id: targetCustId,
-          storage_path: storagePath,
-          photo_url: photoUrl,
-          file_size: buffer.length,
-          mime_type: mimeType,
-          uploaded_by: session.accountId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(session.accountId) ? session.accountId : null,
-        });
-
-        return json({ success: true, photoUrl });
-      } catch (err: any) {
-        return json({ success: false, error: err.message }, 500);
-      }
-    }
-
-    if (request.method === "DELETE") {
-      try {
-        let customerId = url.searchParams.get("customerId");
-        if (!customerId) {
-          const body = await request.json().catch(() => ({}));
-          customerId = body.customerId;
-        }
-        if (!customerId) return json({ success: false, error: "customerId is required" }, 400);
-
-        const isUuidCandidate = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(customerId);
-        const supabase = createServerSupabaseClient();
-        let targetCustId = customerId;
-
-        if (!isUuidCandidate) {
-          const { data: acc } = await supabase
-            .from("accounts")
-            .select("customer_id")
-            .or(`id.eq.${customerId},mobile.eq.${customerId}`)
-            .maybeSingle();
-          if (acc?.customer_id) targetCustId = acc.customer_id;
-        }
-
-        await supabase
-          .from("profiles")
-          .update({ membership_card_url: null, updated_at: new Date().toISOString() })
-          .eq("id", targetCustId);
-
-        await supabase
-          .from("subscriptions")
-          .update({ card_photo_url: null, updated_at: new Date().toISOString() })
-          .eq("customer_id", targetCustId);
-
-        return json({ success: true });
-      } catch (err: any) {
-        return json({ success: false, error: err.message }, 500);
-      }
-    }
-  }
-
-  if (url.pathname === "/api/admin/membership-card-photo/delete" && request.method === "POST") {
-    const session = await getAuthenticatedSession(request);
-    if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
-      return json({ success: false, error: "Only admins can manage membership card photos" }, 403);
-    }
-    try {
-      const body = await request.json();
-      const customerId = String(body.customerId || "").trim();
-      if (!customerId) return json({ success: false, error: "customerId is required" }, 400);
-
-      const isUuidCandidate = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(customerId);
-      const supabase = createServerSupabaseClient();
-      let targetCustId = customerId;
-
-      if (!isUuidCandidate) {
-        const { data: acc } = await supabase
-          .from("accounts")
-          .select("customer_id")
-          .or(`id.eq.${customerId},mobile.eq.${customerId}`)
-          .maybeSingle();
-        if (acc?.customer_id) targetCustId = acc.customer_id;
-      }
-
-      await supabase
-        .from("profiles")
-        .update({ membership_card_url: null, updated_at: new Date().toISOString() })
-        .eq("id", targetCustId);
-
-      await supabase
-        .from("subscriptions")
-        .update({ card_photo_url: null, updated_at: new Date().toISOString() })
-        .eq("customer_id", targetCustId);
-
-      return json({ success: true });
-    } catch (err: any) {
-      return json({ success: false, error: err.message }, 500);
-    }
-  }
-
-  return null;
-}
 
 /**
  * Main HTTP Entry Point for NR OPTICALS Server APIs.
  * Enforces Origin validation, CORS headers, preflight responses, and security headers on every API response.
  */
 export async function handleApiRequest(
-  request: Request,
-  env: unknown = {},
-): Promise<Response | null> {
-  const url = new URL(request.url);
-  if (!url.pathname.startsWith("/api/")) return null;
+          request: Request,
+          env: unknown = {},
+        ): Promise<Response | null> {
+          const url = new URL(request.url);
+          if (!url.pathname.startsWith("/api/")) return null;
 
-  if (request.method === "OPTIONS") {
-    return addCorsAndSecurityHeaders(new Response(null, { status: 204 }), request);
-  }
+          if (request.method === "OPTIONS") {
+            return addCorsAndSecurityHeaders(new Response(null, { status: 204 }), request);
+          }
 
-  const res = await internalHandleApiRequest(request, env);
-  if (!res) return null;
-  return addCorsAndSecurityHeaders(res, request);
-}
+          const res = await internalHandleApiRequest(request, env);
+          if (!res) return null;
+          return addCorsAndSecurityHeaders(res, request);
+        }
