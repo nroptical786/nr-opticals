@@ -39,22 +39,44 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
-  console.error(error);
+  console.error("Root ErrorComponent caught:", error);
   const router = useRouter();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
+  const handleHardReset = () => {
+    try {
+      if (typeof window !== "undefined") {
+        sessionStorage.clear();
+        localStorage.removeItem("opticare_auth_session");
+        localStorage.removeItem("opticare_auth_token");
+        window.location.href = "/";
+      }
+    } catch {
+      window.location.href = "/";
+    }
+  };
+
+  const errorMessage = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
+      <div className="max-w-md text-center space-y-4">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
           This page didn't load
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Something went wrong on our end. You can try refreshing or head back home.
         </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
+        {errorMessage && (
+          <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-left">
+            <p className="text-[11px] font-mono text-destructive break-all line-clamp-3">
+              {errorMessage}
+            </p>
+          </div>
+        )}
+        <div className="flex flex-wrap justify-center gap-2 pt-2">
           <button
             onClick={() => {
               router.invalidate();
@@ -70,6 +92,12 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
           >
             Go home
           </a>
+          <button
+            onClick={handleHardReset}
+            className="inline-flex items-center justify-center rounded-md border border-border px-3 py-2 text-xs text-muted-foreground hover:bg-muted transition-colors"
+          >
+            Reset Session & Refresh
+          </button>
         </div>
       </div>
     </div>

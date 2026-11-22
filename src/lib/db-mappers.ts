@@ -30,9 +30,9 @@ export function rowToCustomer(row: Record<string, unknown>): Customer {
     name: String(row["name"] ?? ""),
     phone: String(row["phone"] ?? ""),
     age: row["age"] !== null && row["age"] !== undefined ? Number(row["age"]) : undefined,
-    email: String(row["email"] ?? ""),
+    email: row["email"] ? String(row["email"]) : "",
     city: String(row["city"] ?? "Hyderabad"),
-    address: row["address"] ? String(row["address"]) : undefined,
+    address: row["address"] ? String(row["address"]) : (row["city"] ? String(row["city"]) : undefined),
     joinedAt: row["created_at"] ? String(row["created_at"]).slice(0, 10) : today(),
     notes: row["notes"] ? String(row["notes"]) : undefined,
     membershipCardUrl: row["membership_card_url"] ? String(row["membership_card_url"]) : undefined,
@@ -40,11 +40,10 @@ export function rowToCustomer(row: Record<string, unknown>): Customer {
 }
 
 export function customerToRow(c: Partial<Customer>) {
-  const sanitizedPhone = (c.phone || "").replace(/\D/g, "");
   const safeEmail =
-    c.email && c.email.includes("@")
+    c.email && c.email.trim().includes("@")
       ? c.email.trim()
-      : `${sanitizedPhone || "customer"}@opticare.local`;
+      : null;
 
   return {
     ...(c.id ? { id: c.id } : {}),
@@ -52,8 +51,8 @@ export function customerToRow(c: Partial<Customer>) {
     phone: c.phone ? c.phone.trim() : "",
     age: c.age !== undefined && c.age !== null ? Number(c.age) : null,
     email: safeEmail,
-    city: c.city || "Hyderabad",
-    address: c.address || null,
+    city: c.city || (c.address ? c.address.split(",").pop()?.trim() || "Hyderabad" : "Hyderabad"),
+    address: c.address ? c.address.trim() : (c.city || null),
     notes: c.notes || null,
     ...(c.membershipCardUrl !== undefined ? { membership_card_url: c.membershipCardUrl } : {}),
     updated_at: new Date().toISOString(),
@@ -413,6 +412,10 @@ export function rowToShopSettings(
     socialPlatforms: Array.isArray(row["social_platforms"])
       ? (row["social_platforms"] as any)
       : fallback.socialPlatforms,
+    buildByText: row["build_by_text"] ? String(row["build_by_text"]) : fallback.buildByText,
+    buildByBrand: row["build_by_brand"] ? String(row["build_by_brand"]) : fallback.buildByBrand,
+    buildByUrl: row["build_by_url"] ? String(row["build_by_url"]) : fallback.buildByUrl,
+    buildByShow: row["build_by_show"] !== undefined ? Boolean(row["build_by_show"]) : fallback.buildByShow,
   };
 }
 
@@ -441,6 +444,10 @@ export function shopSettingsToRow(s: Partial<ShopSettings>) {
     social_subtitle: s.socialSubtitle ?? null,
     social_columns: s.socialColumns ?? null,
     social_platforms: s.socialPlatforms ?? null,
+    build_by_text: s.buildByText ?? null,
+    build_by_brand: s.buildByBrand ?? null,
+    build_by_url: s.buildByUrl ?? null,
+    build_by_show: s.buildByShow !== undefined ? s.buildByShow : true,
     updated_at: new Date().toISOString(),
   };
 }

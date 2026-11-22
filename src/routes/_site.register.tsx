@@ -1,6 +1,8 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ShieldCheck, QrCode, ArrowRight, Store, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/_site/register")({
   head: () => ({
@@ -21,6 +23,16 @@ export const Route = createFileRoute("/_site/register")({
 });
 
 function RegisterNoticePage() {
+  const { role, isAuthLoading } = useStore();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isAuthLoading && role && role !== "guest") {
+      const destination = role === "master_admin" ? "/admin/master" : role === "admin" ? "/admin" : "/portal";
+      navigate({ to: destination, replace: true });
+    }
+  }, [role, isAuthLoading, navigate]);
+
   return (
     <section className="container-page flex min-h-[75vh] flex-col items-center justify-center py-10 sm:py-16 px-4">
       <div className="mx-auto w-full max-w-md rounded-3xl border border-border/80 bg-card p-6 sm:p-8 shadow-sm text-center space-y-6">

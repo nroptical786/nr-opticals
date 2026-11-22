@@ -1555,6 +1555,29 @@ return {
       effectiveSettings = { ...s, membershipPrice: data.settings.membershipPrice };
     }
 
+    if (typeof window !== "undefined" && !process.env["VITEST"]) {
+      try {
+        const token = data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
+        const payload = shopSettingsToRow(effectiveSettings);
+        const res = await apiFetch(getApiUrl("/api/settings"), {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify(payload),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && json.success) {
+          setData((d) => ({ ...d, settings: effectiveSettings }));
+          logAuditEvent("Shop settings updated");
+          return { success: true };
+        }
+      } catch (apiErr) {
+        console.warn("Direct /api/settings notice, falling back to direct update:", apiErr);
+      }
+    }
+
     if (isSupabaseConfigured && supabase) {
       try {
         const { data: existingRow } = await supabase
@@ -1587,20 +1610,42 @@ return {
           social_subtitle: effectiveSettings.socialSubtitle ?? null,
           social_columns: effectiveSettings.socialColumns ?? null,
           social_platforms: effectiveSettings.socialPlatforms ?? null,
+          build_by_text: effectiveSettings.buildByText ?? null,
+          build_by_brand: effectiveSettings.buildByBrand ?? null,
+          build_by_url: effectiveSettings.buildByUrl ?? null,
+          build_by_show: effectiveSettings.buildByShow !== undefined ? effectiveSettings.buildByShow : true,
           updated_at: new Date().toISOString(),
         };
 
         if (existingRow?.id) {
-          const { error: updErr } = await supabase
+          let { error: updErr } = await supabase
             .from("shop_settings")
             .update(payload)
             .eq("id", existingRow.id);
+
+          if (updErr && updErr.message?.includes("column") && updErr.message?.includes("schema cache")) {
+            const match = updErr.message.match(/'([^']+)' column/);
+            if (match && match[1]) {
+              delete (payload as Record<string, unknown>)[match[1]];
+              const retry = await supabase.from("shop_settings").update(payload).eq("id", existingRow.id);
+              updErr = retry.error;
+            }
+          }
+
           if (updErr) {
             console.error("Supabase update settings error:", updErr);
             return { success: false, error: updErr.message };
           }
         } else {
-          const { error: insErr } = await supabase.from("shop_settings").insert(payload);
+          let { error: insErr } = await supabase.from("shop_settings").insert(payload);
+          if (insErr && insErr.message?.includes("column") && insErr.message?.includes("schema cache")) {
+            const match = insErr.message.match(/'([^']+)' column/);
+            if (match && match[1]) {
+              delete (payload as Record<string, unknown>)[match[1]];
+              const retry = await supabase.from("shop_settings").insert(payload);
+              insErr = retry.error;
+            }
+          }
           if (insErr) {
             console.error("Supabase insert settings error:", insErr);
             return { success: false, error: insErr.message };
@@ -1866,8 +1911,50 @@ return {
     return { success: true };
   },
 
-  cancelMembership: (cid: string, by: "customer" | "admin") =>
-    setSubStatus(cid, "cancelled", `Membership cancelled by ${by}`),
+  cancelMembership: async (
+    cid: string,
+    by: "customer" | "admin",
+    upiApp?: string,
+    reason?: string,
+  ): Promise<{ success: boolean; error?: string }> => {
+    if (by === "customer" && typeof window !== "undefined" && !process.env["VITEST"]) {
+      try {
+        const token = data.sessionToken || sessionStorage.getItem("opticare_session_token") || "";
+        const res = await apiFetch(getApiUrl("/api/membership/cancel-request"), {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            customerId: cid,
+            upiApp: upiApp || "UPI App",
+            reason: reason || "Customer confirmed cancellation in UPI app",
+          }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && json.success) {
+          setData((d) => ({
+            ...d,
+            subscriptions: d.subscriptions.map((s) =>
+              s.customerId === cid
+                ? {
+                    ...s,
+                    status: "cancellation_pending",
+                    cancellationReason: reason || "Customer confirmed cancellation in UPI app",
+                  }
+                : s,
+            ),
+          }));
+          logAuditEvent(`Customer requested UPI AutoPay cancellation via ${upiApp || "UPI app"}`, cid);
+          return { success: true };
+        }
+      } catch (err) {
+        console.warn("Cancel request API notice, proceeding with local update:", err);
+      }
+    }
+    return setSubStatus(cid, by === "customer" ? "cancellation_pending" : "cancelled", `Membership cancelled by ${by}`);
+  },
 
   setSubStatus,
 

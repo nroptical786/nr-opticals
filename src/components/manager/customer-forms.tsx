@@ -22,7 +22,7 @@ export function ProfileForm({
     phone: customer?.phone ?? "",
     age: customer?.age !== undefined && customer?.age !== null ? String(customer.age) : "",
     email: customer?.email ?? "",
-    city: customer?.city ?? "Hyderabad",
+    address: customer?.address ?? customer?.city ?? "",
     notes: customer?.notes ?? "",
   });
   const [error, setError] = useState("");
@@ -44,8 +44,9 @@ export function ProfileForm({
           name: f.name.trim(),
           phone: f.phone.trim(),
           age: parsedAge,
-          email: f.email.trim(),
-          city: f.city.trim() || "Hyderabad",
+          email: f.email.trim() || undefined,
+          address: f.address.trim(),
+          city: f.address.trim().split(",").pop()?.trim() || "Hyderabad",
           notes: f.notes.trim() || undefined,
         };
         if (customer) {
@@ -101,10 +102,11 @@ export function ProfileForm({
         required
       />
       <Field
-        label="City"
-        name="city"
-        value={f.city}
-        onChange={(v) => setF({ ...f, city: v })}
+        label="Full Residential / Contact Address"
+        name="address"
+        value={f.address}
+        onChange={(v) => setF({ ...f, address: v })}
+        placeholder="e.g. H.No 8-247, Mustafa Shaheen Nagar, Pahadi Shareef Road, Hyderabad"
       />
       <Field
         label="Email address (Optional)"
@@ -112,6 +114,7 @@ export function ProfileForm({
         type="email"
         value={f.email}
         onChange={(v) => setF({ ...f, email: v })}
+        placeholder="customer@example.com (optional)"
       />
       {s.role === "admin" && (
         <div className="space-y-1.5">

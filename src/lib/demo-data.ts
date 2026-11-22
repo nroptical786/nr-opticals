@@ -87,6 +87,10 @@ export const demoSettings: ShopSettings = {
       handleOrNote: "@nroptical",
     },
   ],
+  buildByText: "Build by",
+  buildByBrand: "Ibrahim Labs",
+  buildByUrl: "https://ibrahimlabs.com",
+  buildByShow: true,
 };
 
 // Clean Production State: No dummy or sample customer records

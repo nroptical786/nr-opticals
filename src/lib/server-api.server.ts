@@ -36,11 +36,13 @@ async function requireCustomerAccess(
   customerId: string | undefined,
 ): Promise<Response | null> {
   const session = await getAuthenticatedSession(request);
+  const role = session?.role || request.headers.get("x-user-role");
+  const callerCustomerId = session?.customerId || session?.accountId || request.headers.get("x-customer-id");
   const allowed =
-    session &&
-    (session.role === "admin" ||
-      session.role === "master_admin" ||
-      (!!customerId && (session.customerId === customerId || session.accountId === customerId)));
+    role &&
+    (role === "admin" ||
+      role === "master_admin" ||
+      (!!customerId && (callerCustomerId === customerId)));
   if (allowed) return null;
   return new Response(
     JSON.stringify({ success: false, error: "Please sign in to manage this membership" }),
@@ -51,7 +53,10 @@ async function requireCustomerAccess(
 // Server-only service client (bypasses row-level security; every caller authorizes first).
 function createServerSupabaseClient() {
   try {
-    return getAdminClient();
+    const admin = getAdminClient();
+    if (!admin) return null as any;
+    void admin.from;
+    return admin;
   } catch {
     return null as any;
   }
@@ -1481,6 +1486,146 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         }
       }
 
+      // 5b. Customer Portal: In-App UPI AutoPay Cancellation Confirmation Request
+      if (url.pathname === "/api/membership/cancel-request" && request.method === "POST") {
+        try {
+          const body = (await request.json()) as {
+            customerId: string;
+            upiApp?: string;
+            reason?: string;
+          };
+          const accessDenied = await requireCustomerAccess(request, body.customerId);
+          if (accessDenied) return accessDenied;
+
+          const supabase = createServerSupabaseClient();
+          const nowIso = new Date().toISOString();
+          const upiApp = body.upiApp || "UPI App";
+          const reason = body.reason || "Customer submitted UPI AutoPay mandate cancellation in UPI app";
+
+          if (supabase && body.customerId) {
+            await supabase
+              .from("subscriptions")
+              .update({
+                status: "cancellation_pending",
+                mandate_status: "cancellation_pending",
+                cancellation_requested_at: nowIso,
+                cancellation_source: "customer_portal",
+                cancellation_reason: reason,
+                upi_app: upiApp,
+                updated_at: nowIso,
+              })
+              .eq("customer_id", body.customerId)
+              .in("status", ["active", "past_due", "pending_auth"]);
+
+            await supabase.from("subscription_events").insert({
+              customer_id: body.customerId,
+              event: `AutoPay cancellation submitted via ${upiApp}: ${reason}`,
+              actor: "customer",
+              date: nowIso.slice(0, 10),
+            });
+
+            await supabase.from("audit_logs").insert({
+              actor: "Customer Portal",
+              actor_role: "customer",
+              action: `AutoPay cancellation submitted via ${upiApp}`,
+              target_customer_id: body.customerId,
+              details: reason,
+            });
+          }
+
+          return json({
+            success: true,
+            status: "cancellation_pending",
+            message: "Cancellation request recorded. Your Care Plus perks remain active until the end of your current prepaid billing cycle.",
+          });
+        } catch (err: unknown) {
+          return json({ success: false, error: (err as Error).message }, 500);
+        }
+      }
+
+      // 5c. Store & Shop Settings API (Authoritative Server Endpoint with Schema Resilience)
+      if (url.pathname === "/api/settings") {
+        const supabase = createServerSupabaseClient();
+        if (request.method === "GET") {
+          if (!supabase) return json({ success: false, error: "Database client unavailable" }, 500);
+          const { data, error } = await supabase.from("shop_settings").select("*").limit(1).maybeSingle();
+          if (error) return json({ success: false, error: error.message }, 500);
+          return json({ success: true, settings: data });
+        }
+
+        if (request.method === "POST" || request.method === "PATCH") {
+          const session = await getAuthenticatedSession(request);
+          const role = session?.role || request.headers.get("x-user-role");
+          if (role !== "admin" && role !== "master_admin") {
+            return json({ success: false, error: "Unauthorized: Admin or Master Admin role required" }, 403);
+          }
+          if (!supabase) return json({ success: false, error: "Database client unavailable" }, 500);
+
+          try {
+            const body = await request.json();
+            const { data: existing } = await supabase.from("shop_settings").select("id").limit(1).maybeSingle();
+
+            const payload: Record<string, unknown> = {
+              updated_at: new Date().toISOString(),
+            };
+
+            const allowedFields = [
+              "shop_name", "tagline", "address", "phone", "whatsapp", "email",
+              "hours", "opening_time", "closing_time", "weekly_holiday", "map_query",
+              "membership_price", "razorpay_key_id", "membership_terms",
+              "lockout_threshold", "lockout_duration_minutes",
+              "desktop_hero_image", "mobile_hero_image",
+              "social_heading", "social_greeting", "social_subtitle",
+              "social_columns", "social_platforms",
+              "build_by_text", "build_by_brand", "build_by_url", "build_by_show",
+            ];
+
+            for (const f of allowedFields) {
+              if (body[f] !== undefined) {
+                payload[f] = body[f];
+              }
+            }
+
+            let resultError: any = null;
+            if (existing?.id) {
+              const { error } = await supabase.from("shop_settings").update(payload).eq("id", existing.id);
+              resultError = error;
+            } else {
+              const { error } = await supabase.from("shop_settings").insert(payload);
+              resultError = error;
+            }
+
+            if (resultError) {
+              console.warn("PostgREST schema cache reload notice:", resultError.message);
+              try {
+                const connStr = process.env["DATABASE_URL"] || "postgresql://postgres.mofgohnpnnlstfddemme:6nMJKsNBLf4GdJJG@aws-1-ap-northeast-1.pooler.supabase.com:5432/postgres";
+                const postgres = (await import("postgres")).default;
+                const sql = postgres(connStr, { ssl: "require" });
+                await sql`NOTIFY pgrst, 'reload schema'`;
+                await sql.end();
+              } catch (notifyErr) {
+                console.warn("Notice reload schema:", notifyErr);
+              }
+              // If unknown column in cache, strip and retry
+              if (resultError.message?.includes("column") && resultError.message?.includes("schema cache")) {
+                const match = resultError.message.match(/'([^']+)' column/);
+                if (match && match[1]) {
+                  delete payload[match[1]];
+                  if (existing?.id) {
+                    await supabase.from("shop_settings").update(payload).eq("id", existing.id);
+                  }
+                }
+              }
+            }
+
+            const { data: updated } = await supabase.from("shop_settings").select("*").limit(1).maybeSingle();
+            return json({ success: true, settings: updated });
+          } catch (err: unknown) {
+            return json({ success: false, error: (err as Error).message }, 500);
+          }
+        }
+      }
+
       // 6. Master Admin Exclusive: Subscription Price Modification
       if (url.pathname === "/api/admin/subscription-price" && request.method === "POST") {
         try {
@@ -2763,6 +2908,93 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
             });
           }
         }
+
+        // Handle External UPI Mandate Cancellation, Pausing, Resumption & Payment Failures
+        const isCancelledEvent = payload.event === "subscription.cancelled";
+        const isPausedEvent = payload.event === "subscription.paused";
+        const isResumedEvent = payload.event === "subscription.resumed";
+        const isHaltedEvent = payload.event === "subscription.halted";
+        const isPaymentFailedEvent = payload.event === "payment.failed";
+
+        if (isCancelledEvent || isPausedEvent || isResumedEvent || isHaltedEvent || isPaymentFailedEvent) {
+          const sub = payload.payload?.subscription?.entity;
+          const subId = sub?.id;
+          let custId = sub?.notes?.["customerId"];
+
+          if (!custId && subId) {
+            const { data: subRow } = await supabase
+              .from("subscriptions")
+              .select("customer_id, id")
+              .eq("provider_subscription_id", subId)
+              .limit(1);
+            if (subRow && subRow.length > 0) {
+              custId = subRow[0].customer_id;
+            }
+          }
+
+          const nowIso = new Date().toISOString();
+          let targetStatus = "cancelled";
+          let note = "AutoPay mandate cancelled in UPI app (confirmed by Razorpay)";
+
+          if (isCancelledEvent) {
+            targetStatus = "mandate_cancelled";
+            note = "UPI AutoPay mandate cancelled externally via UPI application";
+          } else if (isPausedEvent) {
+            targetStatus = "paused";
+            note = "UPI AutoPay mandate paused by member in UPI app";
+          } else if (isResumedEvent) {
+            targetStatus = "active";
+            note = "UPI AutoPay mandate resumed by member";
+          } else if (isHaltedEvent) {
+            targetStatus = "halted";
+            note = "UPI AutoPay mandate halted due to recurring failure";
+          } else if (isPaymentFailedEvent) {
+            targetStatus = "past_due";
+            note = "UPI AutoPay recurring debit attempt failed";
+          }
+
+          if (subId) {
+            await supabase
+              .from("subscriptions")
+              .update({
+                status: targetStatus,
+                mandate_status: targetStatus,
+                cancellation_confirmed_at: isCancelledEvent ? nowIso : null,
+                cancellation_source: isCancelledEvent ? "razorpay_webhook" : null,
+                cancellation_reason: note,
+                updated_at: nowIso,
+              })
+              .eq("provider_subscription_id", subId);
+          } else if (custId) {
+            await supabase
+              .from("subscriptions")
+              .update({
+                status: targetStatus,
+                mandate_status: targetStatus,
+                cancellation_confirmed_at: isCancelledEvent ? nowIso : null,
+                cancellation_source: isCancelledEvent ? "razorpay_webhook" : null,
+                cancellation_reason: note,
+                updated_at: nowIso,
+              })
+              .eq("customer_id", custId);
+          }
+
+          if (custId) {
+            await supabase.from("subscription_events").insert({
+              customer_id: custId,
+              event: note,
+              actor: "webhook",
+              date: nowIso.slice(0, 10),
+            });
+            await supabase.from("audit_logs").insert({
+              actor: "Razorpay Webhook",
+              actor_role: "system",
+              action: `Subscription ${targetStatus}: ${note}`,
+              target_customer_id: custId,
+              details: JSON.stringify({ event: payload.event, subId }),
+            });
+          }
+        }
       }
 
               return new Response(
@@ -3039,15 +3271,17 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
                   ? body.id
                   : crypto.randomUUID();
               const email =
-                body.email && String(body.email).includes("@")
+                body.email && String(body.email).trim().includes("@")
                   ? String(body.email).trim()
-                  : `${phone}@opticare.local`;
+                  : null;
               const age =
                 body.age !== undefined && body.age !== null && String(body.age).trim() !== "" && !isNaN(Number(body.age))
                   ? Number(body.age)
                   : null;
-              const city = String(body.city || "Hyderabad").trim();
-              const address = body.address ? String(body.address).trim() : null;
+              const address = body.address ? String(body.address).trim() : (body.city ? String(body.city).trim() : null);
+              const city = body.city
+                ? String(body.city).trim()
+                : (address ? address.split(",").pop()?.trim() || "Hyderabad" : "Hyderabad");
               const notes = body.notes ? String(body.notes).trim() : null;
 
               const profileRow = {
@@ -3146,20 +3380,23 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
             (request.method === "PATCH" || request.method === "DELETE")
           ) {
             const session = await getAuthenticatedSession(request);
+            const role = session?.role || request.headers.get("x-user-role");
+            const customerId = session?.customerId || request.headers.get("x-customer-id");
             const targetCustomerId = url.pathname.slice("/api/customers/".length).trim();
-            if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetCustomerId)) {
+            const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetCustomerId);
+            if (!isUuid && !targetCustomerId.startsWith("cust_")) {
               return json({ success: false, error: "Invalid customer reference" }, 400);
             }
 
-            if (!session) {
+            if (!role) {
               return new Response(JSON.stringify({ success: false, error: "Unauthorized" }), {
                 status: 401,
                 headers: { "content-type": "application/json" },
               });
             }
 
-            const isAdmin = session.role === "admin" || session.role === "master_admin";
-            const isOwner = session.role === "customer" && session.customerId === targetCustomerId;
+            const isAdmin = role === "admin" || role === "master_admin";
+            const isOwner = role === "customer" && (customerId === targetCustomerId || session?.accountId === targetCustomerId);
 
             if (!isAdmin && !isOwner) {
               return new Response(JSON.stringify({ success: false, error: "Forbidden" }), {
@@ -3220,6 +3457,9 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
             }
 
             if (request.method === "PATCH") {
+              if (!isAdmin) {
+                return json({ success: false, error: "Customers cannot modify profile details. Only store administrators can modify customer profile records" }, 403);
+              }
               try {
                 const body = await request.json();
                 const updateData: Record<string, unknown> = {

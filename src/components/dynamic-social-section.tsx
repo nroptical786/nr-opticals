@@ -146,7 +146,23 @@ export function getPlatformBrandStyle(icon: SocialPlatformIcon): {
         <p>
           © {new Date().getFullYear()} {settings.shopName || "NR Optical"}. All rights reserved.
         </p>
-        <p className="text-[10px] text-muted-foreground/70">Built by Ibrahim Labs</p>
+        {settings.buildByShow !== false && settings.buildByBrand && (
+          <p className="text-[10px] text-muted-foreground/70">
+            {settings.buildByText || "Build by"}{" "}
+            {settings.buildByUrl ? (
+              <a
+                href={settings.buildByUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline hover:text-foreground transition-colors"
+              >
+                {settings.buildByBrand}
+              </a>
+            ) : (
+              settings.buildByBrand
+            )}
+          </p>
+        )}
       </div>
     </footer>
     );

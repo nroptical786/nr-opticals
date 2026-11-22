@@ -20,7 +20,17 @@ export interface UserAccount {
 }
 
 export type SubscriptionStatus =
-  "active" | "past_due" | "cancelled" | "expired" | "pending_auth" | "failed";
+  | "active"
+  | "past_due"
+  | "cancelled"
+  | "cancellation_pending"
+  | "mandate_cancelled"
+  | "paused"
+  | "expired"
+  | "pending_auth"
+  | "failed"
+  | "payment_failed"
+  | "halted";
 
 export type PaymentStatus = "paid" | "failed" | "pending" | "refunded";
 
@@ -229,6 +239,11 @@ export interface ShopSettings {
   socialSubtitle?: string | undefined;
   socialColumns?: number | undefined; // 1-6 columns
   socialPlatforms?: SocialPlatformConfig[] | undefined;
+  // Dynamic Build By Branding
+  buildByText?: string | undefined;
+  buildByBrand?: string | undefined;
+  buildByUrl?: string | undefined;
+  buildByShow?: boolean | undefined;
 }
 
 export interface PricingHistoryItem {

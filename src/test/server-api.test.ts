@@ -159,4 +159,71 @@ describe("Server-Side API & Payment Verification", () => {
     expect(await verifyPin("718293", salt, hash)).toBe(true);
     expect(await verifyPin("000000", salt, hash)).toBe(false);
   });
+
+  it("MEMBERSHIP CANCELLATION: /api/membership/cancel-request enforces customer role and validates payload", async () => {
+    // 1. Rejects unauthenticated / missing customerId
+    const unauthReq = new Request("http://localhost:8080/api/membership/cancel-request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: "No longer need membership" }),
+    });
+    const unauthRes = await handleApiRequest(unauthReq, {});
+    expect(unauthRes).not.toBeNull();
+    expect(unauthRes!.status).toBe(401);
+
+    // 2. Accepts valid cancel-request
+    const validReq = new Request("http://localhost:8080/api/membership/cancel-request", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-user-role": "customer",
+        "x-customer-id": "cust_test_123",
+      },
+      body: JSON.stringify({
+        customerId: "cust_test_123",
+        reason: "Cancelled UPI AutoPay mandate in PhonePe",
+        upiApp: "PhonePe",
+        mandateCancelledInApp: true,
+      }),
+    });
+    const validRes = await handleApiRequest(validReq, {});
+    expect(validRes).not.toBeNull();
+    const validData = (await validRes!.json()) as { success: boolean; status?: string; message?: string };
+    expect(validRes!.status).toBe(200);
+    expect(validData.success).toBe(true);
+    expect(validData.status).toBe("cancellation_pending");
+    expect(typeof validData.message).toBe("string");
+  });
+
+  it("CUSTOMER PROFILE SECURITY: Customers cannot self-edit profile via PATCH /api/customers/:id", async () => {
+    const custReq = new Request("http://localhost:8080/api/customers/cust_test_123", {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "x-user-role": "customer",
+        "x-customer-id": "cust_test_123",
+      },
+      body: JSON.stringify({ name: "Hacked Name" }),
+    });
+    const custRes = await handleApiRequest(custReq, {});
+    expect(custRes).not.toBeNull();
+    expect(custRes!.status).toBe(403);
+    const data = (await custRes!.json()) as { success: boolean; error: string };
+    expect(data.success).toBe(false);
+    expect(data.error).toContain("Customers cannot modify profile details");
+  });
+
+  it("SETTINGS MANAGEMENT RBAC: /api/settings requires admin or master_admin role", async () => {
+    const custReq = new Request("http://localhost:8080/api/settings", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-user-role": "customer",
+      },
+      body: JSON.stringify({ shop_name: "Hacked Optical" }),
+    });
+    const custRes = await handleApiRequest(custReq, {});
+    expect(custRes).not.toBeNull();
+    expect(custRes!.status).toBe(403);
+  });
 });

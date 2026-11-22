@@ -1,5 +1,5 @@
 import { FullBrandLogo } from "@/components/shared";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
   ShieldCheck,
@@ -165,8 +165,15 @@ function ForgotPinDialog() {
 }
 
 function LoginPage() {
-  const { signInWithPin, updatePin } = useStore();
+  const { role, isAuthLoading, signInWithPin, updatePin } = useStore();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isAuthLoading && role && role !== "guest") {
+      const destination = role === "master_admin" ? "/admin/master" : role === "admin" ? "/admin" : "/portal";
+      navigate({ to: destination, replace: true });
+    }
+  }, [role, isAuthLoading, navigate]);
 
   const [identifier, setIdentifier] = useState("");
   const [pin, setPin] = useState("");

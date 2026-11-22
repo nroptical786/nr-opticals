@@ -270,7 +270,24 @@ export function SiteFooter() {
         </div>
         <div className="border-t border-primary-foreground/15">
           <div className="site-shell flex min-h-14 flex-wrap items-center justify-between gap-2 py-3 text-[11px] text-primary-foreground/55">
-            <span>© {new Date().getFullYear()} NR Optical. All rights reserved.</span>
+            <span>© {new Date().getFullYear()} {settings.shopName || "NR Optical"}. All rights reserved.</span>
+            {settings.buildByShow !== false && settings.buildByBrand && (
+              <span>
+                {settings.buildByText || "Build by"}{" "}
+                {settings.buildByUrl ? (
+                  <a
+                    href={settings.buildByUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline hover:text-primary-foreground transition-colors"
+                  >
+                    {settings.buildByBrand}
+                  </a>
+                ) : (
+                  settings.buildByBrand
+                )}
+              </span>
+            )}
             <span>Hyderabad, Telangana, India</span>
           </div>
         </div>

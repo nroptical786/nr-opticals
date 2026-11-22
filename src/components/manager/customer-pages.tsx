@@ -238,6 +238,158 @@ export function PaymentTable({
   );
 }
 
+export function UpiAutoPayCancellationDialog({
+  customerId,
+  nextBillingAt,
+  trigger,
+}: {
+  customerId: string;
+  nextBillingAt?: string | null;
+  trigger?: React.ReactNode;
+}) {
+  const s = useStore();
+  const [open, setOpen] = useState(false);
+  const [upiApp, setUpiApp] = useState("PhonePe");
+  const [reason, setReason] = useState("No longer needed");
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleConfirmCancellation = async () => {
+    setSubmitting(true);
+    const res = await s.cancelMembership(customerId, "customer", upiApp, reason);
+    setSubmitting(false);
+    if (!res.success) {
+      toast.error(res.error || "Failed to submit cancellation request");
+      return;
+    }
+    toast.success("Cancellation recorded. Your Care Plus perks remain active until the end of your billing cycle.");
+    setOpen(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        {trigger || (
+          <Button variant="outline" className="border-destructive/30 text-destructive hover:bg-destructive/10">
+            Cancel Membership
+          </Button>
+        )}
+      </DialogTrigger>
+      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
+            <AlertTriangle className="size-5 text-amber-500" />
+            Cancel Care Plus Membership & UPI AutoPay
+          </DialogTitle>
+          <DialogDescription className="text-xs text-muted-foreground">
+            Per RBI & NPCI guidelines, recurring UPI AutoPay mandates must be revoked directly inside your UPI payment application.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 pt-2 text-xs">
+          {/* Active Paid-Through Notice */}
+          <div className="rounded-xl border border-sky/30 bg-sky-soft/60 p-3 text-sky-dark">
+            <p className="font-semibold text-xs flex items-center gap-1.5">
+              <ShieldCheck className="size-4 shrink-0 text-sky" /> Paid-Through Protection Guaranteed
+            </p>
+            <p className="text-[11px] mt-1 text-muted-foreground">
+              {nextBillingAt
+                ? `You have already paid for the current cycle. Your 70% frame discounts and free checkups will remain 100% ACTIVE until ${formatDate(nextBillingAt)}.`
+                : "Your benefits and member discounts remain active until your prepaid billing period concludes."}
+            </p>
+          </div>
+
+          {/* 6-Step Guide */}
+          <div className="space-y-2">
+            <h4 className="font-bold text-foreground text-xs uppercase tracking-wider">
+              6-Step UPI Mandate Cancellation Guide:
+            </h4>
+            <div className="space-y-2 rounded-xl border border-border bg-muted/40 p-3">
+              <div className="flex items-start gap-2.5">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">1</span>
+                <p className="text-foreground">Open your UPI App (<strong>PhonePe, Google Pay, Paytm, or BHIM</strong>).</p>
+              </div>
+              <div className="flex items-start gap-2.5">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">2</span>
+                <p className="text-foreground">Tap your <strong>Profile photo</strong> or go to <strong>Settings</strong>.</p>
+              </div>
+              <div className="flex items-start gap-2.5">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">3</span>
+                <p className="text-foreground">Select <strong>AutoPay</strong>, <strong>Automatic Payments</strong>, or <strong>Subscriptions</strong>.</p>
+              </div>
+              <div className="flex items-start gap-2.5">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">4</span>
+                <p className="text-foreground">Find the active mandate for <strong>NR OPTICALS</strong> or <strong>OptiCare</strong>.</p>
+              </div>
+              <div className="flex items-start gap-2.5">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">5</span>
+                <p className="text-foreground">Tap <strong>Cancel AutoPay</strong> or <strong>Revoke Mandate</strong> and enter your UPI PIN.</p>
+              </div>
+              <div className="flex items-start gap-2.5">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">6</span>
+                <p className="text-foreground">You will receive a confirmed mandate cancellation notification from your bank.</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Cancellation Confirmation Inputs */}
+          <div className="space-y-3 rounded-xl border border-border p-3.5 bg-card">
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-foreground">Which UPI app did you use to cancel?</label>
+              <select
+                value={upiApp}
+                onChange={(e) => setUpiApp(e.target.value)}
+                className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs"
+              >
+                <option value="PhonePe">PhonePe</option>
+                <option value="Google Pay">Google Pay (GPay)</option>
+                <option value="Paytm">Paytm</option>
+                <option value="BHIM">BHIM UPI</option>
+                <option value="Cred">Cred</option>
+                <option value="Bank App">Direct Bank NetBanking / App</option>
+                <option value="Other">Other UPI Application</option>
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-foreground">Reason for cancellation (optional)</label>
+              <select
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs"
+              >
+                <option value="No longer needed">No longer needed</option>
+                <option value="Moving out of Hyderabad">Moving out of Hyderabad</option>
+                <option value="Eyewear purchase completed">Eyewear purchase completed</option>
+                <option value="Financial reasons">Financial reasons</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="pt-2 flex flex-col gap-2">
+            <Button
+              type="button"
+              onClick={handleConfirmCancellation}
+              disabled={submitting}
+              className="w-full bg-destructive text-destructive-foreground hover:bg-destructive/90 font-bold text-xs h-10 shadow-xs"
+            >
+              {submitting ? "RECORDING CANCELLATION..." : "I HAVE CANCELLED MY AUTOPAY"}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setOpen(false)}
+              className="text-xs text-muted-foreground h-8"
+            >
+              Keep My Membership Active
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function MembershipSummary({ customerId }: { customerId: string }) {
   const s = useStore();
   const r = useCustomerRecords(customerId);
@@ -272,6 +424,32 @@ export function MembershipSummary({ customerId }: { customerId: string }) {
         </div>
       </div>
 
+      {status === "cancellation_pending" && (
+        <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+          <p className="font-semibold flex items-center gap-1.5">
+            <AlertTriangle className="size-4 shrink-0 text-amber-600" />
+            Cancellation Pending Verification
+          </p>
+          <p className="text-[11px] text-muted-foreground">
+            You submitted mandate cancellation. Your Care Plus benefits (including 70% discounts) remain active until{" "}
+            {r.subscription?.nextBillingAt ? formatDate(r.subscription.nextBillingAt) : "the end of your prepaid period"}.
+            No future charges will occur.
+          </p>
+        </div>
+      )}
+
+      {status === "mandate_cancelled" && (
+        <div className="mt-4 rounded-xl border border-border bg-muted/50 p-3.5 text-xs text-muted-foreground space-y-1">
+          <p className="font-semibold text-foreground flex items-center gap-1.5">
+            <CheckCircle2 className="size-4 text-muted-foreground" />
+            UPI AutoPay Mandate Cancelled
+          </p>
+          <p className="text-[11px]">
+            Your recurring subscription was stopped. You can reactivate anytime whenever you need fresh eyewear or eye care.
+          </p>
+        </div>
+      )}
+
       {status === "past_due" && (
         <div className="mt-4 flex items-center gap-2 rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs text-warning">
           <AlertTriangle className="size-4 shrink-0" />
@@ -295,25 +473,14 @@ export function MembershipSummary({ customerId }: { customerId: string }) {
         />
 
         {r.subscription && ["active", "past_due"].includes(r.subscription.status) && (
-          <ConfirmAction
+          <UpiAutoPayCancellationDialog
+            customerId={customerId}
+            nextBillingAt={r.subscription.nextBillingAt}
             trigger={
-              <Button variant="outline" className="border-border hover:bg-background">
+              <Button variant="outline" className="border-destructive/30 text-destructive hover:bg-destructive/10">
                 Cancel Membership
               </Button>
             }
-            title="Cancel NR OPTICALS Care Plus Membership?"
-            description="Your membership benefits and checkup reminders will remain active until the end of your current prepaid billing cycle. No further renewals will be billed."
-            confirmLabel="Confirm Cancellation"
-            onConfirm={async () => {
-              const res = await s.cancelMembership(customerId, "customer");
-              if (!res.success) {
-                toast.error(res.error || "Membership was not cancelled. Please try again.");
-                return;
-              }
-              toast.success(
-                "Membership cancelled. Benefits remain active until current billing period ends.",
-              );
-            }}
           />
         )}
       </div>
@@ -924,8 +1091,8 @@ export function CustomerProfile() {
     ["Age", r.customer.age !== undefined && r.customer.age !== null ? `${r.customer.age} years` : "Not provided"],
     ...(r.customer.email && !r.customer.email.endsWith("@opticare.local")
       ? [["Email Address", r.customer.email]]
-      : []),
-    ["City / Location", r.customer.city || "Hyderabad"],
+      : [["Email Address", "Not provided"]]),
+    ["Residential / Contact Address", r.customer.address || r.customer.city || "Hyderabad"],
     ["Account Created", formatDate(r.customer.joinedAt)],
     [
       "Membership Status",
@@ -958,9 +1125,6 @@ export function CustomerProfile() {
               Since {formatDate(r.customer.joinedAt)}
             </span>
           </div>
-          <div className="mt-4 w-full">
-            <ProfileEditor customer={r.customer} />
-          </div>
         </div>
 
         {/* Grouped Information Rows */}
@@ -972,12 +1136,14 @@ export function CustomerProfile() {
           <div className="flex items-center justify-between p-4 text-xs">
             <span className="text-muted-foreground">Email Address</span>
             <span className="font-semibold text-foreground truncate max-w-[190px]">
-              {r.customer.email}
+              {r.customer.email && !r.customer.email.endsWith("@opticare.local") ? r.customer.email : "Not provided"}
             </span>
           </div>
           <div className="flex items-center justify-between p-4 text-xs">
-            <span className="text-muted-foreground">City / Location</span>
-            <span className="font-medium text-foreground">{r.customer.city || "Not provided"}</span>
+            <span className="text-muted-foreground">Address</span>
+            <span className="font-medium text-foreground text-right max-w-[200px] break-words">
+              {r.customer.address || r.customer.city || "Not provided"}
+            </span>
           </div>
           <div className="flex items-center justify-between p-4 text-xs">
             <span className="text-muted-foreground">Care Plus Membership</span>
@@ -994,8 +1160,7 @@ export function CustomerProfile() {
       <div className="hidden md:block">
         <PageHeader
           title="My Profile"
-          description="Manage your contact details and account preferences."
-          actions={<ProfileEditor customer={r.customer} />}
+          description="View your verified contact details and membership records."
         />
 
         <div className="rounded-2xl border border-border bg-card p-6 md:p-8 shadow-xs">

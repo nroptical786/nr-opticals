@@ -78,6 +78,7 @@ export function MasterAdminControlCenter() {
     | "social"
     | "dynamic-qr"
     | "pricing"
+    | "cancellations"
     | "partners"
     | "compliance"
     | "security"
@@ -157,6 +158,7 @@ export function MasterAdminControlCenter() {
             { id: "social", label: "Social Media CMS", icon: Share2 },
             { id: "dynamic-qr", label: "Dynamic QR Code", icon: QrCode },
             { id: "pricing", label: "Subscription Pricing", icon: IndianRupee },
+            { id: "cancellations", label: "AutoPay Cancellations", icon: AlertTriangle },
             { id: "partners", label: "Partnership & Revenue", icon: Handshake },
             { id: "compliance", label: "Legal & DPDP Compliance", icon: Scale },
             { id: "security", label: "My Credentials & PIN", icon: KeyRound },
@@ -189,6 +191,7 @@ export function MasterAdminControlCenter() {
       {tab === "social" && <MasterSocialMediaManagement />}
       {tab === "dynamic-qr" && <MasterDynamicQrManagement />}
       {tab === "pricing" && <MasterPricingManagement />}
+      {tab === "cancellations" && <MasterCancellationManagement />}
       {tab === "partners" && <MasterPartnershipRevenueView />}
       {tab === "compliance" && <MasterLegalComplianceView />}
       {tab === "security" && <MasterCredentialsManagement />}
@@ -1228,6 +1231,55 @@ function MasterSettingsManagement() {
             onChange={(e) => setF({ ...f, mobileHeroImage: e.target.value })}
           />
           <p className="text-[11px] text-muted-foreground">Configured independently from desktop hero.</p>
+        </div>
+
+        {/* Dynamic Build By Branding */}
+        <div className="sm:col-span-2 rounded-xl border border-border p-4 bg-secondary/15 space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <h4 className="text-xs font-bold text-foreground">Website Footer Branding ("Build by")</h4>
+              <p className="text-[11px] text-muted-foreground">Configure the developer / designer attribution shown at the bottom of public pages.</p>
+            </div>
+            <label className="flex items-center gap-2 cursor-pointer text-xs font-medium">
+              <input
+                type="checkbox"
+                checked={f.buildByShow !== false}
+                onChange={(e) => setF({ ...f, buildByShow: e.target.checked })}
+                className="size-4 rounded text-primary focus:ring-primary"
+              />
+              Show Attribution
+            </label>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3 pt-1">
+            <div className="space-y-1">
+              <Label className="text-[11px] font-semibold">Attribution Prefix Text</Label>
+              <Input
+                placeholder="Build by"
+                value={f.buildByText || ""}
+                onChange={(e) => setF({ ...f, buildByText: e.target.value })}
+                className="text-xs h-8"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] font-semibold">Brand / Agency Name</Label>
+              <Input
+                placeholder="Ibrahim Labs"
+                value={f.buildByBrand || ""}
+                onChange={(e) => setF({ ...f, buildByBrand: e.target.value })}
+                className="text-xs h-8"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] font-semibold">Brand Target URL</Label>
+              <Input
+                placeholder="https://ibrahimlabs.com"
+                value={f.buildByUrl || ""}
+                onChange={(e) => setF({ ...f, buildByUrl: e.target.value })}
+                className="text-xs h-8"
+              />
+            </div>
+          </div>
         </div>
 
         <div className="sm:col-span-2 pt-2">
@@ -2431,6 +2483,190 @@ function MasterAuditLogsView() {
                   </td>
                 </tr>
               ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MasterCancellationManagement() {
+  const { subscriptions, customers, setSubStatus } = useStore();
+  const [filter, setFilter] = useState<"all" | "pending" | "mandate_cancelled" | "cancelled" | "active">("all");
+  const [search, setSearch] = useState("");
+  const [processingId, setProcessingId] = useState<string | null>(null);
+
+  const cancellationList = useMemo(() => {
+    return subscriptions
+      .filter((s) => {
+        if (filter === "pending") return s.status === "cancellation_pending";
+        if (filter === "cancelled") return s.status === "cancelled";
+        if (filter === "mandate_cancelled") return s.status === "mandate_cancelled";
+        if (filter === "active") return s.status === "active";
+        return true;
+      })
+      .filter((s) => {
+        if (!search) return true;
+        const cust = customers.find((c) => c.id === s.customerId);
+        const q = search.toLowerCase();
+        return (
+          (cust?.name && cust.name.toLowerCase().includes(q)) ||
+          (cust?.phone && cust.phone.includes(q)) ||
+          s.id.toLowerCase().includes(q) ||
+          (s.cancellationReason && s.cancellationReason.toLowerCase().includes(q))
+        );
+      });
+  }, [subscriptions, customers, filter, search]);
+
+  const handleUpdateStatus = async (customerId: string, newStatus: SubscriptionStatus, note: string) => {
+    setProcessingId(customerId);
+    const res = await setSubStatus(customerId, newStatus, note);
+    setProcessingId(null);
+    if (!res.success) {
+      toast.error(res.error || "Failed to update cancellation status");
+      return;
+    }
+    toast.success(`Subscription marked as ${newStatus.replace("_", " ")}`);
+  };
+
+  const pendingCount = subscriptions.filter((s) => s.status === "cancellation_pending").length;
+  const mandateCancelledCount = subscriptions.filter((s) => s.status === "mandate_cancelled").length;
+  const totalCancelledCount = subscriptions.filter((s) => s.status === "cancelled").length;
+  const activeCount = subscriptions.filter((s) => s.status === "active").length;
+
+  return (
+    <div className="space-y-6">
+      {/* Metric Cards */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-1">
+          <p className="text-xs text-amber-900 dark:text-amber-200 font-medium">Pending Verifications</p>
+          <p className="text-2xl font-bold text-amber-600">{pendingCount}</p>
+          <p className="text-[11px] text-muted-foreground">Submitted in Customer Portal</p>
+        </div>
+        <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 space-y-1">
+          <p className="text-xs text-destructive font-medium">Mandate Cancelled</p>
+          <p className="text-2xl font-bold text-destructive">{mandateCancelledCount}</p>
+          <p className="text-[11px] text-muted-foreground">Revoked in PhonePe/GPay</p>
+        </div>
+        <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
+          <p className="text-xs text-muted-foreground">Formally Cancelled</p>
+          <p className="text-2xl font-bold text-foreground">{totalCancelledCount}</p>
+          <p className="text-[11px] text-muted-foreground">Closed subscriptions</p>
+        </div>
+        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-1">
+          <p className="text-xs text-emerald-800 dark:text-emerald-200 font-medium">Active Subscriptions</p>
+          <p className="text-2xl font-bold text-emerald-600">{activeCount}</p>
+          <p className="text-[11px] text-muted-foreground">Active Care Plus members</p>
+        </div>
+      </div>
+
+      {/* Filter and Search Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card p-4 rounded-2xl border border-border">
+        <div className="flex flex-wrap gap-1.5">
+          {(["all", "pending", "mandate_cancelled", "cancelled", "active"] as const).map((st) => (
+            <button
+              key={st}
+              onClick={() => setFilter(st)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all ${
+                filter === st
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "bg-secondary/40 text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {st === "all" ? "All Subscriptions" : st.replace("_", " ")}
+            </button>
+          ))}
+        </div>
+        <Input
+          placeholder="Search customer, phone, reason..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="max-w-xs text-xs h-8"
+        />
+      </div>
+
+      {/* Subscriptions Table */}
+      <div className="rounded-2xl border border-border bg-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-muted/50 border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground">
+              <tr>
+                <th className="p-3.5">Customer</th>
+                <th className="p-3.5">Status</th>
+                <th className="p-3.5">Billing Period / Cycle End</th>
+                <th className="p-3.5">Cancellation Details</th>
+                <th className="p-3.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {cancellationList.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="p-8 text-center text-muted-foreground">
+                    No subscriptions match this filter.
+                  </td>
+                </tr>
+              ) : (
+                cancellationList.map((sub) => {
+                  const cust = customers.find((c) => c.id === sub.customerId);
+                  return (
+                    <tr key={sub.id} className="hover:bg-muted/30 transition-colors">
+                      <td className="p-3.5">
+                        <p className="font-bold text-foreground">{cust?.name || "Customer"}</p>
+                        <p className="text-[11px] text-muted-foreground">{cust?.phone || sub.customerId}</p>
+                      </td>
+                      <td className="p-3.5">
+                        <StatusBadge status={sub.status} />
+                      </td>
+                      <td className="p-3.5 text-muted-foreground">
+                        {sub.nextBillingAt ? formatDate(sub.nextBillingAt) : "—"}
+                      </td>
+                      <td className="p-3.5 max-w-xs">
+                        <p className="text-foreground text-[11px]">{sub.cancellationReason || "No cancellation note recorded"}</p>
+                        {sub.cancellationDate && (
+                          <p className="text-[10px] text-muted-foreground">Date: {formatDate(sub.cancellationDate)}</p>
+                        )}
+                      </td>
+                      <td className="p-3.5 text-right space-x-1.5">
+                        {sub.status === "cancellation_pending" && (
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            disabled={processingId === sub.customerId}
+                            onClick={() =>
+                              handleUpdateStatus(
+                                sub.customerId,
+                                "mandate_cancelled",
+                                "Admin confirmed UPI AutoPay cancellation in UPI app"
+                              )
+                            }
+                            className="h-7 text-[10px]"
+                          >
+                            Confirm Mandate Cancelled
+                          </Button>
+                        )}
+                        {sub.status !== "active" && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={processingId === sub.customerId}
+                            onClick={() =>
+                              handleUpdateStatus(
+                                sub.customerId,
+                                "active",
+                                "Subscription reactivated by Master Admin"
+                              )
+                            }
+                            className="h-7 text-[10px]"
+                          >
+                            Reactivate
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
