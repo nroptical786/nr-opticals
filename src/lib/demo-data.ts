@@ -1,10 +1,12 @@
 import type {
   Appointment,
   Customer,
+  MembershipPlan,
   Offer,
   Payment,
   Prescription,
   Purchase,
+  ServiceItem,
   ShopSettings,
   Subscription,
   SubscriptionEvent,
@@ -167,3 +169,57 @@ export const demoVideos: Video[] = [
 
 // Authoritative accounts are stored and queried strictly from Supabase PostgreSQL public.accounts.
 // Zero demo credentials or PIN hashes are exposed in frontend bundles.
+
+export const demoServices: ServiceItem[] = [
+  {
+    id: "serv-frames",
+    title: "Frames for your everyday",
+    description: "Explore 70% off optical frames selected for comfort, fit, and the way you like to see yourself.",
+    category: "Eyewear",
+    price: 300,
+    active: true,
+    displayOrder: 1,
+  },
+  {
+    id: "serv-lenses",
+    title: "Prescription lenses",
+    description: "Find lenses to suit your prescription, daily routine, and preferred frame with anti-reflective coating.",
+    category: "Lenses",
+    price: 450,
+    active: true,
+    displayOrder: 2,
+  },
+  {
+    id: "serv-checkup",
+    title: "An eye checkup",
+    description: "Members can request their included checkup every six months by contacting or booking at the shop.",
+    category: "Eye Care",
+    price: 0,
+    active: true,
+    displayOrder: 3,
+  },
+  {
+    id: "serv-repairs",
+    title: "Fitting and repairs",
+    description: "Get in touch with the shop about frame fitting, nose-pad adjustments, and frame repair requests.",
+    category: "Support",
+    price: 0,
+    active: true,
+    displayOrder: 4,
+  },
+];
+
+export const demoPlans: MembershipPlan[] = [
+  {
+    id: "plan-monthly-20",
+    planCode: "opticare_monthly_20",
+    name: "Care Plus Monthly",
+    description: "Regular eye checkup every 6 months, 70% off all frames and glasses, digital prescription storage",
+    amountInr: 20,
+    billingInterval: "monthly",
+    isActive: true,
+    isRecommended: true,
+    displayOrder: 1,
+    createdAt: "2026-10-25",
+  },
+];

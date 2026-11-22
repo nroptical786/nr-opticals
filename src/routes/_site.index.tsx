@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowUpRight,
   Check,
@@ -48,8 +48,16 @@ export const Route = createFileRoute("/_site/")({
 });
 
 function HomePage() {
-  const { videos, settings } = useStore();
+  const { videos, settings, role, isAuthLoading } = useStore();
+  const navigate = useNavigate();
   const displayVideos = videos.length > 0 ? videos.slice(0, 3) : [];
+
+  useEffect(() => {
+    if (!isAuthLoading && role && role !== "guest") {
+      const destination = role === "master_admin" ? "/admin/master" : role === "admin" ? "/admin" : "/portal";
+      navigate({ to: destination, replace: true });
+    }
+  }, [role, isAuthLoading, navigate]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {

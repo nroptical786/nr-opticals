@@ -20,6 +20,7 @@ import type {
   UserAccount,
   Video,
   Visit,
+  ServiceItem,
 } from "./types";
 import { isSupabaseConfigured, supabase } from "./supabase";
 import {
@@ -44,6 +45,9 @@ import {
   rowToVideo,
   videoToRow,
   rowToMembershipPlan,
+  membershipPlanToRow,
+  rowToService,
+  serviceToRow,
   rowToShopSettings,
   shopSettingsToRow,
 } from "./db-mappers";
@@ -86,6 +90,7 @@ interface StoredData {
   customers: Customer[];
   subscriptions: Subscription[];
   plans: MembershipPlan[];
+  services: ServiceItem[];
   payments: Payment[];
   visits: Visit[];
   prescriptions: Prescription[];
@@ -107,20 +112,8 @@ function loadInitialData(): StoredData {
     settings: demo.demoSettings,
     customers: [],
     subscriptions: [],
-    plans: [
-      {
-        id: "plan-monthly-20",
-        planCode: "opticare_monthly_20",
-        name: "Care Plus Monthly",
-        description: "Comprehensive vision testing, 70% off frames and glasses, digital records",
-        amountInr: 20,
-        billingInterval: "monthly",
-        isActive: true,
-        isRecommended: true,
-        displayOrder: 1,
-        createdAt: "2026-10-25",
-      },
-    ],
+    plans: demo.demoPlans,
+    services: demo.demoServices,
     payments: [],
     visits: [],
     prescriptions: [],
@@ -429,11 +422,12 @@ useEffect(() => {
           )
             .rpc("get_public_shop_settings")
             .maybeSingle();
-      const [{ data: sett }, { data: offs }, { data: vids }, { data: plns }] = await Promise.all([
+      const [{ data: sett }, { data: offs }, { data: vids }, { data: plns }, { data: srvs }] = await Promise.all([
         loadSettings(),
         supabase!.from("offers").select("*").order("created_at", { ascending: false }),
         supabase!.from("videos").select("*").order("display_order", { ascending: true }),
         supabase!.from("membership_plans").select("*").order("display_order", { ascending: true }),
+        supabase!.from("services").select("*").order("display_order", { ascending: true }),
       ]);
 
       if (!isMounted) return;
@@ -562,6 +556,7 @@ useEffect(() => {
         const nextOffers = Array.isArray(offs) ? offs.map(rowToOffer) : prev.offers;
         const nextVideos = Array.isArray(vids) ? vids.map(rowToVideo) : prev.videos;
         const nextPlans = Array.isArray(plns) && plns.length > 0 ? plns.map(rowToMembershipPlan) : prev.plans;
+        const nextServices = Array.isArray(srvs) && srvs.length > 0 ? srvs.map(rowToService) : prev.services;
 
         const nextCustomers = Array.isArray(profs)
           ? profs.map(rowToCustomer)
@@ -606,6 +601,7 @@ useEffect(() => {
           offers: nextOffers,
           videos: nextVideos,
           plans: nextPlans,
+          services: nextServices,
           customers: nextCustomers,
           accounts: nextAccounts,
           subscriptions: nextSubscriptions,
@@ -1014,6 +1010,8 @@ return {
   subEvents: data.subEvents,
   offers: data.offers,
   videos: data.videos,
+  plans: data.plans,
+  services: data.services,
   auditLogs: data.auditLogs,
   isSupabaseLive: isSupabaseConfigured,
   refreshData,
@@ -2078,6 +2076,7 @@ return {
   },
 
   refundPayment: async (paymentId: string): Promise<{ success: boolean; error?: string }> => {
+    const prevPayment = data.payments.find((p) => p.id === paymentId);
     setData((d) => ({
       ...d,
       payments: d.payments.map((p) => (p.id === paymentId ? { ...p, status: "refunded" } : p)),
@@ -2452,6 +2451,109 @@ return {
     return { success: true };
   },
 
+  savePlan: async (p: MembershipPlan): Promise<{ success: boolean; error?: string }> => {
+    const prev = [...data.plans];
+    const exists = data.plans.some((x) => x.id === p.id);
+    const next = exists ? data.plans.map((x) => (x.id === p.id ? p : x)) : [...data.plans, p];
+    setData((d) => ({ ...d, plans: next }));
+    logAuditEvent(`Membership plan saved: ${p.name}`);
+
+    if (isSupabaseConfigured && supabase) {
+      const row = membershipPlanToRow(p);
+      const { error } = await supabase.from("membership_plans").upsert(row);
+      if (error) {
+        console.warn("Supabase save plan error:", error);
+        setData((d) => ({ ...d, plans: prev }));
+        return { success: false, error: error.message };
+      }
+    }
+    return { success: true };
+  },
+
+  deletePlan: async (id: string): Promise<{ success: boolean; error?: string }> => {
+    const prev = [...data.plans];
+    setData((d) => ({ ...d, plans: d.plans.filter((p) => p.id !== id) }));
+    logAuditEvent(`Membership plan deleted: ${id}`);
+
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase.from("membership_plans").delete().eq("id", id);
+      if (error) {
+        console.warn("Supabase delete plan error:", error);
+        setData((d) => ({ ...d, plans: prev }));
+        return { success: false, error: error.message };
+      }
+    }
+    return { success: true };
+  },
+
+  saveService: async (s: ServiceItem): Promise<{ success: boolean; error?: string }> => {
+    const prev = [...data.services];
+    const exists = data.services.some((x) => x.id === s.id);
+    const next = exists ? data.services.map((x) => (x.id === s.id ? s : x)) : [...data.services, s];
+    setData((d) => ({ ...d, services: next }));
+    logAuditEvent(`Service saved: ${s.title}`);
+
+    if (isSupabaseConfigured && supabase) {
+      const row = serviceToRow(s);
+      const { error } = await supabase.from("services").upsert(row);
+      if (error) {
+        console.warn("Supabase save service error:", error);
+        setData((d) => ({ ...d, services: prev }));
+        return { success: false, error: error.message };
+      }
+    }
+    return { success: true };
+  },
+
+  deleteService: async (id: string): Promise<{ success: boolean; error?: string }> => {
+    const prev = [...data.services];
+    setData((d) => ({ ...d, services: d.services.filter((s) => s.id !== id) }));
+    logAuditEvent(`Service deleted: ${id}`);
+
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase.from("services").delete().eq("id", id);
+      if (error) {
+        console.warn("Supabase delete service error:", error);
+        setData((d) => ({ ...d, services: prev }));
+        return { success: false, error: error.message };
+      }
+    }
+    return { success: true };
+  },
+
+  deleteAccount: async (targetAccountId: string): Promise<{ success: boolean; error?: string }> => {
+    const target = data.accounts.find((a) => a.id === targetAccountId);
+    if (!target) return { success: false, error: "Account not found" };
+    if (data.currentAccountId === targetAccountId) {
+      return { success: false, error: "Cannot delete your own active account" };
+    }
+    const masterAdmins = data.accounts.filter((a) => a.role === "master_admin");
+    if (target.role === "master_admin" && masterAdmins.length <= 1) {
+      return { success: false, error: "Cannot delete the last Master Admin account" };
+    }
+
+    try {
+      const res = await apiFetch("/api/admin/accounts/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accountId: targetAccountId }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        return { success: false, error: json.error || "Failed to delete account" };
+      }
+    } catch {
+      return { success: false, error: "Unable to reach server" };
+    }
+
+    setData((d) => ({
+      ...d,
+      accounts: d.accounts.filter((a) => a.id !== targetAccountId),
+    }));
+    logAuditEvent(`Account deleted: ${targetAccountId} (${target.name})`);
+    return { success: true };
+  },
+
   newId: uid,
   isAuthLoading,
 };
@@ -2497,10 +2599,10 @@ export function useCustomerRecords(cid: string) {
     );
 
     // Prioritize active or past_due subscription, then fallback to any matched subscription
-    let matchedSubscription =
+    let matchedSubscription: Subscription | undefined =
       s.subscriptions.find((x) => resolvedIds.has(x.customerId) && (x.status === "active" || x.status === "past_due")) ||
       s.subscriptions.find((x) => resolvedIds.has(x.customerId)) ||
-      (s.role === "customer" && s.subscriptions.find((x) => x.status === "active"));
+      (s.role === "customer" ? s.subscriptions.find((x) => x.status === "active") : undefined);
 
     // Self-healing / reconciliation safeguard: if customer has a confirmed paid membership payment,
     // they must never be left in 'pending_auth' or 'none' status.

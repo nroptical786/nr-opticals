@@ -182,7 +182,7 @@ export function SiteFooter() {
       <div className="site-shell grid gap-10 py-14 md:grid-cols-[1fr_auto] md:items-start md:py-[72px]">
         <div className="max-w-[440px]">
           <div className="flex items-center gap-3">
-            <Logo size={48} showTagline={false} className="brightness-0 invert" />
+            <Logo size={48} className="brightness-0 invert" />
           </div>
           <p className="mt-5 max-w-[350px] text-[14px] leading-7 text-primary-foreground/75">
             Thoughtful eyewear, 70% off frames and glasses, and a clearer everyday for Hyderabad.

@@ -17,6 +17,7 @@ export interface SessionPayload {
   role: AppRole;
   customerId: string;
   userId: string;
+  name?: string;
   exp: number;
   iat: number;
 }

@@ -10,6 +10,7 @@ export interface UserAccount {
   age?: number | undefined;
   role: "customer" | "admin" | "master_admin";
   status: AccountStatus;
+  customerId?: string | undefined;
   pinHash?: string | undefined; // Sensitive credential hash - preserved server-side only
   salt?: string | undefined; // Sensitive salt - preserved server-side only
   mustChangePin?: boolean | undefined;
@@ -41,7 +42,7 @@ export interface Customer {
   name: string;
   phone: string;
   age?: number | undefined;
-  email: string;
+  email?: string | undefined;
   city: string;
   address?: string | undefined;
   joinedAt: string;
@@ -176,6 +177,7 @@ export interface ServiceItem {
   category: string;
   price: number;
   active: boolean;
+  displayOrder?: number;
 }
 
 export interface AuditLog {

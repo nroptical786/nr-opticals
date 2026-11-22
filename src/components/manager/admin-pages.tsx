@@ -1062,8 +1062,8 @@ export function AdminSubscriptions() {
   const stats = useMemo(() => {
     const total = s.subscriptions.length;
     const active = s.subscriptions.filter((v) => v.status === "active").length;
-    const inactive = s.subscriptions.filter((v) => v.status === "inactive" || v.status === "cancelled").length;
-    const pendingPayment = s.subscriptions.filter((v) => v.status === "pending_payment" || (v.status as string) === "pending_activation").length;
+    const inactive = s.subscriptions.filter((v) => (v.status as string) === "inactive" || v.status === "cancelled").length;
+    const pendingPayment = s.subscriptions.filter((v) => (v.status as string) === "pending_payment" || (v.status as string) === "pending_activation").length;
     const due = s.subscriptions.filter((v) => v.status === "past_due").length;
     const unpaid = s.subscriptions.filter((v) => v.status === "failed" || v.status === "past_due").length;
     const cancelled = s.subscriptions.filter((v) => v.status === "cancelled").length;

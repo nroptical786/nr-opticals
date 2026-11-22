@@ -587,6 +587,68 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
     }
   }
 
+  // 5e. Master Admin: delete an account with confirmation and safeguard checks
+  if (url.pathname === "/api/admin/accounts/delete" && request.method === "POST") {
+    try {
+      const session = await getAuthenticatedSession(request);
+      if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
+        return json({ success: false, error: "Forbidden: Admin privilege required" }, 403);
+      }
+      const body = (await request.json()) as { accountId?: string };
+      const accountId = String(body.accountId || "").trim().toLowerCase();
+      if (!accountId) return json({ success: false, error: "Account ID is required" }, 400);
+
+      if (session.accountId === accountId) {
+        return json({ success: false, error: "Cannot delete your own active account" }, 400);
+      }
+
+      const supabase = createServerSupabaseClient();
+      const { data: targetAccount } = await supabase
+        .from("accounts")
+        .select("id, role, auth_user_id, name")
+        .eq("id", accountId)
+        .maybeSingle();
+
+      if (!targetAccount) return json({ success: false, error: "Account not found" }, 404);
+
+      if (targetAccount.role === "master_admin") {
+        if (session.role !== "master_admin") {
+          return json({ success: false, error: "Forbidden: Only Master Admin can manage master admin accounts" }, 403);
+        }
+        const { data: masterAdmins } = await supabase
+          .from("accounts")
+          .select("id")
+          .eq("role", "master_admin");
+        if ((masterAdmins || []).length <= 1) {
+          return json({ success: false, error: "Cannot delete the sole Master Admin account" }, 400);
+        }
+      }
+
+      if (targetAccount.auth_user_id) {
+        try {
+          await supabase.auth.admin.deleteUser(targetAccount.auth_user_id);
+        } catch (authDelErr) {
+          console.warn("Notice delete auth user:", authDelErr);
+        }
+      }
+
+      const { error: delErr } = await supabase.from("accounts").delete().eq("id", accountId);
+      if (delErr) return json({ success: false, error: delErr.message }, 500);
+
+      await supabase.from("audit_logs").insert({
+        actor: session.accountId,
+        actor_role: session.role,
+        target_account_id: accountId,
+        action: `Account deleted: ${accountId} (${targetAccount.name})`,
+      });
+
+      return json({ success: true });
+    } catch (err: unknown) {
+      console.error("API /api/admin/accounts/delete error:", err);
+      return json({ success: false, error: (err as Error).message }, 500);
+    }
+  }
+
   // 5d. Master Admin: change an account's role (saved in the database before success is reported)
   if (url.pathname === "/api/admin/account-role" && request.method === "POST") {
     try {
@@ -801,7 +863,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
           .eq("status", "paid")
           .limit(10);
 
-        const hasPaidCurrentMonth = existingPayment?.some((p) => {
+        const hasPaidCurrentMonth = existingPayment?.some((p: any) => {
           const isMembership = !p.purpose || p.purpose.includes("Membership");
           if (!isMembership) return false;
           if (p.billing_period === currentBillingPeriod) return true;
@@ -918,7 +980,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
           .eq("status", "paid")
           .limit(10);
 
-        const hasPaidCurrentMonth = existingPayment?.some((p) => {
+        const hasPaidCurrentMonth = existingPayment?.some((p: any) => {
           const isMembership = !p.purpose || p.purpose.includes("Membership");
           if (!isMembership) return false;
           if (p.billing_period === currentBillingPeriod) return true;
@@ -1235,7 +1297,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
           .eq("status", "paid")
           .limit(10);
 
-        const alreadyPaidThisMonth = paidMonthRows?.some((p) => {
+        const alreadyPaidThisMonth = paidMonthRows?.some((p: any) => {
           const isMembership = !p.purpose || p.purpose.includes("Membership");
           if (!isMembership) return false;
           if (p.billing_period === currentBillingPeriod) return true;
@@ -2430,7 +2492,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
           }
 
           const customerIds = Array.from(
-            new Set((events || []).map((e) => e.customer_id).filter(Boolean)),
+            new Set((events || []).map((e: any) => e.customer_id).filter(Boolean)),
           );
           let profilesMap: Record<string, { name?: string; phone?: string; age?: number }> = {};
 
@@ -2447,7 +2509,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
             }
           }
 
-          const enrichedEvents = (events || []).map((e) => {
+          const enrichedEvents = (events || []).map((e: any) => {
             const profile = profilesMap[e.customer_id];
             return {
               ...e,
@@ -2793,7 +2855,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         if (isPaymentEvent || isAuthEvent) {
           const payment = payload.payload?.payment?.entity;
           const sub = payload.payload?.subscription?.entity;
-          const subId = sub?.id || payment?.subscription_id;
+          const subId = sub?.id || (payment as any)?.subscription_id;
           let custId = payment?.notes?.["customerId"] || sub?.notes?.["customerId"];
 
           // If not in notes, resolve by provider_subscription_id
@@ -3443,8 +3505,8 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
                 }
 
                 await supabase.from("audit_logs").insert({
-                  actor: session.accountId,
-                  actor_role: session.role,
+                  actor: session?.accountId || "system",
+                  actor_role: session?.role || "admin",
                   action: `Customer deleted: ${targetCustomerId}`,
                   target_customer_id: targetCustomerId,
                   created_at: new Date().toISOString(),

@@ -56,6 +56,7 @@ export function Field({
   step,
   min,
   max,
+  placeholder,
 }: {
   label: string;
   name: string;
@@ -66,6 +67,7 @@ export function Field({
   step?: number;
   min?: string | number;
   max?: number;
+  placeholder?: string;
 }) {
   return (
     <div className="space-y-1.5">
@@ -80,6 +82,7 @@ export function Field({
         step={step}
         min={min}
         max={max}
+        placeholder={placeholder}
       />
     </div>
   );

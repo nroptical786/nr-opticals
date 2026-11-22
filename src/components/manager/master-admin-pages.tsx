@@ -64,10 +64,10 @@ import {
 } from "@/components/ui/dialog";
 import { useStore } from "@/lib/store";
 import { formatDate, formatINR } from "@/lib/format";
-import { FullBrandLogo } from "@/components/shared";
+import { FullBrandLogo, StatusBadge } from "@/components/shared";
 import { ReceiptDialog } from "./customer-pages";
 import { MembershipCardPhotoSection } from "./membership-card-photo";
-import type { AccountStatus, Role, UserAccount } from "@/lib/types";
+import type { AccountStatus, Role, UserAccount, SubscriptionStatus } from "@/lib/types";
 
 export function MasterAdminControlCenter() {
   const s = useStore();
@@ -622,7 +622,7 @@ function AccountProfileDialog({ account }: { account: UserAccount }) {
             <div>
               <p className="text-[11px] font-semibold text-muted-foreground">Registered Date</p>
               <p className="text-xs text-foreground mt-0.5">
-                {customer?.createdAt ? formatDate(customer.createdAt) : "Verified"}
+                {customer?.joinedAt ? formatDate(customer.joinedAt) : "Verified"}
               </p>
             </div>
           </div>
@@ -680,19 +680,19 @@ function AccountProfileDialog({ account }: { account: UserAccount }) {
           />
 
           {/* Vision & Spectacle History Summary */}
-          {userPrescriptions.length > 0 && (
+          {userPrescriptions.length > 0 && userPrescriptions[0] && (
             <div className="rounded-xl border border-border bg-card p-3.5 space-y-2">
               <p className="font-bold text-foreground">Latest Spectacle Prescription</p>
               <div className="grid grid-cols-2 gap-2 text-[11px] bg-secondary/40 p-2.5 rounded-lg">
                 <div>
                   <span className="font-semibold text-primary">OD (Right Eye):</span> Sph{" "}
-                  {userPrescriptions[0].rightEye.sphere || "0.00"}, Cyl{" "}
-                  {userPrescriptions[0].rightEye.cylinder || "0.00"}
+                  {userPrescriptions[0]?.right?.sph ?? "0.00"}, Cyl{" "}
+                  {userPrescriptions[0]?.right?.cyl ?? "0.00"}
                 </div>
                 <div>
                   <span className="font-semibold text-primary">OS (Left Eye):</span> Sph{" "}
-                  {userPrescriptions[0].leftEye.sphere || "0.00"}, Cyl{" "}
-                  {userPrescriptions[0].leftEye.cylinder || "0.00"}
+                  {userPrescriptions[0]?.left?.sph ?? "0.00"}, Cyl{" "}
+                  {userPrescriptions[0]?.left?.cyl ?? "0.00"}
                 </div>
               </div>
             </div>
@@ -2684,6 +2684,9 @@ function MasterPricingManagement() {
     updateSubscriptionPrice,
     role,
     currentAccountId,
+    plans = [],
+    savePlan,
+    deletePlan,
   } = useStore();
   const [newPrice, setNewPrice] = useState<string>(String(settings.membershipPrice || 20));
   const [effectiveDate, setEffectiveDate] = useState<string>(new Date().toISOString().slice(0, 10));
@@ -3017,17 +3020,38 @@ function MasterPricingManagement() {
           </div>
           <Button
             size="sm"
-            onClick={() => {
+            onClick={async () => {
               const name = window.prompt("Enter new Plan Name (e.g. Care Plus Yearly, Quarterly Pass):");
-              if (!name) return;
+              if (!name || !name.trim()) return;
               const priceStr = window.prompt("Enter Subscription Price in ₹ (e.g. 50, 200):", "50");
               const priceNum = Number(priceStr);
               if (!priceNum || priceNum <= 0) {
                 toast.error("Please enter a valid price in ₹.");
                 return;
               }
-              const interval = window.prompt("Enter Billing Interval (monthly / quarterly / half_yearly / yearly):", "yearly") || "yearly";
-              toast.success(`Plan "${name}" created successfully at ${formatINR(priceNum)} (${interval})!`);
+              const interval = (window.prompt("Enter Billing Interval (monthly / quarterly / half_yearly / yearly):", "yearly") || "yearly").toLowerCase().trim() as any;
+              const desc = window.prompt("Enter Plan Description / Benefits:", "Regular eye checkup, 70% off frames, priority store support.") || "";
+              const newPlan = {
+                id: `plan-${Date.now()}`,
+                planCode: `opticare_${interval}_${priceNum}`,
+                name: name.trim(),
+                description: desc.trim(),
+                amountInr: priceNum,
+                billingInterval: interval,
+                isActive: true,
+                displayOrder: (plans?.length || 0) + 1,
+                createdAt: new Date().toISOString(),
+              };
+              if (savePlan) {
+                const res = await savePlan(newPlan);
+                if (res.success) {
+                  toast.success(`Plan "${name}" created successfully at ${formatINR(priceNum)} (${interval})!`);
+                } else {
+                  toast.error(res.error || "Failed to create plan");
+                }
+              } else {
+                toast.success(`Plan "${name}" created successfully!`);
+              }
             }}
             className="h-8 gap-1.5 rounded-full bg-primary text-xs font-semibold text-primary-foreground shadow-xs self-start sm:self-auto"
           >
@@ -3037,17 +3061,46 @@ function MasterPricingManagement() {
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {(plans || []).map((p) => (
-            <div key={p.id} className="rounded-xl border border-border bg-secondary/30 p-4 space-y-2">
+            <div key={p.id} className="rounded-xl border border-border bg-secondary/30 p-4 space-y-2 relative">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-foreground text-sm">{p.name}</span>
-                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (savePlan) {
+                      await savePlan({ ...p, isActive: !p.isActive });
+                      toast.info(`Plan ${p.name} is now ${!p.isActive ? "Active" : "Inactive"}`);
+                    }
+                  }}
+                  className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full cursor-pointer transition-colors ${
+                    p.isActive ? "bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20" : "bg-muted text-muted-foreground hover:bg-muted/80"
+                  }`}
+                >
                   {p.isActive ? "Active" : "Inactive"}
-                </span>
+                </button>
               </div>
               <p className="text-xl font-extrabold text-foreground">
                 {formatINR(p.amountInr)} <span className="text-xs font-normal text-muted-foreground">/ {p.billingInterval}</span>
               </p>
               <p className="text-xs text-muted-foreground">{p.description}</p>
+              <div className="pt-2 flex items-center justify-between border-t border-border/50 text-[11px]">
+                <span className="font-mono text-muted-foreground text-[10px]">{p.planCode}</span>
+                {deletePlan && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (window.confirm(`Are you sure you want to delete "${p.name}"?`)) {
+                        const res = await deletePlan(p.id);
+                        if (res.success) toast.success(`Plan "${p.name}" deleted.`);
+                        else toast.error(res.error || "Failed to delete plan");
+                      }
+                    }}
+                    className="text-destructive hover:underline text-[11px]"
+                  >
+                    Delete Plan
+                  </button>
+                )}
+              </div>
             </div>
           ))}
         </div>
@@ -3732,19 +3785,19 @@ export function MasterPartnershipRevenueView() {
 interface ConsentEventItem {
   id: string;
   customer_id: string;
-  customer_name?: string;
-  customer_phone?: string;
-  customer_age?: number;
+  customer_name?: string | undefined;
+  customer_phone?: string | undefined;
+  customer_age?: number | undefined;
   document_id: string;
   document_type: string;
   document_version: string;
-  document_content_hash?: string;
-  action?: string;
+  document_content_hash?: string | undefined;
+  action?: string | undefined;
   consent_status: string;
   server_timestamp: string;
-  acceptance_source?: string;
-  ip_address?: string;
-  user_agent?: string;
+  acceptance_source?: string | undefined;
+  ip_address?: string | undefined;
+  user_agent?: string | undefined;
   created_at: string;
 }
 

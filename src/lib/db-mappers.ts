@@ -12,6 +12,7 @@ import type {
   Subscription,
   SubscriptionStatus,
   MembershipPlan,
+  ServiceItem,
   UserAccount,
   Video,
   Visit,
@@ -129,6 +130,43 @@ export function rowToMembershipPlan(row: Record<string, unknown>): MembershipPla
     isRecommended: Boolean(row["is_recommended"]),
     displayOrder: Number(row["display_order"] ?? 0),
     createdAt: row["created_at"] ? String(row["created_at"]) : today(),
+  };
+}
+
+export function membershipPlanToRow(p: Partial<MembershipPlan>) {
+  return {
+    ...(p.id ? { id: p.id } : {}),
+    plan_code: p.planCode,
+    name: p.name,
+    description: p.description,
+    amount_inr: p.amountInr,
+    billing_interval: p.billingInterval || "monthly",
+    is_active: p.isActive !== false,
+  };
+}
+
+export function rowToService(row: Record<string, unknown>): ServiceItem {
+  return {
+    id: String(row["id"] ?? ""),
+    title: String(row["title"] ?? ""),
+    description: String(row["description"] ?? ""),
+    category: String(row["category"] ?? "General"),
+    price: Number(row["price"] ?? 0),
+    active: row["is_active"] !== false,
+    displayOrder: Number(row["display_order"] ?? 0),
+  };
+}
+
+export function serviceToRow(s: Partial<ServiceItem>) {
+  return {
+    ...(s.id ? { id: s.id } : {}),
+    title: s.title,
+    description: s.description,
+    category: s.category || "General",
+    price: s.price ?? 0,
+    is_active: s.active !== false,
+    display_order: s.displayOrder ?? 0,
+    updated_at: new Date().toISOString(),
   };
 }
 
