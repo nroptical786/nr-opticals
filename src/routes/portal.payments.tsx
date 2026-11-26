@@ -6,7 +6,7 @@ export const Route = createFileRoute("/portal/payments")({
       { title: "Payment history — NR OPTICALS" },
       {
         name: "description",
-        content: "NR OPTICALS customer account: payment history with clearly labelled sample data.",
+        content: "NR OPTICALS customer account: membership subscription payments and store purchase history.",
       },
       { property: "og:title", content: "Payment history — NR OPTICALS" },
       { property: "og:description", content: "NR OPTICALS customer account — payment history." },

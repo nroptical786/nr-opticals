@@ -6,7 +6,7 @@ export const Route = createFileRoute("/portal/profile")({
       { title: "My profile — NR OPTICALS" },
       {
         name: "description",
-        content: "NR OPTICALS customer account: my profile with clearly labelled sample data.",
+        content: "NR OPTICALS customer account: manage account details, mobile number, and personal settings.",
       },
       { property: "og:title", content: "My profile — NR OPTICALS" },
       { property: "og:description", content: "NR OPTICALS customer account — my profile." },

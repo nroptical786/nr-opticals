@@ -76,8 +76,11 @@ function HomePage() {
     );
 
   // CRITICAL REQUIREMENT: Authenticated users and pending auth sessions MUST NEVER see public homepage
-  if (isAuthLoading || (role && role !== "guest") || hasCachedSession) {
+  if (isAuthLoading && hasCachedSession) {
     return <BrandedLoadingScreen status="Preparing your experience…" />;
+  }
+  if (!isAuthLoading && role && role !== "guest") {
+    return <BrandedLoadingScreen status="Entering your workspace…" />;
   }
 
   const currentPhone = settings.phone || business.phone;

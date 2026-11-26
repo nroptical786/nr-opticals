@@ -6,7 +6,7 @@ export const Route = createFileRoute("/admin/settings")({
       { title: "Shop settings — NR OPTICALS Shop Manager" },
       {
         name: "description",
-        content: "NR OPTICALS shop manager: shop settings using sample records.",
+        content: "NR OPTICALS shop manager: shop configuration, store hours, and system parameters.",
       },
       { property: "og:title", content: "Shop settings — NR OPTICALS" },
       { property: "og:description", content: "NR OPTICALS shop administration — shop settings." },

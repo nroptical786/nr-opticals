@@ -220,6 +220,261 @@ export function calculatePartnerShare(grossAmount: number, gatewayFee = 0.47, ta
 }
 
 /**
+ * Authoritative Server-Side Reconciliation with Razorpay API.
+ * Pulls live captured payments and subscriptions from Razorpay, maps them to customers via
+ * notes or phone numbers, and idempotently inserts any missing payments into Supabase with
+ * proper billing_period and partner distributions.
+ */
+export async function reconcileWithRazorpay(): Promise<{
+  success: boolean;
+  reconciledPayments: number;
+  reconciledSubs: number;
+  error?: string;
+}> {
+  const keyId = process.env["RAZORPAY_KEY_ID"] || process.env["VITE_RAZORPAY_KEY_ID"];
+  const keySecret = process.env["RAZORPAY_KEY_SECRET"];
+
+  if (!keyId || !keySecret || keyId.includes("yourKeyId")) {
+    return {
+      success: false,
+      reconciledPayments: 0,
+      reconciledSubs: 0,
+      error: "Razorpay credentials not configured",
+    };
+  }
+
+  const supabase = createServerSupabaseClient();
+  if (!supabase) {
+    return {
+      success: false,
+      reconciledPayments: 0,
+      reconciledSubs: 0,
+      error: "Supabase client unavailable",
+    };
+  }
+
+  const basicAuth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+  const headers = {
+    Authorization: `Basic ${basicAuth}`,
+    "Content-Type": "application/json",
+  };
+
+  try {
+    // 1. Fetch recent payments and subscriptions from Razorpay
+    const [paymentsRes, subsRes] = await Promise.all([
+      fetch("https://api.razorpay.com/v1/payments?count=100", { headers }),
+      fetch("https://api.razorpay.com/v1/subscriptions?count=100", { headers }),
+    ]);
+
+    if (!paymentsRes.ok) {
+      const errText = await paymentsRes.text();
+      return { success: false, reconciledPayments: 0, reconciledSubs: 0, error: `Razorpay payments API error: ${errText}` };
+    }
+
+    const paymentsData = (await paymentsRes.json()) as { items?: any[] };
+    const rzpPayments = paymentsData.items || [];
+
+    let rzpSubs: any[] = [];
+    if (subsRes.ok) {
+      const subsData = (await subsRes.json()) as { items?: any[] };
+      rzpSubs = subsData.items || [];
+    }
+
+    // 2. Fetch existing local records from Supabase
+    const [existingPaymentsRes, existingSubsRes, accountsRes, profilesRes] = await Promise.all([
+      supabase.from("payments").select("id, provider_payment_id, customer_id"),
+      supabase.from("subscriptions").select("id, customer_id, provider_subscription_id, status"),
+      supabase.from("accounts").select("id, mobile, customer_id, name"),
+      supabase.from("profiles").select("id, phone, full_name"),
+    ]);
+
+    const existingPayments = existingPaymentsRes.data || [];
+    const existingSubs = existingSubsRes.data || [];
+    const accounts = accountsRes.data || [];
+    const profiles = profilesRes.data || [];
+
+    const existingPaymentIds = new Set(
+      existingPayments.map((p: any) => p.provider_payment_id).filter(Boolean),
+    );
+
+    // Map phone numbers (10 digits) to customer_id
+    const phoneToCustId = new Map<string, string>();
+    for (const acc of accounts) {
+      if (acc.mobile) {
+        const d = String(acc.mobile).replace(/\D/g, "").slice(-10);
+        if (d.length === 10) phoneToCustId.set(d, acc.customer_id || acc.id);
+      }
+    }
+    for (const prof of profiles) {
+      if (prof.phone) {
+        const d = String(prof.phone).replace(/\D/g, "").slice(-10);
+        if (d.length === 10) phoneToCustId.set(d, prof.id);
+      }
+    }
+
+    // Map provider_subscription_id to subscription row
+    const subByProviderId = new Map<string, any>();
+    const subsByCustId = new Map<string, any[]>();
+    for (const sub of existingSubs) {
+      if (sub.provider_subscription_id) {
+        subByProviderId.set(sub.provider_subscription_id, sub);
+      }
+      const list = subsByCustId.get(sub.customer_id) || [];
+      list.push(sub);
+      subsByCustId.set(sub.customer_id, list);
+    }
+
+    let reconciledPayments = 0;
+    let reconciledSubs = 0;
+
+    // 3. Process captured payments
+    for (const pay of rzpPayments) {
+      if (pay.status !== "captured") continue;
+      if (existingPaymentIds.has(pay.id)) continue;
+
+      // Identify customer
+      let custId: string | undefined = pay.notes?.["customerId"] || pay.notes?.["customer_id"];
+      if (!custId && pay.subscription_id) {
+        const localSub = subByProviderId.get(pay.subscription_id);
+        if (localSub?.customer_id) {
+          custId = localSub.customer_id;
+        } else {
+          const rzpSub = rzpSubs.find((s) => s.id === pay.subscription_id);
+          if (rzpSub?.notes?.["customerId"]) {
+            custId = rzpSub.notes["customerId"];
+          }
+        }
+      }
+
+      if (!custId && pay.contact) {
+        const d = String(pay.contact).replace(/\D/g, "").slice(-10);
+        if (d.length === 10) {
+          custId = phoneToCustId.get(d);
+        }
+      }
+
+      // If customer found, resolve canonical ID from accounts if needed
+      if (custId) {
+        const accMatch = accounts.find((a: any) => a.id === custId || a.customer_id === custId);
+        if (accMatch?.customer_id) {
+          custId = accMatch.customer_id;
+        }
+      }
+
+      if (custId) {
+        const amountInr = Math.round((pay.amount || 2000) / 100);
+        const payDate = pay.created_at ? new Date(pay.created_at * 1000) : new Date();
+        const billingPeriod = `${payDate.getFullYear()}-${String(payDate.getMonth() + 1).padStart(2, "0")}`;
+
+        // Find or associate subscription
+        let matchedSub = pay.subscription_id ? subByProviderId.get(pay.subscription_id) : null;
+        if (!matchedSub) {
+          const custSubs = subsByCustId.get(custId) || [];
+          matchedSub = custSubs[0] || null;
+        }
+
+        const { data: newPayRow, error: payInsertErr } = await supabase
+          .from("payments")
+          .insert({
+            customer_id: custId,
+            subscription_id: matchedSub?.id || null,
+            amount_inr: amountInr,
+            purpose: "NR OPTICALS Care Plus Membership (₹20/mo)",
+            status: "paid",
+            provider_payment_id: pay.id,
+            reference: `PAY-${String(pay.created_at || Date.now()).slice(-6)}`,
+            method: pay.method === "upi" ? "Razorpay AutoPay" : "Razorpay Online",
+            billing_period: billingPeriod,
+            created_at: payDate.toISOString(),
+          })
+          .select("id")
+          .maybeSingle();
+
+        if (!payInsertErr && newPayRow?.id) {
+          existingPaymentIds.add(pay.id);
+          reconciledPayments++;
+
+          const partnerShares = calculatePartnerShare(amountInr);
+          await supabase.from("partner_distributions").insert({
+            payment_id: newPayRow.id,
+            gross_amount: partnerShares.grossAmount,
+            gateway_fee: partnerShares.gatewayFee,
+            tax_deductions: partnerShares.taxDeductions,
+            net_distributable: partnerShares.netDistributable,
+            developer_share: partnerShares.developerShare,
+            doctor_share: partnerShares.doctorShare,
+            optical_owner_share: partnerShares.opticalOwnerShare,
+            status: "allocated",
+            notes: `Auto-reconciled from Razorpay payment ${pay.id}`,
+          });
+
+          // Activate subscription if present
+          if (matchedSub) {
+            const nowIso = new Date().toISOString();
+            const nextBilling = new Date(payDate.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+            await supabase
+              .from("subscriptions")
+              .update({
+                status: "active",
+                provider_subscription_id: pay.subscription_id || matchedSub.provider_subscription_id,
+                price_inr: 20,
+                plan_name: "Care Plus Membership",
+                activated_at: payDate.toISOString(),
+                next_billing_at: nextBilling,
+                updated_at: nowIso,
+              })
+              .eq("id", matchedSub.id);
+            reconciledSubs++;
+          }
+        }
+      }
+    }
+
+    // 4. Synchronize Razorpay Subscriptions status
+    for (const sub of rzpSubs) {
+      if (sub.status === "active" || sub.status === "authenticated") {
+        const localSub = subByProviderId.get(sub.id);
+        if (localSub && localSub.status !== "active") {
+          await supabase
+            .from("subscriptions")
+            .update({
+              status: "active",
+              price_inr: 20,
+              plan_name: "Care Plus Membership",
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", localSub.id);
+          reconciledSubs++;
+        }
+      }
+    }
+
+    if (reconciledPayments > 0 || reconciledSubs > 0) {
+      await supabase.from("audit_logs").insert({
+        actor: "Razorpay Auto-Reconciler",
+        actor_role: "system",
+        action: `Reconciled ${reconciledPayments} missing payment(s) and synchronized ${reconciledSubs} subscription(s)`,
+        details: JSON.stringify({ reconciledPayments, reconciledSubs }),
+      });
+    }
+
+    return {
+      success: true,
+      reconciledPayments,
+      reconciledSubs,
+    };
+  } catch (err: unknown) {
+    console.error("reconcileWithRazorpay error:", err);
+    return {
+      success: false,
+      reconciledPayments: 0,
+      reconciledSubs: 0,
+      error: (err as Error).message || String(err),
+    };
+  }
+}
+
+/**
  * Resolves the canonical production or environment-aware URL for QR codes.
  * Ensures scanning with Google Lens, Android/iOS camera never targets localhost.
  */
@@ -441,7 +696,7 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         if (authHeader.startsWith("Bearer ")) {
           const token = authHeader.slice(7).trim();
           if (token) {
-            await getAdminClient().auth.admin.signOut(token, "global").catch(() => { });
+            await getAdminClient().auth.admin.signOut(token, "local").catch(() => { });
           }
         }
       } catch {
@@ -2825,7 +3080,11 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
     }
 
     // 15. Razorpay Webhooks (Idempotent Processing with Event Logging)
-    if (url.pathname === "/api/webhooks/razorpay" && request.method === "POST") {
+    const isWebhookPath =
+      url.pathname === "/api/webhooks/razorpay" ||
+      url.pathname === "/api/public/webhooks/razorpay" ||
+      url.pathname === "/api/razorpay/webhook";
+    if (isWebhookPath && request.method === "POST") {
       try {
         const rawBody = await request.text();
         const signature = request.headers.get("x-razorpay-signature") || "";
@@ -2852,10 +3111,13 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
           contains?: string[];
           payload?: {
             payment?: {
-              entity?: { id: string; amount: number; status: string; notes?: Record<string, string> };
+              entity?: { id: string; amount: number; status: string; notes?: Record<string, string>; contact?: string };
             };
             subscription?: {
               entity?: { id: string; status: string; notes?: Record<string, string> };
+            };
+            invoice?: {
+              entity?: { id: string; payment_id?: string; amount_paid?: number; status: string; notes?: Record<string, string>; subscription_id?: string };
             };
           };
         };
@@ -2889,13 +3151,27 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
 
           // Handle Subscription Charging, Activation & Mandate Authorization
           const isPaymentEvent =
-            payload.event === "subscription.charged" || payload.event === "payment.captured";
+            payload.event === "subscription.charged" ||
+            payload.event === "payment.captured" ||
+            payload.event === "invoice.paid";
           const isAuthEvent =
             payload.event === "subscription.authenticated" ||
             payload.event === "subscription.activated";
 
           if (isPaymentEvent || isAuthEvent) {
-            const payment = payload.payload?.payment?.entity;
+            const payment =
+              payload.payload?.payment?.entity ||
+              (payload.payload?.invoice?.entity?.payment_id
+                ? {
+                    id: payload.payload.invoice.entity.payment_id,
+                    amount: payload.payload.invoice.entity.amount_paid || 2000,
+                    status: "captured",
+                    notes: payload.payload.invoice.entity.notes,
+                    subscription_id: payload.payload.invoice.entity.subscription_id,
+                    method: "upi",
+                    contact: undefined,
+                  }
+                : undefined);
             const sub = payload.payload?.subscription?.entity;
             const subId = sub?.id || (payment as any)?.subscription_id;
             let custId = payment?.notes?.["customerId"] || sub?.notes?.["customerId"];
@@ -2909,6 +3185,30 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
                 .limit(1);
               if (subRow && subRow.length > 0) {
                 custId = subRow[0].customer_id;
+              }
+            }
+
+            // Fallback: match customer by contact phone if missing in notes
+            if (!custId && payment?.contact) {
+              const phoneDigits = String(payment.contact).replace(/\D/g, "").slice(-10);
+              if (phoneDigits.length === 10) {
+                const { data: matchedAcc } = await supabase
+                  .from("accounts")
+                  .select("customer_id")
+                  .eq("mobile", phoneDigits)
+                  .maybeSingle();
+                if (matchedAcc?.customer_id) {
+                  custId = matchedAcc.customer_id;
+                } else {
+                  const { data: matchedProf } = await supabase
+                    .from("profiles")
+                    .select("id")
+                    .eq("phone", phoneDigits)
+                    .maybeSingle();
+                  if (matchedProf?.id) {
+                    custId = matchedProf.id;
+                  }
+                }
               }
             }
 
@@ -2981,35 +3281,51 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
             }
 
             if (isPaymentEvent && payment && custId) {
-              const amountInr = Math.round((payment.amount || 2000) / 100);
-              const { data: payRow } = await supabase
+              const { data: existingPay } = await supabase
                 .from("payments")
-                .insert({
-                  customer_id: custId,
-                  subscription_id: matchedSubId,
-                  amount_inr: amountInr,
-                  purpose: "NR OPTICALS Care Plus Membership (₹20/mo)",
-                  status: "paid",
-                  provider_payment_id: payment.id,
-                  reference: `PAY-${Date.now().toString().slice(-6)}`,
-                  method: "Razorpay AutoPay",
-                })
                 .select("id")
-                .single();
+                .eq("provider_payment_id", payment.id)
+                .maybeSingle();
 
-              const partnerShares = calculatePartnerShare(amountInr);
-              await supabase.from("partner_distributions").insert({
-                payment_id: payRow?.id,
-                gross_amount: partnerShares.grossAmount,
-                gateway_fee: partnerShares.gatewayFee,
-                tax_deductions: partnerShares.taxDeductions,
-                net_distributable: partnerShares.netDistributable,
-                developer_share: partnerShares.developerShare,
-                doctor_share: partnerShares.doctorShare,
-                optical_owner_share: partnerShares.opticalOwnerShare,
-                status: "allocated",
-                notes: `Allocated via webhook event ${payload.event}`,
-              });
+              if (!existingPay) {
+                const amountInr = Math.round((payment.amount || 2000) / 100);
+                const payDate = (payment as any).created_at
+                  ? new Date((payment as any).created_at * 1000)
+                  : new Date();
+                const billingPeriod = `${payDate.getFullYear()}-${String(payDate.getMonth() + 1).padStart(2, "0")}`;
+
+                const { data: payRow } = await supabase
+                  .from("payments")
+                  .insert({
+                    customer_id: custId,
+                    subscription_id: matchedSubId,
+                    amount_inr: amountInr,
+                    purpose: "NR OPTICALS Care Plus Membership (₹20/mo)",
+                    status: "paid",
+                    provider_payment_id: payment.id,
+                    reference: `PAY-${Date.now().toString().slice(-6)}`,
+                    method: (payment as any).method === "upi" ? "Razorpay AutoPay" : "Razorpay Online",
+                    billing_period: billingPeriod,
+                  })
+                  .select("id")
+                  .single();
+
+                if (payRow?.id) {
+                  const partnerShares = calculatePartnerShare(amountInr);
+                  await supabase.from("partner_distributions").insert({
+                    payment_id: payRow.id,
+                    gross_amount: partnerShares.grossAmount,
+                    gateway_fee: partnerShares.gatewayFee,
+                    tax_deductions: partnerShares.taxDeductions,
+                    net_distributable: partnerShares.netDistributable,
+                    developer_share: partnerShares.developerShare,
+                    doctor_share: partnerShares.doctorShare,
+                    optical_owner_share: partnerShares.opticalOwnerShare,
+                    status: "allocated",
+                    notes: `Allocated via webhook event ${payload.event}`,
+                  });
+                }
+              }
             }
           }
 
@@ -3116,6 +3432,23 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
       }
     }
 
+    // 15b. Authoritative Razorpay Reconciliation (/api/admin/reconcile-razorpay)
+    if (url.pathname === "/api/admin/reconcile-razorpay" && request.method === "POST") {
+      const session = await getAuthenticatedSession(request);
+      if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Unauthorized: Admin privileges required" }),
+          { status: 401, headers: { "content-type": "application/json" } },
+        );
+      }
+
+      const reconcileResult = await reconcileWithRazorpay();
+      return new Response(JSON.stringify(reconcileResult), {
+        status: reconcileResult.success ? 200 : 500,
+        headers: { "content-type": "application/json" },
+      });
+    }
+
     // 16. Authoritative Cloud Data Synchronization (/api/data/sync)
     if (url.pathname === "/api/data/sync" && request.method === "GET") {
       const session = await getAuthenticatedSession(request);
@@ -3157,6 +3490,9 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
 
       try {
         if (session.role === "admin" || session.role === "master_admin") {
+          // Trigger safe background reconciliation check on admin sync
+          reconcileWithRazorpay().catch((err) => console.error("Sync auto-reconcile error:", err));
+
           const [
             resProfiles,
             resAccounts,

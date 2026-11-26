@@ -1,4 +1,4 @@
-import { Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { Link, Outlet, useNavigate, useLocation } from "@tanstack/react-router";
 import {
   CalendarDays,
   CreditCard,
@@ -16,7 +16,7 @@ import {
   ShieldAlert,
   Handshake,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { FullBrandLogo, Logo, OfflineNotice } from "@/components/shared";
@@ -49,6 +49,7 @@ const customerNav = [
 export function Workspace({ kind }: { kind: "admin" | "customer" }) {
   const s = useStore();
   const navigate = useNavigate();
+  const location = useLocation();
   const [open, setOpen] = useState(false);
 
   // Smooth loading state while session is being verified/restored
@@ -60,6 +61,17 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
   const isAuthorized =
     (kind === "admin" && (s.role === "admin" || s.role === "master_admin")) ||
     (kind === "customer" && s.role === "customer");
+
+  // Automatic redirect to login for unauthenticated visitors attempting to access manager/portal routes
+  useEffect(() => {
+    if (!s.isAuthLoading && !isAuthorized && s.role === "guest") {
+      navigate({
+        to: "/login",
+        search: { redirect: location.pathname } as any,
+        replace: true,
+      });
+    }
+  }, [s.isAuthLoading, isAuthorized, s.role, navigate, location.pathname]);
 
   if (!isAuthorized) {
     // If a customer tries to access admin

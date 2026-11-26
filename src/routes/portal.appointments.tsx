@@ -6,7 +6,7 @@ export const Route = createFileRoute("/portal/appointments")({
       { title: "Appointments — NR OPTICALS" },
       {
         name: "description",
-        content: "NR OPTICALS customer account: appointments with clearly labelled sample data.",
+        content: "NR OPTICALS customer account: schedule appointments and view vision checkup bookings.",
       },
       { property: "og:title", content: "Appointments — NR OPTICALS" },
       { property: "og:description", content: "NR OPTICALS customer account — appointments." },

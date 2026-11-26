@@ -6,7 +6,7 @@ export const Route = createFileRoute("/portal/membership")({
       { title: "My membership — NR OPTICALS" },
       {
         name: "description",
-        content: "NR OPTICALS customer account: my membership with clearly labelled sample data.",
+        content: "NR OPTICALS customer account: Care Plus membership plan status, billing schedule, and benefits.",
       },
       { property: "og:title", content: "My membership — NR OPTICALS" },
       { property: "og:description", content: "NR OPTICALS customer account — my membership." },

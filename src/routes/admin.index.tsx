@@ -6,7 +6,7 @@ export const Route = createFileRoute("/admin/")({
       { title: "Shop overview — NR OPTICALS Shop Manager" },
       {
         name: "description",
-        content: "NR OPTICALS shop manager: shop overview using sample records.",
+        content: "NR OPTICALS shop manager: real-time shop overview and operational analytics.",
       },
       { property: "og:title", content: "Shop overview — NR OPTICALS" },
       { property: "og:description", content: "NR OPTICALS shop administration — shop overview." },

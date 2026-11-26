@@ -6,7 +6,7 @@ export const Route = createFileRoute("/portal/benefits")({
       { title: "Offers & benefits — NR OPTICALS" },
       {
         name: "description",
-        content: "NR OPTICALS customer account: offers & benefits with clearly labelled sample data.",
+        content: "NR OPTICALS customer account: view Care Plus 70% discounts and member-exclusive benefits.",
       },
       { property: "og:title", content: "Offers & benefits — NR OPTICALS" },
       { property: "og:description", content: "NR OPTICALS customer account — offers & benefits." },

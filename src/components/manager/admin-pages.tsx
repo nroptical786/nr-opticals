@@ -1380,12 +1380,58 @@ export function AdminSubscriptions() {
 }
 
 export function AdminPayments() {
+  const s = useStore();
+  const [isReconciling, setIsReconciling] = useState(false);
+
+  const handleReconcile = async () => {
+    setIsReconciling(true);
+    try {
+      const res = await fetch("/api/admin/reconcile-razorpay", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(s.sessionToken ? { Authorization: `Bearer ${s.sessionToken}` } : {}),
+        },
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast.success(
+          data.reconciledPayments > 0 || data.reconciledSubs > 0
+            ? `Reconciled ${data.reconciledPayments} new payment(s) and ${data.reconciledSubs} subscription(s).`
+            : "All payments and subscriptions are already fully synchronized with Razorpay.",
+        );
+        await s.refreshData();
+      } else {
+        toast.error(`Reconciliation failed: ${data.error || "Unknown error"}`);
+      }
+    } catch (err: unknown) {
+      toast.error(`Error during reconciliation: ${(err as Error).message || String(err)}`);
+    } finally {
+      setIsReconciling(false);
+    }
+  };
+
   return (
     <>
       <PageHeader
         title="Payment Management"
         description="Recorded shop counter payments and online recurring subscriptions."
-        actions={<PaymentEditor />}
+        actions={
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleReconcile}
+              disabled={isReconciling}
+              className="gap-1.5 text-xs font-medium"
+              title="Query Razorpay API and synchronize any missing payments or subscription activations"
+            >
+              <RefreshCw className={`size-3.5 ${isReconciling ? "animate-spin text-primary" : ""}`} />
+              <span>{isReconciling ? "Reconciling…" : "Sync Razorpay"}</span>
+            </Button>
+            <PaymentEditor />
+          </div>
+        }
       />
       <PaymentTable showCustomer />
     </>

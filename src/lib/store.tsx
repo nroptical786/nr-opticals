@@ -225,7 +225,16 @@ function useAppState() {
         const { data: sess } = await supabase.auth.getSession();
         if (cancelled) return;
 
-        if (!sess.session) {
+        let activeToken = sess.session?.access_token;
+        if (!activeToken && typeof window !== "undefined") {
+          activeToken =
+            localStorage.getItem(LOCAL_STORAGE_TOKEN_KEY) ||
+            sessionStorage.getItem("opticare_session_token") ||
+            sessionStorage.getItem(LOCAL_STORAGE_TOKEN_KEY) ||
+            "";
+        }
+
+        if (!activeToken) {
           setData((d) =>
             d.role === "guest"
               ? d
@@ -234,7 +243,9 @@ function useAppState() {
           return;
         }
 
-        const res = await apiFetch("/api/auth/session");
+        const res = await apiFetch("/api/auth/session", {
+          headers: activeToken ? { Authorization: `Bearer ${activeToken}` } : {},
+        });
         if (cancelled) return;
 
         if (res.ok) {

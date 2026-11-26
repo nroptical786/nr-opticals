@@ -24,7 +24,7 @@ function SiteLayout() {
   // do not render public chrome (headers, footers, nav) to completely eliminate flashing!
   const isRootAuthPending =
     location.pathname === "/" &&
-    (isAuthLoading || (role && role !== "guest") || hasCachedSession);
+    ((isAuthLoading && hasCachedSession) || (role && role !== "guest"));
 
   if (isRootAuthPending) {
     return <Outlet />;
