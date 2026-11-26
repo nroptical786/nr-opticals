@@ -14,6 +14,7 @@ import {
   setAccountPin,
   setUserRole,
   signInAccountWithPin,
+  authenticateAccountWithPin,
   type AccountRow,
   type AppRole,
 } from "./pin-auth.server";
@@ -48,8 +49,6 @@ async function requireCustomerAccess(
     (!!customerId && (session.customerId === customerId || session.accountId === customerId));
   if (allowed) return null;
   return new Response(
-    JSON.stringify({ success: false, error: "Please sign in to manage this membership" }),
-    { status: 401, headers: { "content-type": "application/json" } },
     JSON.stringify({ success: false, error: "Forbidden: You can only manage your own membership" }),
     { status: 403, headers: { "content-type": "application/json" } },
   );
@@ -247,27 +246,13 @@ export function resolveCanonicalAppUrl(requestOrigin?: string): string {
 async function internalHandleApiRequest(request: Request, _env: unknown): Promise<Response | null> {
   const url = new URL(request.url);
 
-  // 1. Health & Diagnostic Check
   // 1. Health & Diagnostic Check (minimal non-sensitive surface)
   if (url.pathname === "/api/health") {
     return new Response(
       JSON.stringify({
-        status: "healthy",
         status: "ok",
         timestamp: new Date().toISOString(),
-        supabaseConfigured: Boolean(
-          process?.env?.["VITE_SUPABASE_URL"] && process?.env?.["SUPABASE_SERVICE_ROLE_KEY"],
-        ),
-        razorpayConfigured: Boolean(
-          (process?.env?.["RAZORPAY_KEY_ID"] || process?.env?.["VITE_RAZORPAY_KEY_ID"]) &&
-          process?.env?.["RAZORPAY_KEY_SECRET"],
-        ),
-        activeSubscriptionPrice: 20,
-        currency: "INR",
-        timezone: "Asia/Kolkata (IST)",
-        roles: ["customer", "admin", "master_admin"],
       }),
-      { headers: { "content-type": "application/json" } },
       { headers: { "content-type": "application/json", "cache-control": "no-store" } },
     );
   }
@@ -351,1031 +336,579 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         );
       }
 
-      const session = await signInAccountWithPin(account, pin);
+      const authResult = await authenticateAccountWithPin(account, pin);
 
-      if (!session) {
-        const nextAttempts = (account.failed_attempts || 0) + 1;
-        const shouldLock = nextAttempts >= 5;
-        const lockedUntil = shouldLock ? new Date(now + 30 * 60 * 1000).toISOString() : null;
+        if (!authResult.success) {
+          if (authResult.reason === "service_error") {
+            console.error("Auth service error for account", account.id, ":", authResult.message);
+            return json(
+              {
+                success: false,
+                error: "Authentication service is temporarily unavailable. Please retry in a few moments.",
+              },
+              503,
+            );
+          }
+
+          const nextAttempts = (account.failed_attempts || 0) + 1;
+          const shouldLock = nextAttempts >= 5;
+          const lockedUntil = shouldLock ? new Date(now + 30 * 60 * 1000).toISOString() : null;
+
+          await supabase
+            .from("accounts")
+            .update({
+              failed_attempts: nextAttempts,
+              status: shouldLock ? "locked" : account.status,
+              locked_until: lockedUntil,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", account.id);
+
+          if (shouldLock) {
+            return json(
+              {
+                success: false,
+                locked: true,
+                error: "Too many failed attempts. Account locked for 30 minutes.",
+              },
+              403,
+            );
+          }
+          return json(
+            {
+              success: false,
+              error: `Invalid ID/Mobile number or PIN. (${5 - nextAttempts} attempts remaining)`,
+            },
+            401,
+          );
+        }
+
+        const session = authResult.session;
 
         await supabase
           .from("accounts")
           .update({
-            failed_attempts: nextAttempts,
-            status: shouldLock ? "locked" : account.status,
-            locked_until: lockedUntil,
+            failed_attempts: 0,
+            locked_until: null,
+            status: "active",
             updated_at: new Date().toISOString(),
           })
           .eq("id", account.id);
 
-        if (shouldLock) {
-          return json(
-            {
-              success: false,
-              locked: true,
-              error: "Too many failed attempts. Account locked for 30 minutes.",
-            },
-            403,
-          );
+        let customerId = "";
+        if (account.role === "customer") {
+          const fresh = await findAccountById(account.id);
+          const { data: prof } = await supabase
+            .from("profiles")
+            .select("id")
+            .eq("auth_user_id", fresh?.auth_user_id || "00000000-0000-0000-0000-000000000000")
+            .maybeSingle();
+          customerId = prof?.id || account.customer_id || account.id;
         }
-        return json(
-          {
-            success: false,
-            error: `Invalid ID/Mobile number or PIN. (${5 - nextAttempts} attempts remaining)`,
-          },
-          401,
-        );
+
+        return json({
+          success: true,
+          role: account.role,
+          accountId: account.id,
+          customerId,
+          mustChangePin: Boolean(account.must_change_pin),
+          token: session.access_token,
+          session,
+        });
+      } catch (err: unknown) {
+        console.error("API /api/auth/verify-pin error:", err);
+        return json({ success: false, error: "Sign-in failed. Please try again." }, 500);
       }
-
-      await supabase
-        .from("accounts")
-        .update({
-          failed_attempts: 0,
-          locked_until: null,
-          status: "active",
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", account.id);
-
-      let customerId = "";
-      if (account.role === "customer") {
-        const fresh = await findAccountById(account.id);
-        const { data: prof } = await supabase
-          .from("profiles")
-          .select("id")
-          .eq("auth_user_id", fresh?.auth_user_id || "00000000-0000-0000-0000-000000000000")
-          .maybeSingle();
-        customerId = prof?.id || account.customer_id || account.id;
-      }
-
-      return json({
-        success: true,
-        role: account.role,
-        accountId: account.id,
-        customerId,
-        mustChangePin: Boolean(account.must_change_pin),
-        token: session.access_token,
-        session,
-      });
-    } catch (err: unknown) {
-      console.error("API /api/auth/verify-pin error:", err);
-      return json({ success: false, error: "Sign-in failed. Please try again." }, 500);
     }
-  }
 
   // 3. Authentication: Get Active Session
   if (url.pathname === "/api/auth/session" && request.method === "GET") {
-    const session = await getAuthenticatedSession(request);
-    if (!session) return json({ authenticated: false });
-    return json({
-      authenticated: true,
-      accountId: session.accountId,
-      role: session.role,
-      customerId: session.customerId,
-    });
-  }
-
-  // 4. Authentication: Logout (the browser clears its Cloud session)
-  // 4. Authentication: Logout (revokes server-side Cloud session when token provided)
-  if (url.pathname === "/api/auth/logout" && request.method === "POST") {
-    try {
-      const authHeader = request.headers.get("authorization") || "";
-      if (authHeader.startsWith("Bearer ")) {
-        const token = authHeader.slice(7).trim();
-        if (token) {
-          await getAdminClient().auth.admin.signOut(token, "global").catch(() => { });
-        }
-      }
-    } catch {
-      // Ignore if session already expired
-    }
-    return json({ success: true, message: "Logged out successfully" });
-  }
-
-  // 5. Authentication: Change own PIN
-  if (url.pathname === "/api/auth/update-pin" && request.method === "POST") {
-    if (!checkRateLimit(`update_pin_${getClientIp(request)}`, 10, 60_000)) {
-      return json({ success: false, error: "Too many requests. Please wait a minute." }, 429);
-    }
-    try {
       const session = await getAuthenticatedSession(request);
-      if (!session) {
-        return json({ success: false, error: "Unauthorized: Active session required" }, 401);
-      }
-
-      const body = (await request.json()) as { currentPin?: string; newPin?: string };
-      const currentPin = String(body.currentPin || "").trim();
-      const newPin = String(body.newPin || "").trim();
-
-      if (!isValidPin(newPin)) {
-        return json({ success: false, error: "New PIN must be exactly 6 numeric digits" }, 400);
-      }
-
-      const account = await findAccountById(session.accountId);
-      if (!account) return json({ success: false, error: "Account not found" }, 404);
-
-      const check = isValidPin(currentPin) ? await signInAccountWithPin(account, currentPin) : null;
-      if (!check) return json({ success: false, error: "Current PIN is incorrect" }, 400);
-
-      await setAccountPin(account, newPin);
-      await createServerSupabaseClient()
-        .from("accounts")
-        .update({
-          must_change_pin: false,
-          failed_attempts: 0,
-          locked_until: null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", session.accountId);
-
-      return json({ success: true, message: "PIN updated successfully" });
-    } catch (err: unknown) {
-      console.error("API /api/auth/update-pin error:", err);
-      return json({ success: false, error: "Could not update PIN. Please try again." }, 500);
-    }
-  }
-
-  // 5b. Admin: set a new PIN for another account (creates its sign-in if needed)
-  if (url.pathname === "/api/admin/reset-pin" && request.method === "POST") {
-    try {
-      const session = await getAuthenticatedSession(request);
-      if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
-        return json({ success: false, error: "Forbidden: Admin privilege required" }, 403);
-      }
-      const body = (await request.json()) as { accountId?: string; newPin?: string };
-      const newPin = String(body.newPin || "").trim();
-      if (!isValidPin(newPin)) {
-        return json({ success: false, error: "New PIN must be exactly 6 numeric digits" }, 400);
-      }
-      const target = await findAccountById(String(body.accountId || ""));
-      if (!target) return json({ success: false, error: "Target account not found" }, 404);
-      if (session.role === "admin" && target.role !== "customer") {
-        return json(
-          { success: false, error: "Unauthorized: Store Admins can only reset customer PINs" },
-          403,
-        );
-      }
-
-      await setAccountPin(target, newPin);
-      await createServerSupabaseClient()
-        .from("accounts")
-        .update({
-          must_change_pin: true,
-          failed_attempts: 0,
-          locked_until: null,
-          status: target.status === "locked" ? "active" : target.status,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", target.id);
-      await createServerSupabaseClient().from("audit_logs").insert({
-        actor: session.accountId,
-        actor_role: session.role,
-        target_account_id: target.id,
-        action: `Admin-assisted PIN reset for ${target.id}`,
+      if (!session) return json({ authenticated: false });
+      return json({
+        authenticated: true,
+        accountId: session.accountId,
+        role: session.role,
+        customerId: session.customerId,
       });
-      return json({ success: true });
-    } catch (err: unknown) {
-      console.error("API /api/admin/reset-pin error:", err);
-      return json({ success: false, error: (err as Error).message }, 500);
     }
-  }
 
-  // 5c. Master Admin: create an account with an initial PIN
-  if (url.pathname === "/api/admin/accounts" && request.method === "POST") {
-    try {
-      const session = await getAuthenticatedSession(request);
-      if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
-        return json({ success: false, error: "Forbidden: Admin privilege required" }, 403);
-      }
-      const body = (await request.json()) as {
-        id?: string;
-        mobile?: string;
-        name?: string;
-        role?: AppRole;
-        initialPin?: string;
-        customerId?: string;
-      };
-      const id = String(body.id || "").trim().toLowerCase();
-      const mobile = String(body.mobile || "").replace(/\D/g, "").slice(-10);
-      const name = String(body.name || "").trim().slice(0, 120);
-      const role: AppRole =
-        body.role === "admin" || body.role === "master_admin" ? body.role : "customer";
-      const initialPin = String(body.initialPin || "").trim();
-
-      if (session.role !== "master_admin" && role !== "customer") {
-        return json({ success: false, error: "Only Master Admin can create staff accounts" }, 403);
-      }
-      if (!/^[a-z0-9_.-]{2,64}$/.test(id)) {
-        return json({ success: false, error: "Account ID must be 2–64 letters, numbers or _ . -" }, 400);
-      }
-      if (mobile.length !== 10) {
-        return json({ success: false, error: "A valid 10-digit mobile number is required" }, 400);
-      }
-      if (!name) return json({ success: false, error: "Name is required" }, 400);
-      if (!isValidPin(initialPin)) {
-        return json({ success: false, error: "Initial PIN must be exactly 6 numeric digits." }, 400);
-      }
-
-      const supabase = createServerSupabaseClient();
-      const { data: clash } = await supabase
-        .from("accounts")
-        .select("id, mobile")
-        .or(`id.eq.${id},mobile.eq.${mobile}`)
-        .limit(1);
-      if (clash && clash.length > 0) {
-        const c = clash[0] as { id: string; mobile: string };
-        return json(
-          {
-            success: false,
-            error:
-              c.id === id
-                ? `Account ID '${id}' is already taken.`
-                : `Mobile number '${mobile}' is already registered to an account.`,
-          },
-          409,
-        );
-      }
-
-      const row = {
-        id,
-        mobile,
-        name,
-        role,
-        status: "active" as const,
-        must_change_pin: true,
-        customer_id: role === "customer" && body.customerId ? body.customerId : null,
-      };
-      const { error: insErr } = await supabase.from("accounts").insert(row);
-      if (insErr) return json({ success: false, error: insErr.message }, 400);
-
-      const account = (await findAccountById(id)) as AccountRow;
-      await provisionAuthUser(account, initialPin);
-      await supabase.from("audit_logs").insert({
-        actor: session.accountId,
-        actor_role: session.role,
-        target_account_id: id,
-        action: `New account created: ${id} (${role})`,
-      });
-      return json({ success: true, id });
-    } catch (err: unknown) {
-      console.error("API /api/admin/accounts error:", err);
-      return json({ success: false, error: (err as Error).message }, 500);
-    }
-  }
-
-  // 5e. Master Admin: delete an account with confirmation and safeguard checks
-  if (url.pathname === "/api/admin/accounts/delete" && request.method === "POST") {
-    try {
-      const session = await getAuthenticatedSession(request);
-      if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
-        return json({ success: false, error: "Forbidden: Admin privilege required" }, 403);
-      }
-      const body = (await request.json()) as { accountId?: string };
-      const accountId = String(body.accountId || "").trim().toLowerCase();
-      if (!accountId) return json({ success: false, error: "Account ID is required" }, 400);
-
-      if (session.accountId === accountId) {
-        return json({ success: false, error: "Cannot delete your own active account" }, 400);
-      }
-
-      const supabase = createServerSupabaseClient();
-      const { data: targetAccount } = await supabase
-        .from("accounts")
-        .select("id, role, auth_user_id, name")
-        .eq("id", accountId)
-        .maybeSingle();
-
-      if (!targetAccount) return json({ success: false, error: "Account not found" }, 404);
-
-      if (targetAccount.role === "master_admin") {
-        if (session.role !== "master_admin") {
-          return json({ success: false, error: "Forbidden: Only Master Admin can manage master admin accounts" }, 403);
+    // 4. Authentication: Logout (the browser clears its Cloud session)
+    // 4. Authentication: Logout (revokes server-side Cloud session when token provided)
+    if (url.pathname === "/api/auth/logout" && request.method === "POST") {
+      try {
+        const authHeader = request.headers.get("authorization") || "";
+        if (authHeader.startsWith("Bearer ")) {
+          const token = authHeader.slice(7).trim();
+          if (token) {
+            await getAdminClient().auth.admin.signOut(token, "global").catch(() => { });
+          }
         }
-        const { data: masterAdmins } = await supabase
+      } catch {
+        // Ignore if session already expired
+      }
+      return json({ success: true, message: "Logged out successfully" });
+    }
+
+    // 5. Authentication: Change own PIN
+    if (url.pathname === "/api/auth/update-pin" && request.method === "POST") {
+      if (!checkRateLimit(`update_pin_${getClientIp(request)}`, 10, 60_000)) {
+        return json({ success: false, error: "Too many requests. Please wait a minute." }, 429);
+      }
+      try {
+        const session = await getAuthenticatedSession(request);
+        if (!session) {
+          return json({ success: false, error: "Unauthorized: Active session required" }, 401);
+        }
+
+        const body = (await request.json()) as { currentPin?: string; newPin?: string };
+        const currentPin = String(body.currentPin || "").trim();
+        const newPin = String(body.newPin || "").trim();
+
+        if (!isValidPin(newPin)) {
+          return json({ success: false, error: "New PIN must be exactly 6 numeric digits" }, 400);
+        }
+
+        const account = await findAccountById(session.accountId);
+        if (!account) return json({ success: false, error: "Account not found" }, 404);
+
+        const check = isValidPin(currentPin) ? await signInAccountWithPin(account, currentPin) : null;
+        if (!check) return json({ success: false, error: "Current PIN is incorrect" }, 400);
+
+        await setAccountPin(account, newPin);
+        await createServerSupabaseClient()
           .from("accounts")
-          .select("id")
-          .eq("role", "master_admin");
-        if ((masterAdmins || []).length <= 1) {
-          return json({ success: false, error: "Cannot delete the sole Master Admin account" }, 400);
-        }
+          .update({
+            must_change_pin: false,
+            failed_attempts: 0,
+            locked_until: null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", session.accountId);
+
+        return json({ success: true, message: "PIN updated successfully" });
+      } catch (err: unknown) {
+        console.error("API /api/auth/update-pin error:", err);
+        return json({ success: false, error: "Could not update PIN. Please try again." }, 500);
       }
-
-      if (targetAccount.auth_user_id) {
-        try {
-          await supabase.auth.admin.deleteUser(targetAccount.auth_user_id);
-        } catch (authDelErr) {
-          console.warn("Notice delete auth user:", authDelErr);
-        }
-      }
-
-      const { error: delErr } = await supabase.from("accounts").delete().eq("id", accountId);
-      if (delErr) return json({ success: false, error: delErr.message }, 500);
-
-      await supabase.from("audit_logs").insert({
-        actor: session.accountId,
-        actor_role: session.role,
-        target_account_id: accountId,
-        action: `Account deleted: ${accountId} (${targetAccount.name})`,
-      });
-
-      return json({ success: true });
-    } catch (err: unknown) {
-      console.error("API /api/admin/accounts/delete error:", err);
-      return json({ success: false, error: (err as Error).message }, 500);
     }
-  }
 
-  // 5d. Master Admin: change an account's role (saved in the database before success is reported)
-  if (url.pathname === "/api/admin/account-role" && request.method === "POST") {
-    try {
-      const session = await getAuthenticatedSession(request);
-      if (!session) return json({ success: false, error: "Please sign in again." }, 401);
-      if (session.role !== "master_admin") {
-        return json({ success: false, error: "Forbidden: Master Admin privilege required" }, 403);
-      }
-      const body = (await request.json()) as { accountId?: string; role?: AppRole };
-      const role = body.role;
-      if (role !== "customer" && role !== "admin" && role !== "master_admin") {
-        return json({ success: false, error: "Invalid role" }, 400);
-      }
-      const target = await findAccountById(String(body.accountId || ""));
-      if (!target) return json({ success: false, error: "Account not found" }, 404);
-      if (target.role === role) {
-        return json({ success: true, account: publicAccount(target) });
-      }
-
-      const supabase = createServerSupabaseClient();
-      if (target.role === "master_admin" && role !== "master_admin") {
-        const others = await countOtherActiveMasterAdmins(target.id);
-        if (others === 0) {
+    // 5b. Admin: set a new PIN for another account (creates its sign-in if needed)
+    if (url.pathname === "/api/admin/reset-pin" && request.method === "POST") {
+      try {
+        const session = await getAuthenticatedSession(request);
+        if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
+          return json({ success: false, error: "Forbidden: Admin privilege required" }, 403);
+        }
+        const body = (await request.json()) as { accountId?: string; newPin?: string };
+        const newPin = String(body.newPin || "").trim();
+        if (!isValidPin(newPin)) {
+          return json({ success: false, error: "New PIN must be exactly 6 numeric digits" }, 400);
+        }
+        const target = await findAccountById(String(body.accountId || ""));
+        if (!target) return json({ success: false, error: "Target account not found" }, 404);
+        if (session.role === "admin" && target.role !== "customer") {
           return json(
-            {
-              success: false,
-              error: "Security restriction: Cannot demote the last active Master Admin account.",
-            },
-            400,
+            { success: false, error: "Unauthorized: Store Admins can only reset customer PINs" },
+            403,
           );
         }
-      }
 
-      const { data: updated, error: updErr } = await supabase
-        .from("accounts")
-        .update({ role, updated_at: new Date().toISOString() })
-        .eq("id", target.id)
-        .select(PUBLIC_ACCOUNT_COLUMNS)
-        .single();
-      if (updErr || !updated) {
-        return json({ success: false, error: updErr?.message || "Could not save the new role" }, 400);
+        await setAccountPin(target, newPin);
+        await createServerSupabaseClient()
+          .from("accounts")
+          .update({
+            must_change_pin: true,
+            failed_attempts: 0,
+            locked_until: null,
+            status: target.status === "locked" ? "active" : target.status,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", target.id);
+        await createServerSupabaseClient().from("audit_logs").insert({
+          actor: session.accountId,
+          actor_role: session.role,
+          target_account_id: target.id,
+          action: `Admin-assisted PIN reset for ${target.id}`,
+        });
+        return json({ success: true });
+      } catch (err: unknown) {
+        console.error("API /api/admin/reset-pin error:", err);
+        return json({ success: false, error: (err as Error).message }, 500);
       }
-      // The database trigger keeps the permission table in step; this is a belt-and-braces resync.
-      if (target.auth_user_id) await setUserRole(target.auth_user_id, role);
-      await supabase.from("audit_logs").insert({
-        actor: session.accountId,
-        actor_role: session.role,
-        target_account_id: target.id,
-        action: `Role changed for ${target.id} from ${target.role} to ${role}`,
-      });
-      return json({ success: true, account: updated });
-    } catch (err: unknown) {
-      console.error("API /api/admin/account-role error:", err);
-      return json({ success: false, error: (err as Error).message }, 500);
     }
-  }
 
-  // 5e. Admin: activate / disable / lock an account (enforced at sign-in and on every request)
-  if (url.pathname === "/api/admin/account-status" && request.method === "POST") {
-    try {
-      const session = await getAuthenticatedSession(request);
-      if (!session) return json({ success: false, error: "Please sign in again." }, 401);
-      if (session.role !== "admin" && session.role !== "master_admin") {
-        return json({ success: false, error: "Forbidden: Admin privilege required" }, 403);
-      }
-      const body = (await request.json()) as { accountId?: string; status?: string };
-      const status = body.status;
-      if (status !== "active" && status !== "disabled" && status !== "locked") {
-        return json({ success: false, error: "Invalid status" }, 400);
-      }
-      const target = await findAccountById(String(body.accountId || ""));
-      if (!target) return json({ success: false, error: "Account not found" }, 404);
-      if (session.role === "admin" && target.role !== "customer") {
-        return json({ success: false, error: "Only Master Admin can change staff accounts" }, 403);
-      }
-      if (target.id === session.accountId && status !== "active") {
-        return json({ success: false, error: "You cannot disable or lock your own account." }, 400);
-      }
-
-      const supabase = createServerSupabaseClient();
-      if (target.role === "master_admin" && status === "disabled") {
-        const others = await countOtherActiveMasterAdmins(target.id);
-        if (others === 0) {
-          return json(
-            {
-              success: false,
-              error: "Security restriction: Cannot disable the last active Master Admin account.",
-            },
-            400,
-          );
+    // 5c. Master Admin: create an account with an initial PIN
+    if (url.pathname === "/api/admin/accounts" && request.method === "POST") {
+      try {
+        const session = await getAuthenticatedSession(request);
+        if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
+          return json({ success: false, error: "Forbidden: Admin privilege required" }, 403);
         }
-      }
+        const body = (await request.json()) as {
+          id?: string;
+          mobile?: string;
+          name?: string;
+          role?: AppRole;
+          initialPin?: string;
+          customerId?: string;
+        };
+        const id = String(body.id || "").trim().toLowerCase();
+        const mobile = String(body.mobile || "").replace(/\D/g, "").slice(-10);
+        const name = String(body.name || "").trim().slice(0, 120);
+        const role: AppRole =
+          body.role === "admin" || body.role === "master_admin" ? body.role : "customer";
+        const initialPin = String(body.initialPin || "").trim();
 
-      // Cut (or restore) sign-in first so a failed save never leaves a disabled user signed in.
-      await setAccountBanned(target, status !== "active");
-      const { data: updated, error: updErr } = await supabase
-        .from("accounts")
-        .update({
-          status,
-          failed_attempts: status === "active" ? 0 : target.failed_attempts,
-          // A shop-applied lock has no end time: it lasts until someone activates the account.
-          locked_until: null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", target.id)
-        .select(PUBLIC_ACCOUNT_COLUMNS)
-        .single();
-      if (updErr || !updated) {
-        await setAccountBanned(target, !accountCanUseSession(target)).catch(() => { });
-        return json({ success: false, error: updErr?.message || "Could not save the new status" }, 400);
-      }
-      await supabase.from("audit_logs").insert({
-        actor: session.accountId,
-        actor_role: session.role,
-        target_account_id: target.id,
-        action: `Account status for ${target.id} changed to ${status}`,
-      });
-      return json({ success: true, account: updated });
-    } catch (err: unknown) {
-      console.error("API /api/admin/account-status error:", err);
-      return json({ success: false, error: (err as Error).message }, 500);
-    }
-  }
-
-  // 5f. Update an account's name / mobile (own account, or Master Admin; Store Admin for customers)
-  if (url.pathname === "/api/admin/account-details" && request.method === "POST") {
-    try {
-      const session = await getAuthenticatedSession(request);
-      if (!session) return json({ success: false, error: "Please sign in again." }, 401);
-      const body = (await request.json()) as { accountId?: string; name?: string; mobile?: string };
-      const target = await findAccountById(String(body.accountId || ""));
-      if (!target) return json({ success: false, error: "Account not found" }, 404);
-      const isSelf = target.id === session.accountId;
-      const allowed =
-        isSelf ||
-        session.role === "master_admin" ||
-        (session.role === "admin" && target.role === "customer");
-      if (!allowed) return json({ success: false, error: "Forbidden" }, 403);
-
-      const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
-      if (body.name !== undefined) {
-        const name = String(body.name).trim().slice(0, 120);
-        if (!name) return json({ success: false, error: "Name is required" }, 400);
-        update["name"] = name;
-      }
-      if (body.mobile !== undefined) {
-        const mobile = String(body.mobile).replace(/\D/g, "");
+        if (session.role !== "master_admin" && role !== "customer") {
+          return json({ success: false, error: "Only Master Admin can create staff accounts" }, 403);
+        }
+        if (!/^[a-z0-9_.-]{2,64}$/.test(id)) {
+          return json({ success: false, error: "Account ID must be 2–64 letters, numbers or _ . -" }, 400);
+        }
         if (mobile.length !== 10) {
           return json({ success: false, error: "A valid 10-digit mobile number is required" }, 400);
         }
-        if (mobile !== target.mobile) {
-          const supabaseCheck = createServerSupabaseClient();
-          const { data: clash } = await supabaseCheck
+        if (!name) return json({ success: false, error: "Name is required" }, 400);
+        if (!isValidPin(initialPin)) {
+          return json({ success: false, error: "Initial PIN must be exactly 6 numeric digits." }, 400);
+        }
+
+        const supabase = createServerSupabaseClient();
+        const { data: clash } = await supabase
+          .from("accounts")
+          .select("id, mobile")
+          .or(`id.eq.${id},mobile.eq.${mobile}`)
+          .limit(1);
+        if (clash && clash.length > 0) {
+          const c = clash[0] as { id: string; mobile: string };
+          return json(
+            {
+              success: false,
+              error:
+                c.id === id
+                  ? `Account ID '${id}' is already taken.`
+                  : `Mobile number '${mobile}' is already registered to an account.`,
+            },
+            409,
+          );
+        }
+
+        const row = {
+          id,
+          mobile,
+          name,
+          role,
+          status: "active" as const,
+          must_change_pin: true,
+          customer_id: role === "customer" && body.customerId ? body.customerId : null,
+        };
+        const { error: insErr } = await supabase.from("accounts").insert(row);
+        if (insErr) return json({ success: false, error: insErr.message }, 400);
+
+        const account = (await findAccountById(id)) as AccountRow;
+        await provisionAuthUser(account, initialPin);
+        await supabase.from("audit_logs").insert({
+          actor: session.accountId,
+          actor_role: session.role,
+          target_account_id: id,
+          action: `New account created: ${id} (${role})`,
+        });
+        return json({ success: true, id });
+      } catch (err: unknown) {
+        console.error("API /api/admin/accounts error:", err);
+        return json({ success: false, error: (err as Error).message }, 500);
+      }
+    }
+
+    // 5e. Master Admin: delete an account with confirmation and safeguard checks
+    if (url.pathname === "/api/admin/accounts/delete" && request.method === "POST") {
+      try {
+        const session = await getAuthenticatedSession(request);
+        if (!session || (session.role !== "admin" && session.role !== "master_admin")) {
+          return json({ success: false, error: "Forbidden: Admin privilege required" }, 403);
+        }
+        const body = (await request.json()) as { accountId?: string };
+        const accountId = String(body.accountId || "").trim().toLowerCase();
+        if (!accountId) return json({ success: false, error: "Account ID is required" }, 400);
+
+        if (session.accountId === accountId) {
+          return json({ success: false, error: "Cannot delete your own active account" }, 400);
+        }
+
+        const supabase = createServerSupabaseClient();
+        const { data: targetAccount } = await supabase
+          .from("accounts")
+          .select("id, role, auth_user_id, name")
+          .eq("id", accountId)
+          .maybeSingle();
+
+        if (!targetAccount) return json({ success: false, error: "Account not found" }, 404);
+
+        if (targetAccount.role === "master_admin") {
+          if (session.role !== "master_admin") {
+            return json({ success: false, error: "Forbidden: Only Master Admin can manage master admin accounts" }, 403);
+          }
+          const { data: masterAdmins } = await supabase
             .from("accounts")
             .select("id")
-            .eq("mobile", mobile)
-            .neq("id", target.id)
-            .limit(1);
-          if (clash && clash.length > 0) {
+            .eq("role", "master_admin");
+          if ((masterAdmins || []).length <= 1) {
+            return json({ success: false, error: "Cannot delete the sole Master Admin account" }, 400);
+          }
+        }
+
+        if (targetAccount.auth_user_id) {
+          try {
+            await supabase.auth.admin.deleteUser(targetAccount.auth_user_id);
+          } catch (authDelErr) {
+            console.warn("Notice delete auth user:", authDelErr);
+          }
+        }
+
+        const { error: delErr } = await supabase.from("accounts").delete().eq("id", accountId);
+        if (delErr) return json({ success: false, error: delErr.message }, 500);
+
+        await supabase.from("audit_logs").insert({
+          actor: session.accountId,
+          actor_role: session.role,
+          target_account_id: accountId,
+          action: `Account deleted: ${accountId} (${targetAccount.name})`,
+        });
+
+        return json({ success: true });
+      } catch (err: unknown) {
+        console.error("API /api/admin/accounts/delete error:", err);
+        return json({ success: false, error: (err as Error).message }, 500);
+      }
+    }
+
+    // 5d. Master Admin: change an account's role (saved in the database before success is reported)
+    if (url.pathname === "/api/admin/account-role" && request.method === "POST") {
+      try {
+        const session = await getAuthenticatedSession(request);
+        if (!session) return json({ success: false, error: "Please sign in again." }, 401);
+        if (session.role !== "master_admin") {
+          return json({ success: false, error: "Forbidden: Master Admin privilege required" }, 403);
+        }
+        const body = (await request.json()) as { accountId?: string; role?: AppRole };
+        const role = body.role;
+        if (role !== "customer" && role !== "admin" && role !== "master_admin") {
+          return json({ success: false, error: "Invalid role" }, 400);
+        }
+        const target = await findAccountById(String(body.accountId || ""));
+        if (!target) return json({ success: false, error: "Account not found" }, 404);
+        if (target.role === role) {
+          return json({ success: true, account: publicAccount(target) });
+        }
+
+        const supabase = createServerSupabaseClient();
+        if (target.role === "master_admin" && role !== "master_admin") {
+          const others = await countOtherActiveMasterAdmins(target.id);
+          if (others === 0) {
             return json(
-              { success: false, error: `Mobile '${mobile}' is already assigned to another account.` },
-              409,
+              {
+                success: false,
+                error: "Security restriction: Cannot demote the last active Master Admin account.",
+              },
+              400,
             );
           }
         }
-        update["mobile"] = mobile;
-      }
 
-      const supabase = createServerSupabaseClient();
-      const { data: updated, error: updErr } = await supabase
-        .from("accounts")
-        .update(update)
-        .eq("id", target.id)
-        .select(PUBLIC_ACCOUNT_COLUMNS)
-        .single();
-      if (updErr || !updated) {
-        return json({ success: false, error: updErr?.message || "Could not save details" }, 400);
+        const { data: updated, error: updErr } = await supabase
+          .from("accounts")
+          .update({ role, updated_at: new Date().toISOString() })
+          .eq("id", target.id)
+          .select(PUBLIC_ACCOUNT_COLUMNS)
+          .single();
+        if (updErr || !updated) {
+          return json({ success: false, error: updErr?.message || "Could not save the new role" }, 400);
+        }
+        // The database trigger keeps the permission table in step; this is a belt-and-braces resync.
+        if (target.auth_user_id) await setUserRole(target.auth_user_id, role);
+        await supabase.from("audit_logs").insert({
+          actor: session.accountId,
+          actor_role: session.role,
+          target_account_id: target.id,
+          action: `Role changed for ${target.id} from ${target.role} to ${role}`,
+        });
+        return json({ success: true, account: updated });
+      } catch (err: unknown) {
+        console.error("API /api/admin/account-role error:", err);
+        return json({ success: false, error: (err as Error).message }, 500);
       }
-      await supabase.from("audit_logs").insert({
-        actor: session.accountId,
-        actor_role: session.role,
-        target_account_id: target.id,
-        action: `Account details updated for ${target.id}`,
-      });
-      return json({ success: true, account: updated });
-    } catch (err: unknown) {
-      console.error("API /api/admin/account-details error:", err);
-      return json({ success: false, error: (err as Error).message }, 500);
     }
-  }
 
-  // 2. Razorpay Order Creation (₹20 default)
-  if (url.pathname === "/api/razorpay/create-order" && request.method === "POST") {
-    try {
-      const body = (await request.json()) as {
-        customerId?: string;
-        amount?: number;
-        purpose?: string;
-        planCode?: string;
-      };
-      const accessDenied = await requireCustomerAccess(request, body.customerId);
-      if (accessDenied) return accessDenied;
-
-      const currentBillingPeriod = getCurrentBillingPeriodIST();
-      const supabase = createServerSupabaseClient();
-      if (supabase && body.customerId) {
-        // Enforce strict one payment per month rule before order creation
-        const { data: existingPayment } = await supabase
-          .from("payments")
-          .select("id, billing_period, status, created_at, purpose")
-          .eq("customer_id", body.customerId)
-          .eq("status", "paid")
-          .limit(10);
-
-        const hasPaidCurrentMonth = existingPayment?.some((p: any) => {
-          const isMembership = !p.purpose || p.purpose.includes("Membership");
-          if (!isMembership) return false;
-          if (p.billing_period === currentBillingPeriod) return true;
-          if (p.created_at) {
-            const pPeriod = getCurrentBillingPeriodIST(new Date(p.created_at));
-            if (pPeriod === currentBillingPeriod) return true;
-          }
-          return false;
-        });
-
-        if (hasPaidCurrentMonth) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error: `Customer already has an active, paid membership for billing month ${currentBillingPeriod}. Only one payment per month is permitted.`,
-              billingPeriod: currentBillingPeriod,
-              alreadyPaid: true,
-            }),
-            { status: 409, headers: { "content-type": "application/json" } },
-          );
+    // 5e. Admin: activate / disable / lock an account (enforced at sign-in and on every request)
+    if (url.pathname === "/api/admin/account-status" && request.method === "POST") {
+      try {
+        const session = await getAuthenticatedSession(request);
+        if (!session) return json({ success: false, error: "Please sign in again." }, 401);
+        if (session.role !== "admin" && session.role !== "master_admin") {
+          return json({ success: false, error: "Forbidden: Admin privilege required" }, 403);
         }
-      }
-
-      const keyId = (process.env["RAZORPAY_KEY_ID"] || process.env["VITE_RAZORPAY_KEY_ID"]);
-      const keySecret = process.env["RAZORPAY_KEY_SECRET"];
-
-      const amountINR = body.amount && body.amount > 0 ? body.amount : 20;
-      const amountPaise = Math.round(amountINR * 100);
-
-      if (!keyId || !keySecret || keyId.includes("yourKeyId")) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            simulation: true,
-            amount: amountINR,
-            message: "Razorpay live keys not configured. Simulation mode active.",
-          }),
-          { headers: { "content-type": "application/json" } },
-        );
-      }
-
-      // Create official Razorpay Order via REST API
-      const basicAuth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
-      const rzpRes = await fetch("https://api.razorpay.com/v1/orders", {
-        method: "POST",
-        headers: {
-          Authorization: `Basic ${basicAuth}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          amount: amountPaise,
-          currency: "INR",
-          receipt: `rcpt_${Date.now().toString().slice(-8)}`,
-          notes: {
-            customerId: body.customerId || "anonymous",
-            purpose: body.purpose || `NR OPTICALS Care Plus Membership (₹${amountINR}/mo)`,
-            planCode: body.planCode || "opticare_monthly_20",
-          },
-        }),
-      });
-
-      if (!rzpRes.ok) {
-        const errText = await rzpRes.text();
-        console.error("Razorpay order creation failed:", errText);
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: `Razorpay error: ${rzpRes.statusText}`,
-            details: errText,
-          }),
-          { status: 502, headers: { "content-type": "application/json" } },
-        );
-      }
-
-      const orderData = (await rzpRes.json()) as { id: string; amount: number; currency: string };
-      return new Response(
-        JSON.stringify({
-          success: true,
-          orderId: orderData.id,
-          amount: orderData.amount,
-          currency: orderData.currency,
-          keyId,
-        }),
-        { headers: { "content-type": "application/json" } },
-      );
-    } catch (err: unknown) {
-      console.error("API /api/razorpay/create-order error:", err);
-      return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
-
-  // 3. Razorpay Recurring Subscription Creation (Dynamic Price from shop_settings)
-  if (url.pathname === "/api/razorpay/create-subscription" && request.method === "POST") {
-    try {
-      const body = (await request.json()) as {
-        customerId: string;
-        planId?: string;
-        totalCount?: number;
-      };
-      const accessDenied = await requireCustomerAccess(request, body.customerId);
-      if (accessDenied) return accessDenied;
-
-      const currentBillingPeriod = getCurrentBillingPeriodIST();
-      const supabase = createServerSupabaseClient();
-      if (supabase && body.customerId) {
-        // Enforce strict one payment per month rule before subscription creation
-        const { data: existingPayment } = await supabase
-          .from("payments")
-          .select("id, billing_period, status, created_at, purpose")
-          .eq("customer_id", body.customerId)
-          .eq("status", "paid")
-          .limit(10);
-
-        const hasPaidCurrentMonth = existingPayment?.some((p: any) => {
-          const isMembership = !p.purpose || p.purpose.includes("Membership");
-          if (!isMembership) return false;
-          if (p.billing_period === currentBillingPeriod) return true;
-          if (p.created_at) {
-            const pPeriod = getCurrentBillingPeriodIST(new Date(p.created_at));
-            if (pPeriod === currentBillingPeriod) return true;
-          }
-          return false;
-        });
-
-        if (hasPaidCurrentMonth) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error: `Customer already has an active, paid membership for billing month ${currentBillingPeriod}. Only one payment per month is permitted.`,
-              billingPeriod: currentBillingPeriod,
-              alreadyPaid: true,
-            }),
-            { status: 409, headers: { "content-type": "application/json" } },
-          );
+        const body = (await request.json()) as { accountId?: string; status?: string };
+        const status = body.status;
+        if (status !== "active" && status !== "disabled" && status !== "locked") {
+          return json({ success: false, error: "Invalid status" }, 400);
         }
-      }
-
-      const keyId = (process.env["RAZORPAY_KEY_ID"] || process.env["VITE_RAZORPAY_KEY_ID"]);
-      const keySecret = process.env["RAZORPAY_KEY_SECRET"];
-
-      let activePrice = 20;
-      if (supabase) {
-        const { data: setRow } = await supabase
-          .from("shop_settings")
-          .select("membership_price")
-          .limit(1)
-          .maybeSingle();
-        if (setRow?.membership_price) {
-          activePrice = Number(setRow.membership_price);
+        const target = await findAccountById(String(body.accountId || ""));
+        if (!target) return json({ success: false, error: "Account not found" }, 404);
+        if (session.role === "admin" && target.role !== "customer") {
+          return json({ success: false, error: "Only Master Admin can change staff accounts" }, 403);
         }
-      }
-      const amountPaise = Math.round(activePrice * 100);
-
-      const isProd = process.env["NODE_ENV"] === "production" && !process.env["VITEST"];
-      if (!keyId || !keySecret || keyId.includes("yourKeyId")) {
-        if (isProd) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error: "Razorpay payment credentials are not configured on server",
-            }),
-            { status: 503, headers: { "content-type": "application/json" } },
-          );
+        if (target.id === session.accountId && status !== "active") {
+          return json({ success: false, error: "You cannot disable or lock your own account." }, 400);
         }
-        return new Response(
-          JSON.stringify({
-            success: true,
-            simulation: true,
-            subscriptionId: `sub_sim_${Date.now()}`,
-            planId: `plan_opticare_${activePrice}`,
-            status: "created",
-            amount: activePrice,
-            message: "Razorpay live keys not configured. Simulation mode active.",
-          }),
-          { headers: { "content-type": "application/json" } },
-        );
-      }
 
-      const basicAuth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
-
-      // Verify or retrieve active Plan
-      let planId = body.planId;
-      if (!planId) {
-        const plansRes = await fetch("https://api.razorpay.com/v1/plans?count=10", {
-          headers: { Authorization: `Basic ${basicAuth}` },
-        });
-
-        if (plansRes.ok) {
-          const plansData = (await plansRes.json()) as {
-            items: Array<{ id: string; item: { amount: number; name: string } }>;
-          };
-          const foundPlan = plansData.items.find(
-            (p) =>
-              p.item.amount === amountPaise &&
-              (p.item.name.includes("NR OPTICALS") || p.item.name.includes("NR OPTICALS")),
-          );
-          if (foundPlan) {
-            planId = foundPlan.id;
-          }
-
-          if (!planId) {
-            const createPlanRes = await fetch("https://api.razorpay.com/v1/plans", {
-              method: "POST",
-              headers: {
-                Authorization: `Basic ${basicAuth}`,
-                "Content-Type": "application/json",
+        const supabase = createServerSupabaseClient();
+        if (target.role === "master_admin" && status === "disabled") {
+          const others = await countOtherActiveMasterAdmins(target.id);
+          if (others === 0) {
+            return json(
+              {
+                success: false,
+                error: "Security restriction: Cannot disable the last active Master Admin account.",
               },
-              body: JSON.stringify({
-                period: "monthly",
-                interval: 1,
-                item: {
-                  name: `NR OPTICALS Care Plus Membership (₹${activePrice}/mo)`,
-                  amount: amountPaise,
-                  currency: "INR",
-                  description:
-                    "Monthly recurring optical wellness and preventive eye care membership",
-                },
-              }),
-            });
-            if (createPlanRes.ok) {
-              const newPlan = (await createPlanRes.json()) as { id: string };
-              planId = newPlan.id;
-            } else {
-              planId = "plan_TzJlnOb2zuL6FX";
+              400,
+            );
+          }
+        }
+
+        // Cut (or restore) sign-in first so a failed save never leaves a disabled user signed in.
+        await setAccountBanned(target, status !== "active");
+        const { data: updated, error: updErr } = await supabase
+          .from("accounts")
+          .update({
+            status,
+            failed_attempts: status === "active" ? 0 : target.failed_attempts,
+            // A shop-applied lock has no end time: it lasts until someone activates the account.
+            locked_until: null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", target.id)
+          .select(PUBLIC_ACCOUNT_COLUMNS)
+          .single();
+        if (updErr || !updated) {
+          await setAccountBanned(target, !accountCanUseSession(target)).catch(() => { });
+          return json({ success: false, error: updErr?.message || "Could not save the new status" }, 400);
+        }
+        await supabase.from("audit_logs").insert({
+          actor: session.accountId,
+          actor_role: session.role,
+          target_account_id: target.id,
+          action: `Account status for ${target.id} changed to ${status}`,
+        });
+        return json({ success: true, account: updated });
+      } catch (err: unknown) {
+        console.error("API /api/admin/account-status error:", err);
+        return json({ success: false, error: (err as Error).message }, 500);
+      }
+    }
+
+    // 5f. Update an account's name / mobile (own account, or Master Admin; Store Admin for customers)
+    if (url.pathname === "/api/admin/account-details" && request.method === "POST") {
+      try {
+        const session = await getAuthenticatedSession(request);
+        if (!session) return json({ success: false, error: "Please sign in again." }, 401);
+        const body = (await request.json()) as { accountId?: string; name?: string; mobile?: string };
+        const target = await findAccountById(String(body.accountId || ""));
+        if (!target) return json({ success: false, error: "Account not found" }, 404);
+        const isSelf = target.id === session.accountId;
+        const allowed =
+          isSelf ||
+          session.role === "master_admin" ||
+          (session.role === "admin" && target.role === "customer");
+        if (!allowed) return json({ success: false, error: "Forbidden" }, 403);
+
+        const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
+        if (body.name !== undefined) {
+          const name = String(body.name).trim().slice(0, 120);
+          if (!name) return json({ success: false, error: "Name is required" }, 400);
+          update["name"] = name;
+        }
+        if (body.mobile !== undefined) {
+          const mobile = String(body.mobile).replace(/\D/g, "");
+          if (mobile.length !== 10) {
+            return json({ success: false, error: "A valid 10-digit mobile number is required" }, 400);
+          }
+          if (mobile !== target.mobile) {
+            const supabaseCheck = createServerSupabaseClient();
+            const { data: clash } = await supabaseCheck
+              .from("accounts")
+              .select("id")
+              .eq("mobile", mobile)
+              .neq("id", target.id)
+              .limit(1);
+            if (clash && clash.length > 0) {
+              return json(
+                { success: false, error: `Mobile '${mobile}' is already assigned to another account.` },
+                409,
+              );
             }
           }
-        }
-      }
-
-      // Create official Razorpay recurring subscription
-      const subRes = await fetch("https://api.razorpay.com/v1/subscriptions", {
-        method: "POST",
-        headers: {
-          Authorization: `Basic ${basicAuth}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          plan_id: planId,
-          total_count: body.totalCount || 36,
-          quantity: 1,
-          customer_notify: 1,
-          notes: {
-            customerId: body.customerId,
-            service: "Care Plus Membership",
-            priceInr: activePrice,
-          },
-        }),
-      });
-
-      if (!subRes.ok) {
-        const errText = await subRes.text();
-        console.warn("Razorpay subscription API notice:", errText);
-        if (isProd) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error: `Razorpay subscription creation failed: ${subRes.statusText}`,
-              details: errText,
-            }),
-            { status: 502, headers: { "content-type": "application/json" } },
-          );
-        }
-        return new Response(
-          JSON.stringify({
-            success: true,
-            simulation: true,
-            subscriptionId: `sub_sim_${Date.now()}`,
-            planId: planId || `plan_opticare_${activePrice}`,
-            status: "created",
-            amount: activePrice,
-            keyId,
-          }),
-          { headers: { "content-type": "application/json" } },
-        );
-      }
-
-      const subData = (await subRes.json()) as { id: string; plan_id: string; status: string };
-
-      // Record in Supabase if service role configured
-      if (supabase && body.customerId) {
-        await supabase.from("subscriptions").upsert({
-          customer_id: body.customerId,
-          provider_subscription_id: subData.id,
-          plan_name: "Care Plus Membership",
-          price_inr: activePrice,
-          status: "pending_auth",
-          started_at: new Date().toISOString(),
-          next_billing_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-        });
-      }
-
-      return new Response(
-        JSON.stringify({
-          success: true,
-          subscriptionId: subData.id,
-          planId: subData.plan_id,
-          status: subData.status,
-          amount: activePrice,
-          keyId,
-        }),
-        { headers: { "content-type": "application/json" } },
-      );
-    } catch (err: unknown) {
-      console.error("API /api/razorpay/create-subscription error:", err);
-      return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
-
-  // 4. Verify Payment & Signature (Supports Orders AND Subscriptions) + Automatic Partner Distribution
-  if (url.pathname === "/api/razorpay/verify-payment" && request.method === "POST") {
-    try {
-      const body = (await request.json()) as {
-        razorpay_payment_id: string;
-        razorpay_order_id?: string;
-        razorpay_subscription_id?: string;
-        razorpay_signature: string;
-        customerId: string;
-        amount?: number;
-        purpose?: string;
-      };
-
-      const keySecret = process.env["RAZORPAY_KEY_SECRET"];
-      if (!keySecret) {
-        return new Response(
-          JSON.stringify({ success: false, error: "Server missing Razorpay Secret Key" }),
-          { status: 500, headers: { "content-type": "application/json" } },
-        );
-      }
-
-      let generatedSignature = "";
-      if (body.razorpay_subscription_id) {
-        generatedSignature = crypto
-          .createHmac("sha256", keySecret)
-          .update(`${body.razorpay_payment_id}|${body.razorpay_subscription_id}`)
-          .digest("hex");
-      } else if (body.razorpay_order_id) {
-        generatedSignature = crypto
-          .createHmac("sha256", keySecret)
-          .update(`${body.razorpay_order_id}|${body.razorpay_payment_id}`)
-          .digest("hex");
-      } else {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: "Neither order_id nor subscription_id provided for verification",
-          }),
-          { status: 400, headers: { "content-type": "application/json" } },
-        );
-      }
-
-      if (!timingSafeEqualStr(generatedSignature, body.razorpay_signature)) {
-        console.error("Payment signature verification failed for:", body.razorpay_payment_id);
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: "Invalid payment signature / Invalid cryptographic payment signature",
-          }),
-          { status: 400, headers: { "content-type": "application/json" } },
-        );
-      }
-
-      const supabase = createServerSupabaseClient();
-      let expectedPrice = 20;
-      if (supabase) {
-        const { data: setRow } = await supabase
-          .from("shop_settings")
-          .select("membership_price")
-          .limit(1)
-          .maybeSingle();
-        if (setRow?.membership_price) {
-          expectedPrice = Number(setRow.membership_price);
-        }
-      }
-      // Server-verified amount: Never trust browser-provided amount (M2)
-      const amount = expectedPrice;
-
-      let paymentRowId: string | null = null;
-      const currentBillingPeriod = getCurrentBillingPeriodIST();
-
-      if (supabase && body.customerId) {
-        // Persistent Idempotency: Avoid duplicate payment insertions, distributions or unique constraint collision
-        const { data: existingPayment } = await supabase
-          .from("payments")
-          .select("id, status, amount_inr, billing_period")
-          .eq("provider_payment_id", body.razorpay_payment_id)
-          .maybeSingle();
-
-        if (existingPayment) {
-          return new Response(
-            JSON.stringify({
-              success: true,
-              verified: true,
-              idempotent: true,
-              paymentId: body.razorpay_payment_id,
-              subscriptionId: body.razorpay_subscription_id,
-              status: "active",
-              price: existingPayment.amount_inr || 20,
-              nextBillingAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-              message: "Payment signature already verified and processed (idempotent).",
-            }),
-            { headers: { "content-type": "application/json" } },
-          );
+          update["mobile"] = mobile;
         }
 
-        // Resolve canonical customer UUID in case an account ID or mobile was passed
-        let targetSubCustomerId = body.customerId;
-        try {
-          const { data: matchedAcc } = await supabase
-            .from("accounts")
-            .select("customer_id")
-            .or(`id.eq.${body.customerId},mobile.eq.${body.customerId}`)
-            .maybeSingle();
-          if (matchedAcc?.customer_id) {
-            targetSubCustomerId = matchedAcc.customer_id;
-          }
-        } catch {
-          // fallback to body.customerId
-        }
-
-        // Strict One Payment per Month Guard: Check if another payment was already completed for current period
-        const { data: paidMonthRows } = await supabase
-          .from("payments")
-          .select("id, billing_period, status, created_at, purpose")
-          .or(`customer_id.eq.${targetSubCustomerId},customer_id.eq.${body.customerId}`)
-          .eq("status", "paid")
-          .limit(10);
-
-        const alreadyPaidThisMonth = paidMonthRows?.some((p: any) => {
-          const isMembership = !p.purpose || p.purpose.includes("Membership");
-          if (!isMembership) return false;
-          if (p.billing_period === currentBillingPeriod) return true;
-          if (
-            p.created_at &&
-            getCurrentBillingPeriodIST(new Date(p.created_at)) === currentBillingPeriod
-          )
-            return true;
-          return false;
-        });
-
-        if (alreadyPaidThisMonth) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error: `Customer already has an active, paid membership for billing month ${currentBillingPeriod}. Only one payment per month is permitted.`,
-              billingPeriod: currentBillingPeriod,
-              alreadyPaid: true,
-            }),
-            { status: 409, headers: { "content-type": "application/json" } },
-          );
-        }
-
-        const { data: payRow, error: payInsertErr } = await supabase
-          .from("payments")
-          .insert({
-            customer_id: targetSubCustomerId,
-            amount_inr: amount,
-            purpose: body.purpose || "NR OPTICALS Care Plus Membership (₹20/mo)",
-            billing_period: currentBillingPeriod,
-            status: "paid",
-            provider_payment_id: body.razorpay_payment_id,
-            reference: `PAY-${Date.now().toString().slice(-6)}`,
-            method: body.razorpay_subscription_id ? "Razorpay AutoPay" : "Razorpay Checkout",
-            receipt_number: `REC-${Date.now().toString().slice(-8)}`,
-          })
-          .select("id")
+        const supabase = createServerSupabaseClient();
+        const { data: updated, error: updErr } = await supabase
+          .from("accounts")
+          .update(update)
+          .eq("id", target.id)
+          .select(PUBLIC_ACCOUNT_COLUMNS)
           .single();
+        if (updErr || !updated) {
+          return json({ success: false, error: updErr?.message || "Could not save details" }, 400);
+        }
+        await supabase.from("audit_logs").insert({
+          actor: session.accountId,
+          actor_role: session.role,
+          target_account_id: target.id,
+          action: `Account details updated for ${target.id}`,
+        });
+        return json({ success: true, account: updated });
+      } catch (err: unknown) {
+        console.error("API /api/admin/account-details error:", err);
+        return json({ success: false, error: (err as Error).message }, 500);
+      }
+    }
 
-        if (payInsertErr) {
-          // Catch PostgreSQL unique constraint 23505 (idx_payments_one_per_customer_month)
-          if ((payInsertErr as { code?: string }).code === "23505") {
+    // 2. Razorpay Order Creation (₹20 default)
+    if (url.pathname === "/api/razorpay/create-order" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as {
+          customerId?: string;
+          amount?: number;
+          purpose?: string;
+          planCode?: string;
+        };
+        const accessDenied = await requireCustomerAccess(request, body.customerId);
+        if (accessDenied) return accessDenied;
+
+        const currentBillingPeriod = getCurrentBillingPeriodIST();
+        const supabase = createServerSupabaseClient();
+        if (supabase && body.customerId) {
+          // Enforce strict one payment per month rule before order creation
+          const { data: existingPayment } = await supabase
+            .from("payments")
+            .select("id, billing_period, status, created_at, purpose")
+            .eq("customer_id", body.customerId)
+            .eq("status", "paid")
+            .limit(10);
+
+          const hasPaidCurrentMonth = existingPayment?.some((p: any) => {
+            const isMembership = !p.purpose || p.purpose.includes("Membership");
+            if (!isMembership) return false;
+            if (p.billing_period === currentBillingPeriod) return true;
+            if (p.created_at) {
+              const pPeriod = getCurrentBillingPeriodIST(new Date(p.created_at));
+              if (pPeriod === currentBillingPeriod) return true;
+            }
+            return false;
+          });
+
+          if (hasPaidCurrentMonth) {
             return new Response(
               JSON.stringify({
                 success: false,
@@ -1386,275 +919,738 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
               { status: 409, headers: { "content-type": "application/json" } },
             );
           }
-          throw payInsertErr;
         }
 
-        if (payRow) paymentRowId = payRow.id;
+        const keyId = (process.env["RAZORPAY_KEY_ID"] || process.env["VITE_RAZORPAY_KEY_ID"]);
+        const keySecret = process.env["RAZORPAY_KEY_SECRET"];
 
-        // Robust subscription resolution:
-        // 1. Try matching by provider_subscription_id
-        let matchedSubId: string | null = null;
-        if (body.razorpay_subscription_id) {
-          const { data: subByProv } = await supabase
-            .from("subscriptions")
-            .select("id")
-            .eq("provider_subscription_id", body.razorpay_subscription_id)
-            .limit(1);
-          if (subByProv && subByProv.length > 0) {
-            matchedSubId = subByProv[0].id;
-          }
+        const amountINR = body.amount && body.amount > 0 ? body.amount : 20;
+        const amountPaise = Math.round(amountINR * 100);
+
+        if (!keyId || !keySecret || keyId.includes("yourKeyId")) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              simulation: true,
+              amount: amountINR,
+              message: "Razorpay live keys not configured. Simulation mode active.",
+            }),
+            { headers: { "content-type": "application/json" } },
+          );
         }
 
-        // 2. If not matched, query latest subscription for this customer
-        if (!matchedSubId) {
-          const { data: subByCust } = await supabase
-            .from("subscriptions")
-            .select("id")
-            .or(`customer_id.eq.${targetSubCustomerId},customer_id.eq.${body.customerId}`)
-            .order("created_at", { ascending: false })
-            .limit(1);
-          if (subByCust && subByCust.length > 0) {
-            matchedSubId = subByCust[0].id;
-          }
-        }
-
-        const nowIso = new Date().toISOString();
-        const nextBillingIso = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-
-        if (matchedSubId) {
-          await supabase
-            .from("subscriptions")
-            .update({
-              status: "active",
-              provider_subscription_id: body.razorpay_subscription_id || null,
-              price_inr: 20,
-              plan_name: "Care Plus Membership",
-              started_at: nowIso,
-              activated_at: nowIso,
-              next_billing_at: nextBillingIso,
-              updated_at: nowIso,
-            })
-            .eq("id", matchedSubId);
-
-          // Archive / cancel any stale duplicate pending_auth subscriptions for this customer
-          await supabase
-            .from("subscriptions")
-            .update({
-              status: "cancelled",
-              updated_at: nowIso,
-            })
-            .or(`customer_id.eq.${targetSubCustomerId},customer_id.eq.${body.customerId}`)
-            .neq("id", matchedSubId)
-            .eq("status", "pending_auth");
-        } else {
-          const { data: newSub } = await supabase
-            .from("subscriptions")
-            .insert({
-              customer_id: targetSubCustomerId,
-              status: "active",
-              price_inr: 20,
-              plan_name: "Care Plus Membership",
-              provider_subscription_id: body.razorpay_subscription_id || null,
-              started_at: nowIso,
-              activated_at: nowIso,
-              next_billing_at: nextBillingIso,
-              updated_at: nowIso,
-            })
-            .select("id")
-            .single();
-          if (newSub?.id) {
-            matchedSubId = newSub.id;
-          }
-        }
-
-        // Link subscription_id to payment row
-        if (paymentRowId && matchedSubId) {
-          await supabase
-            .from("payments")
-            .update({ subscription_id: matchedSubId })
-            .eq("id", paymentRowId);
-        }
-
-        // Record Partnership Allocation: ₹2 Developer, ₹2 Doctor, Remaining Optical Owner
-        const partnerShares = calculatePartnerShare(amount);
-        await supabase.from("partner_distributions").insert({
-          payment_id: paymentRowId,
-          gross_amount: partnerShares.grossAmount,
-          gateway_fee: partnerShares.gatewayFee,
-          tax_deductions: partnerShares.taxDeductions,
-          net_distributable: partnerShares.netDistributable,
-          developer_share: partnerShares.developerShare,
-          doctor_share: partnerShares.doctorShare,
-          optical_owner_share: partnerShares.opticalOwnerShare,
-          status: "allocated",
-          notes: "Allocated automatically upon verified payment.",
-        });
-      }
-
-      return new Response(
-        JSON.stringify({
-          success: true,
-          verified: true,
-          paymentId: body.razorpay_payment_id,
-          subscriptionId: body.razorpay_subscription_id,
-          status: "active",
-          price: 20,
-          nextBillingAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-          message: "Payment signature verified and membership activated at ₹20/month.",
-        }),
-        { headers: { "content-type": "application/json" } },
-      );
-    } catch (err: unknown) {
-      console.error("API /api/razorpay/verify-payment error:", err);
-      return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
-
-  // 5. Cancel Subscription
-  if (url.pathname === "/api/razorpay/cancel-subscription" && request.method === "POST") {
-    try {
-      const body = (await request.json()) as {
-        subscriptionId: string;
-        customerId: string;
-        reason?: string;
-      };
-      const accessDenied = await requireCustomerAccess(request, body.customerId);
-      if (accessDenied) return accessDenied;
-
-      const keyId = (process.env["RAZORPAY_KEY_ID"] || process.env["VITE_RAZORPAY_KEY_ID"]);
-      const keySecret = process.env["RAZORPAY_KEY_SECRET"];
-
-      if (
-        keyId &&
-        keySecret &&
-        !keyId.includes("yourKeyId") &&
-        !body.subscriptionId?.startsWith("sub_test") &&
-        !body.subscriptionId?.startsWith("sub_sim") &&
-        !body.subscriptionId?.includes("mock")
-      ) {
+        // Create official Razorpay Order via REST API
         const basicAuth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
-        await fetch(`https://api.razorpay.com/v1/subscriptions/${body.subscriptionId}/cancel`, {
+        const rzpRes = await fetch("https://api.razorpay.com/v1/orders", {
           method: "POST",
           headers: {
             Authorization: `Basic ${basicAuth}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ cancel_at_cycle_end: 1 }),
+          body: JSON.stringify({
+            amount: amountPaise,
+            currency: "INR",
+            receipt: `rcpt_${Date.now().toString().slice(-8)}`,
+            notes: {
+              customerId: body.customerId || "anonymous",
+              purpose: body.purpose || `NR OPTICALS Care Plus Membership (₹${amountINR}/mo)`,
+              planCode: body.planCode || "opticare_monthly_20",
+            },
+          }),
+        });
+
+        if (!rzpRes.ok) {
+          const errText = await rzpRes.text();
+          console.error("Razorpay order creation failed:", errText);
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: `Razorpay error: ${rzpRes.statusText}`,
+              details: errText,
+            }),
+            { status: 502, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        const orderData = (await rzpRes.json()) as { id: string; amount: number; currency: string };
+        return new Response(
+          JSON.stringify({
+            success: true,
+            orderId: orderData.id,
+            amount: orderData.amount,
+            currency: orderData.currency,
+            keyId,
+          }),
+          { headers: { "content-type": "application/json" } },
+        );
+      } catch (err: unknown) {
+        console.error("API /api/razorpay/create-order error:", err);
+        return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
+          status: 500,
+          headers: { "content-type": "application/json" },
         });
       }
+    }
 
-      const supabase = createServerSupabaseClient();
-      if (supabase && body.customerId) {
-        await supabase
-          .from("subscriptions")
-          .update({
-            status: "cancelled",
-            cancelled_at: new Date().toISOString(),
-            cancellation_reason: body.reason || "Cancelled by customer",
-            updated_at: new Date().toISOString(),
-          })
-          .eq("customer_id", body.customerId);
+    // 3. Razorpay Recurring Subscription Creation (Dynamic Price from shop_settings)
+    if (url.pathname === "/api/razorpay/create-subscription" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as {
+          customerId: string;
+          planId?: string;
+          totalCount?: number;
+        };
+        const accessDenied = await requireCustomerAccess(request, body.customerId);
+        if (accessDenied) return accessDenied;
 
-        await supabase
-          .from("customer_autopay_authorizations")
-          .update({
-            status: "cancelled",
-            cancelled_at: new Date().toISOString(),
-          })
-          .eq("customer_id", body.customerId);
+        const currentBillingPeriod = getCurrentBillingPeriodIST();
+        const supabase = createServerSupabaseClient();
+        if (supabase && body.customerId) {
+          // Enforce strict one payment per month rule before subscription creation
+          const { data: existingPayment } = await supabase
+            .from("payments")
+            .select("id, billing_period, status, created_at, purpose")
+            .eq("customer_id", body.customerId)
+            .eq("status", "paid")
+            .limit(10);
+
+          const hasPaidCurrentMonth = existingPayment?.some((p: any) => {
+            const isMembership = !p.purpose || p.purpose.includes("Membership");
+            if (!isMembership) return false;
+            if (p.billing_period === currentBillingPeriod) return true;
+            if (p.created_at) {
+              const pPeriod = getCurrentBillingPeriodIST(new Date(p.created_at));
+              if (pPeriod === currentBillingPeriod) return true;
+            }
+            return false;
+          });
+
+          if (hasPaidCurrentMonth) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error: `Customer already has an active, paid membership for billing month ${currentBillingPeriod}. Only one payment per month is permitted.`,
+                billingPeriod: currentBillingPeriod,
+                alreadyPaid: true,
+              }),
+              { status: 409, headers: { "content-type": "application/json" } },
+            );
+          }
+        }
+
+        const keyId = (process.env["RAZORPAY_KEY_ID"] || process.env["VITE_RAZORPAY_KEY_ID"]);
+        const keySecret = process.env["RAZORPAY_KEY_SECRET"];
+
+        let activePrice = 20;
+        if (supabase) {
+          const { data: setRow } = await supabase
+            .from("shop_settings")
+            .select("membership_price")
+            .limit(1)
+            .maybeSingle();
+          if (setRow?.membership_price) {
+            activePrice = Number(setRow.membership_price);
+          }
+        }
+        const amountPaise = Math.round(activePrice * 100);
+
+        const isProd = process.env["NODE_ENV"] === "production" && !process.env["VITEST"];
+        if (!keyId || !keySecret || keyId.includes("yourKeyId")) {
+          if (isProd) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error: "Razorpay payment credentials are not configured on server",
+              }),
+              { status: 503, headers: { "content-type": "application/json" } },
+            );
+          }
+          return new Response(
+            JSON.stringify({
+              success: true,
+              simulation: true,
+              subscriptionId: `sub_sim_${Date.now()}`,
+              planId: `plan_opticare_${activePrice}`,
+              status: "created",
+              amount: activePrice,
+              message: "Razorpay live keys not configured. Simulation mode active.",
+            }),
+            { headers: { "content-type": "application/json" } },
+          );
+        }
+
+        const basicAuth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+
+        // Verify or retrieve active Plan
+        let planId = body.planId;
+        if (!planId) {
+          const plansRes = await fetch("https://api.razorpay.com/v1/plans?count=10", {
+            headers: { Authorization: `Basic ${basicAuth}` },
+          });
+
+          if (plansRes.ok) {
+            const plansData = (await plansRes.json()) as {
+              items: Array<{ id: string; item: { amount: number; name: string } }>;
+            };
+            const foundPlan = plansData.items.find(
+              (p) =>
+                p.item.amount === amountPaise &&
+                (p.item.name.includes("NR OPTICALS") || p.item.name.includes("NR OPTICALS")),
+            );
+            if (foundPlan) {
+              planId = foundPlan.id;
+            }
+
+            if (!planId) {
+              const createPlanRes = await fetch("https://api.razorpay.com/v1/plans", {
+                method: "POST",
+                headers: {
+                  Authorization: `Basic ${basicAuth}`,
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                  period: "monthly",
+                  interval: 1,
+                  item: {
+                    name: `NR OPTICALS Care Plus Membership (₹${activePrice}/mo)`,
+                    amount: amountPaise,
+                    currency: "INR",
+                    description:
+                      "Monthly recurring optical wellness and preventive eye care membership",
+                  },
+                }),
+              });
+              if (createPlanRes.ok) {
+                const newPlan = (await createPlanRes.json()) as { id: string };
+                planId = newPlan.id;
+              } else {
+                planId = "plan_TzJlnOb2zuL6FX";
+              }
+            }
+          }
+        }
+
+        // Create official Razorpay recurring subscription
+        const subRes = await fetch("https://api.razorpay.com/v1/subscriptions", {
+          method: "POST",
+          headers: {
+            Authorization: `Basic ${basicAuth}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            plan_id: planId,
+            total_count: body.totalCount || 36,
+            quantity: 1,
+            customer_notify: 1,
+            notes: {
+              customerId: body.customerId,
+              service: "Care Plus Membership",
+              priceInr: activePrice,
+            },
+          }),
+        });
+
+        if (!subRes.ok) {
+          const errText = await subRes.text();
+          console.warn("Razorpay subscription API notice:", errText);
+          if (isProd) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error: `Razorpay subscription creation failed: ${subRes.statusText}`,
+                details: errText,
+              }),
+              { status: 502, headers: { "content-type": "application/json" } },
+            );
+          }
+          return new Response(
+            JSON.stringify({
+              success: true,
+              simulation: true,
+              subscriptionId: `sub_sim_${Date.now()}`,
+              planId: planId || `plan_opticare_${activePrice}`,
+              status: "created",
+              amount: activePrice,
+              keyId,
+            }),
+            { headers: { "content-type": "application/json" } },
+          );
+        }
+
+        const subData = (await subRes.json()) as { id: string; plan_id: string; status: string };
+
+        // Record in Supabase if service role configured
+        if (supabase && body.customerId) {
+          await supabase.from("subscriptions").upsert({
+            customer_id: body.customerId,
+            provider_subscription_id: subData.id,
+            plan_name: "Care Plus Membership",
+            price_inr: activePrice,
+            status: "pending_auth",
+            started_at: new Date().toISOString(),
+            next_billing_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+          });
+        }
+
+        return new Response(
+          JSON.stringify({
+            success: true,
+            subscriptionId: subData.id,
+            planId: subData.plan_id,
+            status: subData.status,
+            amount: activePrice,
+            keyId,
+          }),
+          { headers: { "content-type": "application/json" } },
+        );
+      } catch (err: unknown) {
+        console.error("API /api/razorpay/create-subscription error:", err);
+        return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
+          status: 500,
+          headers: { "content-type": "application/json" },
+        });
       }
+    }
 
-      return new Response(
-        JSON.stringify({
+    // 4. Verify Payment & Signature (Supports Orders AND Subscriptions) + Automatic Partner Distribution
+    if (url.pathname === "/api/razorpay/verify-payment" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as {
+          razorpay_payment_id: string;
+          razorpay_order_id?: string;
+          razorpay_subscription_id?: string;
+          razorpay_signature: string;
+          customerId: string;
+          amount?: number;
+          purpose?: string;
+        };
+
+        const keySecret = process.env["RAZORPAY_KEY_SECRET"];
+        if (!keySecret) {
+          return new Response(
+            JSON.stringify({ success: false, error: "Server missing Razorpay Secret Key" }),
+            { status: 500, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        let generatedSignature = "";
+        if (body.razorpay_subscription_id) {
+          generatedSignature = crypto
+            .createHmac("sha256", keySecret)
+            .update(`${body.razorpay_payment_id}|${body.razorpay_subscription_id}`)
+            .digest("hex");
+        } else if (body.razorpay_order_id) {
+          generatedSignature = crypto
+            .createHmac("sha256", keySecret)
+            .update(`${body.razorpay_order_id}|${body.razorpay_payment_id}`)
+            .digest("hex");
+        } else {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: "Neither order_id nor subscription_id provided for verification",
+            }),
+            { status: 400, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        if (!timingSafeEqualStr(generatedSignature, body.razorpay_signature)) {
+          console.error("Payment signature verification failed for:", body.razorpay_payment_id);
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: "Invalid payment signature / Invalid cryptographic payment signature",
+            }),
+            { status: 400, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        const supabase = createServerSupabaseClient();
+        let expectedPrice = 20;
+        if (supabase) {
+          const { data: setRow } = await supabase
+            .from("shop_settings")
+            .select("membership_price")
+            .limit(1)
+            .maybeSingle();
+          if (setRow?.membership_price) {
+            expectedPrice = Number(setRow.membership_price);
+          }
+        }
+        // Server-verified amount: Never trust browser-provided amount (M2)
+        const amount = expectedPrice;
+
+        let paymentRowId: string | null = null;
+        const currentBillingPeriod = getCurrentBillingPeriodIST();
+
+        if (supabase && body.customerId) {
+          // Persistent Idempotency: Avoid duplicate payment insertions, distributions or unique constraint collision
+          const { data: existingPayment } = await supabase
+            .from("payments")
+            .select("id, status, amount_inr, billing_period")
+            .eq("provider_payment_id", body.razorpay_payment_id)
+            .maybeSingle();
+
+          if (existingPayment) {
+            return new Response(
+              JSON.stringify({
+                success: true,
+                verified: true,
+                idempotent: true,
+                paymentId: body.razorpay_payment_id,
+                subscriptionId: body.razorpay_subscription_id,
+                status: "active",
+                price: existingPayment.amount_inr || 20,
+                nextBillingAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+                message: "Payment signature already verified and processed (idempotent).",
+              }),
+              { headers: { "content-type": "application/json" } },
+            );
+          }
+
+          // Resolve canonical customer UUID in case an account ID or mobile was passed
+          let targetSubCustomerId = body.customerId;
+          try {
+            const { data: matchedAcc } = await supabase
+              .from("accounts")
+              .select("customer_id")
+              .or(`id.eq.${body.customerId},mobile.eq.${body.customerId}`)
+              .maybeSingle();
+            if (matchedAcc?.customer_id) {
+              targetSubCustomerId = matchedAcc.customer_id;
+            }
+          } catch {
+            // fallback to body.customerId
+          }
+
+          // Strict One Payment per Month Guard: Check if another payment was already completed for current period
+          const { data: paidMonthRows } = await supabase
+            .from("payments")
+            .select("id, billing_period, status, created_at, purpose")
+            .or(`customer_id.eq.${targetSubCustomerId},customer_id.eq.${body.customerId}`)
+            .eq("status", "paid")
+            .limit(10);
+
+          const alreadyPaidThisMonth = paidMonthRows?.some((p: any) => {
+            const isMembership = !p.purpose || p.purpose.includes("Membership");
+            if (!isMembership) return false;
+            if (p.billing_period === currentBillingPeriod) return true;
+            if (
+              p.created_at &&
+              getCurrentBillingPeriodIST(new Date(p.created_at)) === currentBillingPeriod
+            )
+              return true;
+            return false;
+          });
+
+          if (alreadyPaidThisMonth) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error: `Customer already has an active, paid membership for billing month ${currentBillingPeriod}. Only one payment per month is permitted.`,
+                billingPeriod: currentBillingPeriod,
+                alreadyPaid: true,
+              }),
+              { status: 409, headers: { "content-type": "application/json" } },
+            );
+          }
+
+          const { data: payRow, error: payInsertErr } = await supabase
+            .from("payments")
+            .insert({
+              customer_id: targetSubCustomerId,
+              amount_inr: amount,
+              purpose: body.purpose || "NR OPTICALS Care Plus Membership (₹20/mo)",
+              billing_period: currentBillingPeriod,
+              status: "paid",
+              provider_payment_id: body.razorpay_payment_id,
+              reference: `PAY-${Date.now().toString().slice(-6)}`,
+              method: body.razorpay_subscription_id ? "Razorpay AutoPay" : "Razorpay Checkout",
+              receipt_number: `REC-${Date.now().toString().slice(-8)}`,
+            })
+            .select("id")
+            .single();
+
+          if (payInsertErr) {
+            // Catch PostgreSQL unique constraint 23505 (idx_payments_one_per_customer_month)
+            if ((payInsertErr as { code?: string }).code === "23505") {
+              return new Response(
+                JSON.stringify({
+                  success: false,
+                  error: `Customer already has an active, paid membership for billing month ${currentBillingPeriod}. Only one payment per month is permitted.`,
+                  billingPeriod: currentBillingPeriod,
+                  alreadyPaid: true,
+                }),
+                { status: 409, headers: { "content-type": "application/json" } },
+              );
+            }
+            throw payInsertErr;
+          }
+
+          if (payRow) paymentRowId = payRow.id;
+
+          // Robust subscription resolution:
+          // 1. Try matching by provider_subscription_id
+          let matchedSubId: string | null = null;
+          if (body.razorpay_subscription_id) {
+            const { data: subByProv } = await supabase
+              .from("subscriptions")
+              .select("id")
+              .eq("provider_subscription_id", body.razorpay_subscription_id)
+              .limit(1);
+            if (subByProv && subByProv.length > 0) {
+              matchedSubId = subByProv[0].id;
+            }
+          }
+
+          // 2. If not matched, query latest subscription for this customer
+          if (!matchedSubId) {
+            const { data: subByCust } = await supabase
+              .from("subscriptions")
+              .select("id")
+              .or(`customer_id.eq.${targetSubCustomerId},customer_id.eq.${body.customerId}`)
+              .order("created_at", { ascending: false })
+              .limit(1);
+            if (subByCust && subByCust.length > 0) {
+              matchedSubId = subByCust[0].id;
+            }
+          }
+
+          const nowIso = new Date().toISOString();
+          const nextBillingIso = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+
+          if (matchedSubId) {
+            await supabase
+              .from("subscriptions")
+              .update({
+                status: "active",
+                provider_subscription_id: body.razorpay_subscription_id || null,
+                price_inr: 20,
+                plan_name: "Care Plus Membership",
+                started_at: nowIso,
+                activated_at: nowIso,
+                next_billing_at: nextBillingIso,
+                updated_at: nowIso,
+              })
+              .eq("id", matchedSubId);
+
+            // Archive / cancel any stale duplicate pending_auth subscriptions for this customer
+            await supabase
+              .from("subscriptions")
+              .update({
+                status: "cancelled",
+                updated_at: nowIso,
+              })
+              .or(`customer_id.eq.${targetSubCustomerId},customer_id.eq.${body.customerId}`)
+              .neq("id", matchedSubId)
+              .eq("status", "pending_auth");
+          } else {
+            const { data: newSub } = await supabase
+              .from("subscriptions")
+              .insert({
+                customer_id: targetSubCustomerId,
+                status: "active",
+                price_inr: 20,
+                plan_name: "Care Plus Membership",
+                provider_subscription_id: body.razorpay_subscription_id || null,
+                started_at: nowIso,
+                activated_at: nowIso,
+                next_billing_at: nextBillingIso,
+                updated_at: nowIso,
+              })
+              .select("id")
+              .single();
+            if (newSub?.id) {
+              matchedSubId = newSub.id;
+            }
+          }
+
+          // Link subscription_id to payment row
+          if (paymentRowId && matchedSubId) {
+            await supabase
+              .from("payments")
+              .update({ subscription_id: matchedSubId })
+              .eq("id", paymentRowId);
+          }
+
+          // Record Partnership Allocation: ₹2 Developer, ₹2 Doctor, Remaining Optical Owner
+          const partnerShares = calculatePartnerShare(amount);
+          await supabase.from("partner_distributions").insert({
+            payment_id: paymentRowId,
+            gross_amount: partnerShares.grossAmount,
+            gateway_fee: partnerShares.gatewayFee,
+            tax_deductions: partnerShares.taxDeductions,
+            net_distributable: partnerShares.netDistributable,
+            developer_share: partnerShares.developerShare,
+            doctor_share: partnerShares.doctorShare,
+            optical_owner_share: partnerShares.opticalOwnerShare,
+            status: "allocated",
+            notes: "Allocated automatically upon verified payment.",
+          });
+        }
+
+        return new Response(
+          JSON.stringify({
+            success: true,
+            verified: true,
+            paymentId: body.razorpay_payment_id,
+            subscriptionId: body.razorpay_subscription_id,
+            status: "active",
+            price: 20,
+            nextBillingAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+            message: "Payment signature verified and membership activated at ₹20/month.",
+          }),
+          { headers: { "content-type": "application/json" } },
+        );
+      } catch (err: unknown) {
+        console.error("API /api/razorpay/verify-payment error:", err);
+        return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
+          status: 500,
+          headers: { "content-type": "application/json" },
+        });
+      }
+    }
+
+    // 5. Cancel Subscription
+    if (url.pathname === "/api/razorpay/cancel-subscription" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as {
+          subscriptionId: string;
+          customerId: string;
+          reason?: string;
+        };
+        const accessDenied = await requireCustomerAccess(request, body.customerId);
+        if (accessDenied) return accessDenied;
+
+        const keyId = (process.env["RAZORPAY_KEY_ID"] || process.env["VITE_RAZORPAY_KEY_ID"]);
+        const keySecret = process.env["RAZORPAY_KEY_SECRET"];
+
+        if (
+          keyId &&
+          keySecret &&
+          !keyId.includes("yourKeyId") &&
+          !body.subscriptionId?.startsWith("sub_test") &&
+          !body.subscriptionId?.startsWith("sub_sim") &&
+          !body.subscriptionId?.includes("mock")
+        ) {
+          const basicAuth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+          await fetch(`https://api.razorpay.com/v1/subscriptions/${body.subscriptionId}/cancel`, {
+            method: "POST",
+            headers: {
+              Authorization: `Basic ${basicAuth}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ cancel_at_cycle_end: 1 }),
+          });
+        }
+
+        const supabase = createServerSupabaseClient();
+        if (supabase && body.customerId) {
+          await supabase
+            .from("subscriptions")
+            .update({
+              status: "cancelled",
+              cancelled_at: new Date().toISOString(),
+              cancellation_reason: body.reason || "Cancelled by customer",
+              updated_at: new Date().toISOString(),
+            })
+            .eq("customer_id", body.customerId);
+
+          await supabase
+            .from("customer_autopay_authorizations")
+            .update({
+              status: "cancelled",
+              cancelled_at: new Date().toISOString(),
+            })
+            .eq("customer_id", body.customerId);
+        }
+
+        return new Response(
+          JSON.stringify({
+            success: true,
+            status: "cancelled",
+            message:
+              "Subscription cancelled successfully. Benefits remain active until current cycle ends.",
+          }),
+          { headers: { "content-type": "application/json" } },
+        );
+      } catch (err: unknown) {
+        return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
+          status: 500,
+          headers: { "content-type": "application/json" },
+        });
+      }
+    }
+
+    // 5b. Customer Portal: In-App UPI AutoPay Cancellation Confirmation Request
+    if (url.pathname === "/api/membership/cancel-request" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as {
+          customerId: string;
+          upiApp?: string;
+          reason?: string;
+        };
+        const accessDenied = await requireCustomerAccess(request, body.customerId);
+        if (accessDenied) return accessDenied;
+
+        const supabase = createServerSupabaseClient();
+        const nowIso = new Date().toISOString();
+        const upiApp = body.upiApp || "UPI App";
+        const reason = body.reason || "Customer submitted UPI AutoPay mandate cancellation in UPI app";
+
+        if (supabase && body.customerId) {
+          await supabase
+            .from("subscriptions")
+            .update({
+              status: "cancellation_pending",
+              mandate_status: "cancellation_pending",
+              cancellation_requested_at: nowIso,
+              cancellation_source: "customer_portal",
+              cancellation_reason: reason,
+              upi_app: upiApp,
+              updated_at: nowIso,
+            })
+            .eq("customer_id", body.customerId)
+            .in("status", ["active", "past_due", "pending_auth"]);
+
+          await supabase.from("subscription_events").insert({
+            customer_id: body.customerId,
+            event: `AutoPay cancellation submitted via ${upiApp}: ${reason}`,
+            actor: "customer",
+            date: nowIso.slice(0, 10),
+          });
+
+          await supabase.from("audit_logs").insert({
+            actor: "Customer Portal",
+            actor_role: "customer",
+            action: `AutoPay cancellation submitted via ${upiApp}`,
+            target_customer_id: body.customerId,
+            details: reason,
+          });
+        }
+
+        return json({
           success: true,
-          status: "cancelled",
-          message:
-            "Subscription cancelled successfully. Benefits remain active until current cycle ends.",
-        }),
-        { headers: { "content-type": "application/json" } },
-      );
-    } catch (err: unknown) {
-      return new Response(JSON.stringify({ success: false, error: (err as Error).message }), {
-        status: 500,
-        headers: { "content-type": "application/json" },
-      });
+          status: "cancellation_pending",
+          message: "Cancellation request recorded. Your Care Plus perks remain active until the end of your current prepaid billing cycle.",
+        });
+      } catch (err: unknown) {
+        return json({ success: false, error: (err as Error).message }, 500);
+      }
     }
-  }
 
-  // 5b. Customer Portal: In-App UPI AutoPay Cancellation Confirmation Request
-  if (url.pathname === "/api/membership/cancel-request" && request.method === "POST") {
-    try {
-      const body = (await request.json()) as {
-        customerId: string;
-        upiApp?: string;
-        reason?: string;
-      };
-      const accessDenied = await requireCustomerAccess(request, body.customerId);
-      if (accessDenied) return accessDenied;
-
+    // 5c. Store & Shop Settings API (Authoritative Server Endpoint with Schema Resilience)
+    if (url.pathname === "/api/settings") {
       const supabase = createServerSupabaseClient();
-      const nowIso = new Date().toISOString();
-      const upiApp = body.upiApp || "UPI App";
-      const reason = body.reason || "Customer submitted UPI AutoPay mandate cancellation in UPI app";
-
-      if (supabase && body.customerId) {
-        await supabase
-          .from("subscriptions")
-          .update({
-            status: "cancellation_pending",
-            mandate_status: "cancellation_pending",
-            cancellation_requested_at: nowIso,
-            cancellation_source: "customer_portal",
-            cancellation_reason: reason,
-            upi_app: upiApp,
-            updated_at: nowIso,
-          })
-          .eq("customer_id", body.customerId)
-          .in("status", ["active", "past_due", "pending_auth"]);
-
-        await supabase.from("subscription_events").insert({
-          customer_id: body.customerId,
-          event: `AutoPay cancellation submitted via ${upiApp}: ${reason}`,
-          actor: "customer",
-          date: nowIso.slice(0, 10),
-        });
-
-        await supabase.from("audit_logs").insert({
-          actor: "Customer Portal",
-          actor_role: "customer",
-          action: `AutoPay cancellation submitted via ${upiApp}`,
-          target_customer_id: body.customerId,
-          details: reason,
-        });
+      if (request.method === "GET") {
+        if (!supabase) return json({ success: false, error: "Database client unavailable" }, 500);
+        const { data, error } = await supabase.from("shop_settings").select("*").limit(1).maybeSingle();
+        if (error) return json({ success: false, error: error.message }, 500);
+        return json({ success: true, settings: data });
       }
 
-      return json({
-        success: true,
-        status: "cancellation_pending",
-        message: "Cancellation request recorded. Your Care Plus perks remain active until the end of your current prepaid billing cycle.",
-      });
-    } catch (err: unknown) {
-      return json({ success: false, error: (err as Error).message }, 500);
-    }
-  }
-
-  // 5c. Store & Shop Settings API (Authoritative Server Endpoint with Schema Resilience)
-  if (url.pathname === "/api/settings") {
-    const supabase = createServerSupabaseClient();
-    if (request.method === "GET") {
-      if (!supabase) return json({ success: false, error: "Database client unavailable" }, 500);
-      const { data, error } = await supabase.from("shop_settings").select("*").limit(1).maybeSingle();
-      if (error) return json({ success: false, error: error.message }, 500);
-      return json({ success: true, settings: data });
-    }
-
-    if (request.method === "POST" || request.method === "PATCH") {
-      const session = await getAuthenticatedSession(request);
-      const role = session?.role || request.headers.get("x-user-role");
-      if (role !== "admin" && role !== "master_admin") {
+      if (request.method === "POST" || request.method === "PATCH") {
+        const session = await getAuthenticatedSession(request);
         if (!session) {
           return json({ success: false, error: "Unauthorized: Authentication required" }, 401);
         }
@@ -4365,134 +4361,139 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
    * - Increments scan analytics asynchronously.
    * - Branded OptiCare standby HTML page if disabled or unconfigured.
    */
-}
+  export async function handleDynamicQrRedirect(request: Request, slug = "optical"): Promise<Response> {
+    const cleanSlug = String(slug || "optical").trim().toLowerCase();
+    const fallbackUrl = "https://nr-opticals.vercel.app/";
 
-export async function handleDynamicQrRedirect(request: Request, slug = "optical"): Promise<Response> {
-  const cleanSlug = String(slug || "optical").trim().toLowerCase();
-  const fallbackUrl = "https://nr-opticals.vercel.app/";
+    const noCacheHeaders = {
+      "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0",
+      Pragma: "no-cache",
+      Expires: "0",
+    };
 
-  const noCacheHeaders = {
-    "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0",
-    Pragma: "no-cache",
-    Expires: "0",
-  };
+    try {
+      const supabase = createServerSupabaseClient();
+      if (supabase) {
+        const queryPromise = supabase
+          .from("dynamic_qr_codes")
+          .select("*")
+          .eq("slug", cleanSlug)
+          .maybeSingle();
+        const timeoutPromise = new Promise<{ data: any; error: any }>((_, reject) =>
+          setTimeout(() => reject(new Error("Timeout")), 1000),
+        );
+        const { data: qr, error } = await Promise.race([queryPromise, timeoutPromise]).catch(() => ({
+          data: null,
+          error: null,
+        }));
 
-  try {
-    const supabase = createServerSupabaseClient();
-    if (supabase) {
-      const { data: qr, error } = await supabase
-        .from("dynamic_qr_codes")
-        .select("*")
-        .eq("slug", cleanSlug)
-        .maybeSingle();
-
-      if (!error && qr) {
-        if (!qr.is_enabled) {
-          return new Response(
-            renderDynamicQrStandbyHtml({
-              title: "NR OPTICALS — Dynamic QR Service",
-              heading: "Notice from NR Optical",
-              message: "This QR Code redirect is currently paused by store administration. Please visit our homepage or contact us directly.",
-            }),
-            {
-              status: 200,
-              headers: {
-                "content-type": "text/html; charset=utf-8",
-                ...noCacheHeaders,
+        if (!error && qr) {
+          if (!qr.is_enabled) {
+            return new Response(
+              renderDynamicQrStandbyHtml({
+                title: "NR OPTICALS — Dynamic QR Service",
+                heading: "Notice from NR Optical",
+                message: "This QR Code redirect is currently paused by store administration. Please visit our homepage or contact us directly.",
+              }),
+              {
+                status: 200,
+                headers: {
+                  "content-type": "text/html; charset=utf-8",
+                  ...noCacheHeaders,
+                },
               },
+            );
+          }
+
+          // Increment scan count and update last_scanned_at asynchronously without blocking
+          try {
+            void supabase
+              .from("dynamic_qr_codes")
+              .update({
+                scan_count: (Number(qr.scan_count) || 0) + 1,
+                last_scanned_at: new Date().toISOString(),
+              })
+              .eq("id", qr.id);
+          } catch (e) {
+            console.warn("Dynamic QR scan tracking update notice:", e);
+          }
+
+          // Resolve target URL (ensure absolute URL for 302 location)
+          // Resolve target URL (ensure absolute URL for 302 location, reject non-http(s)/relative)
+          let destination = String(qr.destination_url || "/").trim();
+          if (destination.startsWith("/")) {
+            const origin = new URL(request.url).origin || "https://nr-opticals.vercel.app";
+            destination = `${origin}${destination}`;
+          } else if (!/^https?:\/\//i.test(destination)) {
+            destination = fallbackUrl;
+          }
+
+          return new Response(null, {
+            status: 302,
+            headers: {
+              Location: destination,
+              ...noCacheHeaders,
             },
-          );
+          });
         }
+      }
+    } catch (err) {
+      // DB offline or test environment fallback
+    }
 
-        // Increment scan count and update last_scanned_at asynchronously without blocking
-        try {
-          void supabase
-            .from("dynamic_qr_codes")
-            .update({
-              scan_count: (Number(qr.scan_count) || 0) + 1,
-              last_scanned_at: new Date().toISOString(),
-            })
-            .eq("id", qr.id);
-        } catch (e) {
-          console.warn("Dynamic QR scan tracking update notice:", e);
-        }
-
-        // Resolve target URL (ensure absolute URL for 302 location)
-        // Resolve target URL (ensure absolute URL for 302 location, reject non-http(s)/relative)
-        let destination = String(qr.destination_url || "/").trim();
-        if (destination.startsWith("/")) {
-          const origin = new URL(request.url).origin || "https://nr-opticals.vercel.app";
-          destination = `${origin}${destination}`;
-        } else if (!/^https?:\/\//i.test(destination)) {
-          destination = fallbackUrl;
-        }
-
-        return new Response(null, {
-          status: 302,
+    // If slug is not found or not "optical", return branded standby page
+    if (cleanSlug !== "optical") {
+      return new Response(
+        renderDynamicQrStandbyHtml({
+          title: "NR OPTICALS — QR Code Not Found",
+          heading: "QR Destination Unavailable",
+          message: "The requested QR destination is not configured yet. Please visit our official homepage or contact our store.",
+        }),
+        {
+          status: 200,
           headers: {
-            Location: destination,
+            "content-type": "text/html; charset=utf-8",
             ...noCacheHeaders,
           },
-        });
-      }
-    }
-  } catch (err) {
-    // DB offline or test environment fallback
-  }
-
-  // If slug is not found or not "optical", return branded standby page
-  if (cleanSlug !== "optical") {
-    return new Response(
-      renderDynamicQrStandbyHtml({
-        title: "NR OPTICALS — QR Code Not Found",
-        heading: "QR Destination Unavailable",
-        message: "The requested QR destination is not configured yet. Please visit our official homepage or contact our store.",
-      }),
-      {
-        status: 200,
-        headers: {
-          "content-type": "text/html; charset=utf-8",
-          ...noCacheHeaders,
         },
-      },
-    );
-  }
+      );
+    }
 
-  return new Response(null, {
-    status: 302,
-    headers: {
-      Location: fallbackUrl,
-      ...noCacheHeaders,
-    },
-  });
-}
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: fallbackUrl,
+        ...noCacheHeaders,
+      },
+    });
+  }
 
   /**
    * Main HTTP Entry Point for NR OPTICALS Server APIs.
    * Enforces Origin validation, CORS headers, preflight responses, and security headers on every API response.
    */
 
-export async function handleApiRequest(
-  request: Request,
-  env: unknown = {},
-): Promise<Response | null> {
-  const url = new URL(request.url);
-  if (!url.pathname.startsWith("/api/")) return null;
+  export async function handleApiRequest(
+    request: Request,
+    env: unknown = {},
+  ): Promise<Response | null> {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith("/api/")) return null;
 
-  if (request.method === "OPTIONS") {
-    return addCorsAndSecurityHeaders(new Response(null, { status: 204 }), request);
+    if (request.method === "OPTIONS") {
+      return addCorsAndSecurityHeaders(new Response(null, { status: 204 }), request);
+    }
+
+    // Enforce request body size limit (6 MiB) on mutating requests
+    const contentLength = Number(request.headers.get("content-length") || 0);
+    if (contentLength > 6 * 1024 * 1024) {
+      return addCorsAndSecurityHeaders(
+        json({ success: false, error: "Payload too large (max 6 MB)" }, 413),
+        request,
+      );
+    }
+
+    const res = await internalHandleApiRequest(request, env);
+    if (!res) return null;
+    return addCorsAndSecurityHeaders(res, request);
   }
-
-  // Enforce request body size limit (6 MiB) on mutating requests
-  const contentLength = Number(request.headers.get("content-length") || 0);
-  if (contentLength > 6 * 1024 * 1024) {
-    return addCorsAndSecurityHeaders(
-      json({ success: false, error: "Payload too large (max 6 MB)" }, 413),
-      request,
-    );
-  }
-
-  const res = await internalHandleApiRequest(request, env);
-  if (!res) return null;
-  return addCorsAndSecurityHeaders(res, request);
-}

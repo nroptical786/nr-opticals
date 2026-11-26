@@ -152,36 +152,128 @@ export interface PinSession {
   expires_at: number | null;
 }
 
+  export type AuthAttemptResult =
+  | { success: true; session: PinSession }
+    | { success: false; reason: "invalid_credentials" }
+    | { success: false; reason: "service_error"; message: string };
+
+  /**
+   * Robust authentication handler:
+   * - Checks Cloud auth with standardized pinToPassword(pin).
+   * - Backward-compatible fallback for accounts initialized with raw PIN.
+   * - Distinguishes between genuine credential failures and network/service errors.
+   */
+  export async function authenticateAccountWithPin(
+    account: AccountRow,
+    pin: string,
+): Promise < AuthAttemptResult > {
+    let userId = account.auth_user_id;
+
+    // One-time bootstrap: accounts provisioned with a temporary PIN hash
+    if(!userId) {
+      if (!account.pin_hash || !account.salt) {
+        return { success: false, reason: "invalid_credentials" };
+      }
+      const ok = await verifyLegacyPinHash(pin, account.salt, account.pin_hash);
+      if (!ok) return { success: false, reason: "invalid_credentials" };
+      try {
+        userId = await provisionAuthUser(account, pin);
+      } catch (err: unknown) {
+        return {
+          success: false,
+          reason: "service_error",
+          message: (err as Error)?.message || "Failed to provision user session",
+        };
+      }
+    }
+
+  const admin = getAdminClient();
+  let userRes;
+  try {
+    userRes = await admin.auth.admin.getUserById(userId);
+  } catch (err: unknown) {
+    return {
+      success: false,
+      reason: "service_error",
+      message: (err as Error)?.message || "Auth service unreachable",
+    };
+  }
+
+  if (userRes.error) {
+    return { success: false, reason: "service_error", message: userRes.error.message };
+  }
+  const email = userRes.data?.user?.email;
+  if (!email) {
+    return { success: false, reason: "service_error", message: "User account email not found" };
+  }
+
+  const authClient = createPublicAuthClient();
+  let signInRes;
+  try {
+    signInRes = await authClient.auth.signInWithPassword({
+      email,
+      password: pinToPassword(pin),
+    });
+  } catch (err: unknown) {
+    return {
+      success: false,
+      reason: "service_error",
+      message: (err as Error)?.message || "Network error communicating with authentication service",
+    };
+  }
+
+  // Backward-compatibility fallback: if password was stored as raw PIN, test and auto-migrate
+  if (
+    signInRes.error &&
+    /invalid login credentials|invalid credentials/i.test(signInRes.error.message)
+  ) {
+    try {
+      const rawRes = await authClient.auth.signInWithPassword({
+        email,
+        password: pin.trim(),
+      });
+      if (!rawRes.error && rawRes.data.session) {
+        signInRes = rawRes;
+        // Seamlessly upgrade legacy password to standard hashed derivation
+        void admin.auth.admin
+          .updateUserById(userId, {
+            password: pinToPassword(pin),
+          })
+          .catch((err) => console.warn("Notice: could not auto-upgrade legacy PIN password:", err));
+      }
+    } catch {
+      // Ignore fallback error, keep original signInRes
+    }
+  }
+
+  if (signInRes.error) {
+    if (/invalid login credentials|invalid credentials|user not found/i.test(signInRes.error.message)) {
+      return { success: false, reason: "invalid_credentials" };
+    }
+    return { success: false, reason: "service_error", message: signInRes.error.message };
+  }
+
+  if (!signInRes.data?.session) {
+    return { success: false, reason: "invalid_credentials" };
+  }
+
+  return {
+    success: true,
+    session: {
+      access_token: signInRes.data.session.access_token,
+      refresh_token: signInRes.data.session.refresh_token,
+      expires_at: signInRes.data.session.expires_at ?? null,
+    },
+  };
+}
+
 /** Check a PIN against Cloud auth and return a fresh session, or null when the PIN is wrong. */
 export async function signInAccountWithPin(
   account: AccountRow,
   pin: string,
 ): Promise<PinSession | null> {
-  let userId = account.auth_user_id;
-
-  // One-time bootstrap: accounts provisioned with a temporary PIN hash (e.g. the first Master
-  // Admin) get their Cloud sign-in created on first successful use; the hash is then erased.
-  if (!userId) {
-    if (!account.pin_hash || !account.salt) return null;
-    const ok = await verifyLegacyPinHash(pin, account.salt, account.pin_hash);
-    if (!ok) return null;
-    userId = await provisionAuthUser(account, pin);
-  }
-
-  const { data: userRes, error: userErr } = await getAdminClient().auth.admin.getUserById(userId);
-  const email = userRes?.user?.email;
-  if (userErr || !email) return null;
-
-  const { data, error } = await createPublicAuthClient().auth.signInWithPassword({
-    email,
-    password: pinToPassword(pin),
-  });
-  if (error || !data.session) return null;
-  return {
-    access_token: data.session.access_token,
-    refresh_token: data.session.refresh_token,
-    expires_at: data.session.expires_at ?? null,
-  };
+  const result = await authenticateAccountWithPin(account, pin);
+  return result.success ? result.session : null;
 }
 
 /** Find an account by its ID or 10-digit mobile number. */
@@ -190,10 +282,12 @@ export async function findAccount(identifier: string): Promise<AccountRow | null
   const cleanId = identifier.trim().toLowerCase();
   const digits = identifier.replace(/\D/g, "");
   if (digits.length >= 10) {
+    const tenDigits = digits.slice(-10);
     const { data } = await admin
       .from("accounts")
       .select("*")
-      .eq("mobile", digits.slice(-10))
+      .or(`mobile.eq.${tenDigits},mobile.eq.+91${tenDigits},mobile.eq.91${tenDigits},mobile.eq.0${tenDigits}`)
+      .limit(1)
       .maybeSingle();
     if (data) return data as AccountRow;
   }
