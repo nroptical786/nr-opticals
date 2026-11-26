@@ -554,7 +554,7 @@ export function AdminCustomers() {
   const [selectedQrCustomer, setSelectedQrCustomer] = useState<Customer | null>(null);
 
   const customers = s.customers.filter((c) => {
-    const textMatch = `${c.name} ${c.email} ${c.phone} ${c.city}`
+    const textMatch = `${c.name} ${c.phone} ${c.city}`
       .toLowerCase()
       .includes(search.toLowerCase());
     const sub = s.subscriptions.find((v) => v.customerId === c.id);
@@ -588,7 +588,7 @@ export function AdminCustomers() {
           <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
           <Input
             aria-label="Search customers"
-            placeholder="Search by customer name, phone, email, or city…"
+            placeholder="Search by customer name, phone, or city…"
             className="pl-9"
             value={search}
             onChange={(e) => setSearch(e.target.value)}

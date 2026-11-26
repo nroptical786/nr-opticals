@@ -21,7 +21,6 @@ export function ProfileForm({
     name: customer?.name ?? "",
     phone: customer?.phone ?? "",
     age: customer?.age !== undefined && customer?.age !== null ? String(customer.age) : "",
-    email: customer?.email ?? "",
     address: customer?.address ?? customer?.city ?? "",
     notes: customer?.notes ?? "",
   });
@@ -44,7 +43,6 @@ export function ProfileForm({
           name: f.name.trim(),
           phone: f.phone.trim(),
           age: parsedAge,
-          email: f.email.trim() || undefined,
           address: f.address.trim(),
           city: f.address.trim().split(",").pop()?.trim() || "Hyderabad",
           notes: f.notes.trim() || undefined,
@@ -107,14 +105,6 @@ export function ProfileForm({
         value={f.address}
         onChange={(v) => setF({ ...f, address: v })}
         placeholder="e.g. H.No 8-247, Mustafa Shaheen Nagar, Pahadi Shareef Road, Hyderabad"
-      />
-      <Field
-        label="Email address (Optional)"
-        name="email"
-        type="email"
-        value={f.email}
-        onChange={(v) => setF({ ...f, email: v })}
-        placeholder="customer@example.com (optional)"
       />
       {s.role === "admin" && (
         <div className="space-y-1.5">

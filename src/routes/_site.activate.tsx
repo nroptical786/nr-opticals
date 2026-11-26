@@ -640,18 +640,6 @@ function ActivatePage() {
                 />
                 <span>SMS Reminders</span>
               </label>
-
-              <label className="flex items-center gap-2 rounded-xl border border-border/70 p-2.5 text-xs cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={marketingConsents.email}
-                  onChange={(e) =>
-                    setMarketingConsents({ ...marketingConsents, email: e.target.checked })
-                  }
-                  className="size-3.5 rounded accent-primary"
-                />
-                <span>Email Tips</span>
-              </label>
             </div>
           </div>
 

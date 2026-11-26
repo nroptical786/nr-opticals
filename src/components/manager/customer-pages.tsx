@@ -1091,7 +1091,7 @@ export function CustomerProfile() {
     ["Age", r.customer.age !== undefined && r.customer.age !== null ? `${r.customer.age} years` : "Not provided"],
     ...(r.customer.email && !r.customer.email.endsWith("@opticare.local")
       ? [["Email Address", r.customer.email]]
-      : [["Email Address", "Not provided"]]),
+      : []),
     ["Residential / Contact Address", r.customer.address || r.customer.city || "Hyderabad"],
     ["Account Created", formatDate(r.customer.joinedAt)],
     [
@@ -1133,12 +1133,14 @@ export function CustomerProfile() {
             <span className="text-muted-foreground">Phone Number</span>
             <span className="font-semibold text-foreground">{r.customer.phone}</span>
           </div>
-          <div className="flex items-center justify-between p-4 text-xs">
-            <span className="text-muted-foreground">Email Address</span>
-            <span className="font-semibold text-foreground truncate max-w-[190px]">
-              {r.customer.email && !r.customer.email.endsWith("@opticare.local") ? r.customer.email : "Not provided"}
-            </span>
-          </div>
+          {r.customer.email && !r.customer.email.endsWith("@opticare.local") && (
+            <div className="flex items-center justify-between p-4 text-xs">
+              <span className="text-muted-foreground">Email Address</span>
+              <span className="font-semibold text-foreground truncate max-w-[190px]">
+                {r.customer.email}
+              </span>
+            </div>
+          )}
           <div className="flex items-center justify-between p-4 text-xs">
             <span className="text-muted-foreground">Address</span>
             <span className="font-medium text-foreground text-right max-w-[200px] break-words">
@@ -1347,19 +1349,6 @@ export function CustomerPrivacyConsent({ customerId }: { customerId: string }) {
                 onChange={(e) => {
                   setChannels({ ...channels, sms: e.target.checked });
                   toast.success(`SMS reminders ${e.target.checked ? "enabled" : "disabled"}`);
-                }}
-                className="size-4 accent-primary rounded"
-              />
-            </label>
-
-            <label className="flex items-center justify-between rounded-xl border border-border p-3 cursor-pointer">
-              <span>Email Tips & Offers</span>
-              <input
-                type="checkbox"
-                checked={channels.email}
-                onChange={(e) => {
-                  setChannels({ ...channels, email: e.target.checked });
-                  toast.success(`Email notices ${e.target.checked ? "enabled" : "disabled"}`);
                 }}
                 className="size-4 accent-primary rounded"
               />
