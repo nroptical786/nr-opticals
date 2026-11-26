@@ -25,28 +25,28 @@ try {
 }
 
 // Fallback for SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY if not already set
-if (!process.env["SUPABASE_URL"] && process.env["VITE_SUPABASE_URL"]) {
-  process.env["SUPABASE_URL"] = process.env["VITE_SUPABASE_URL"];
-}
-if (!process.env["SUPABASE_SERVICE_ROLE_KEY"]) {
-  process.env["SUPABASE_SERVICE_ROLE_KEY"] = "test_service_role_key";
-}
+  if (!process.env["SUPABASE_URL"] && process.env["VITE_SUPABASE_URL"]) {
+    process.env["SUPABASE_URL"] = process.env["VITE_SUPABASE_URL"];
+  }
+    if (!process.env["SUPABASE_SERVICE_ROLE_KEY"]) {
+      process.env["SUPABASE_SERVICE_ROLE_KEY"] = "test_service_role_key";
+    }
 
-Object.defineProperty(window, "scrollTo", {
-  writable: true,
-  value: () => {},
-});
+    Object.defineProperty(window, "scrollTo", {
+      writable: true,
+      value: () => { },
+    });
 
-Object.defineProperty(window, "matchMedia", {
-  writable: true,
-  value: (query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    dispatchEvent: () => {},
-  }),
-});
+    Object.defineProperty(window, "matchMedia", {
+      writable: true,
+      value: (query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: () => { },
+        removeListener: () => { },
+        addEventListener: () => { },
+        removeEventListener: () => { },
+        dispatchEvent: () => { },
+      }),
+    });

@@ -69,8 +69,6 @@ export function CustomerQrModal({ customer, open, onOpenChange }: CustomerQrModa
             : null);
         const headers: Record<string, string> = {
           "content-type": "application/json",
-          "x-user-role": s.role || "admin",
-          "x-user-id": s.currentAccountId || "admin_store",
         };
         if (token) {
           headers["authorization"] = `Bearer ${token}`;

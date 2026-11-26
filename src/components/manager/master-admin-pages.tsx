@@ -399,7 +399,7 @@ function CreateAccountDialog() {
             <Label className="text-xs font-semibold">Registered 10-Digit Mobile</Label>
             <Input
               type="tel"
-              placeholder="9876543210"
+              placeholder="9000000000"
               maxLength={10}
               value={mobile}
               onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))}
@@ -1654,257 +1654,256 @@ function MasterSocialMediaManagement() {
         </Button>
       </div>
 
-        <div className="space-y-6">
-          {/* Layout & Typography Settings */}
-          <div className="rounded-xl border border-border/70 p-4 space-y-4 bg-secondary/15">
-            <h4 className="text-sm font-bold text-foreground">Section Typography & Layout</h4>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label className="text-xs font-semibold">Section Heading</Label>
-                <Input
-                  value={heading}
-                  onChange={(e) => setHeading(e.target.value)}
-                  placeholder="Connect With NR Optical"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs font-semibold">Custom Greeting Message</Label>
-                <Input
-                  value={greeting}
-                  onChange={(e) => setGreeting(e.target.value)}
-                  placeholder="Stay in touch with Hyderabad's trusted optical destination"
-                />
-              </div>
-              <div className="space-y-1 sm:col-span-2">
-                <Label className="text-xs font-semibold">Subtitle / Explanatory Text</Label>
-                <Input
-                  value={subtitle}
-                  onChange={(e) => setSubtitle(e.target.value)}
-                  placeholder="Follow our social channels for eye-care tips..."
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs font-semibold">Grid Columns (1 to 6 columns)</Label>
-                <select
-                  value={columns}
-                  onChange={(e) => setColumns(Number(e.target.value))}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs"
-                >
-                  <option value={1}>1 Column (Full Width Stack)</option>
-                  <option value={2}>2 Columns</option>
-                  <option value={3}>3 Columns</option>
-                  <option value={4}>4 Columns (Recommended)</option>
-                  <option value={5}>5 Columns</option>
-                  <option value={6}>6 Columns</option>
-                </select>
-              </div>
+      <div className="space-y-6">
+        {/* Layout & Typography Settings */}
+        <div className="rounded-xl border border-border/70 p-4 space-y-4 bg-secondary/15">
+          <h4 className="text-sm font-bold text-foreground">Section Typography & Layout</h4>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold">Section Heading</Label>
+              <Input
+                value={heading}
+                onChange={(e) => setHeading(e.target.value)}
+                placeholder="Connect With NR Optical"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold">Custom Greeting Message</Label>
+              <Input
+                value={greeting}
+                onChange={(e) => setGreeting(e.target.value)}
+                placeholder="Stay in touch with Hyderabad's trusted optical destination"
+              />
+            </div>
+            <div className="space-y-1 sm:col-span-2">
+              <Label className="text-xs font-semibold">Subtitle / Explanatory Text</Label>
+              <Input
+                value={subtitle}
+                onChange={(e) => setSubtitle(e.target.value)}
+                placeholder="Follow our social channels for eye-care tips..."
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold">Grid Columns (1 to 6 columns)</Label>
+              <select
+                value={columns}
+                onChange={(e) => setColumns(Number(e.target.value))}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs"
+              >
+                <option value={1}>1 Column (Full Width Stack)</option>
+                <option value={2}>2 Columns</option>
+                <option value={3}>3 Columns</option>
+                <option value={4}>4 Columns (Recommended)</option>
+                <option value={5}>5 Columns</option>
+                <option value={6}>6 Columns</option>
+              </select>
             </div>
           </div>
+        </div>
 
-          {/* Channels List */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h4 className="text-sm font-bold text-foreground">Configured Social Channels ({platforms.length})</h4>
-              <span className="text-[11px] text-muted-foreground">Changes apply immediately across Desktop & Mobile</span>
-            </div>
+        {/* Channels List */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h4 className="text-sm font-bold text-foreground">Configured Social Channels ({platforms.length})</h4>
+            <span className="text-[11px] text-muted-foreground">Changes apply immediately across Desktop & Mobile</span>
+          </div>
 
-            <div className="space-y-2.5">
-              {platforms.map((p, idx) => (
-                <div
-                  key={p.id}
-                  className={`flex flex-col gap-3 rounded-xl border p-3.5 text-xs transition-colors ${
-                    p.isActive ? "border-border bg-card" : "border-border/60 bg-muted/40 opacity-70"
+          <div className="space-y-2.5">
+            {platforms.map((p, idx) => (
+              <div
+                key={p.id}
+                className={`flex flex-col gap-3 rounded-xl border p-3.5 text-xs transition-colors ${p.isActive ? "border-border bg-card" : "border-border/60 bg-muted/40 opacity-70"
                   }`}
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="flex flex-col gap-0.5">
-                        <button
-                          type="button"
-                          disabled={idx === 0}
-                          onClick={() => moveOrder(idx, "up")}
-                          className="text-muted-foreground hover:text-foreground disabled:opacity-30"
-                        >
-                          <ArrowUp className="size-3" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={idx === platforms.length - 1}
-                          onClick={() => moveOrder(idx, "down")}
-                          className="text-muted-foreground hover:text-foreground disabled:opacity-30"
-                        >
-                          <ArrowDown className="size-3" />
-                        </button>
-                      </div>
-                      <span className="font-bold uppercase tracking-wider text-[10px] px-2 py-0.5 rounded bg-secondary text-foreground">
-                        {p.icon}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-foreground text-sm">{p.name}</span>
-                          {p.badge && (
-                            <span className="rounded-full bg-primary/10 px-2 py-0.2 text-[9px] font-bold text-primary">
-                              {p.badge}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[11px] text-muted-foreground truncate">{p.url}</p>
-                        {p.handleOrNote && (
-                          <p className="text-[10px] text-muted-foreground/80">{p.handleOrNote}</p>
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex flex-col gap-0.5">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => moveOrder(idx, "up")}
+                        className="text-muted-foreground hover:text-foreground disabled:opacity-30"
+                      >
+                        <ArrowUp className="size-3" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === platforms.length - 1}
+                        onClick={() => moveOrder(idx, "down")}
+                        className="text-muted-foreground hover:text-foreground disabled:opacity-30"
+                      >
+                        <ArrowDown className="size-3" />
+                      </button>
+                    </div>
+                    <span className="font-bold uppercase tracking-wider text-[10px] px-2 py-0.5 rounded bg-secondary text-foreground">
+                      {p.icon}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-foreground text-sm">{p.name}</span>
+                        {p.badge && (
+                          <span className="rounded-full bg-primary/10 px-2 py-0.2 text-[9px] font-bold text-primary">
+                            {p.badge}
+                          </span>
                         )}
                       </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setEditingId(editingId === p.id ? null : p.id)}
-                        className="h-7 text-[11px]"
-                      >
-                        {editingId === p.id ? "Done Editing" : "Edit URL & Details"}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant={p.isActive ? "outline" : "secondary"}
-                        size="sm"
-                        onClick={() => handleToggleActive(p.id)}
-                        className={`h-7 text-[11px] font-medium ${p.isActive ? "text-emerald-600 border-emerald-500/30" : "text-muted-foreground"}`}
-                      >
-                        {p.isActive ? "Enabled" : "Disabled"}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleDeletePlatform(p.id)}
-                        className="h-7 text-destructive hover:bg-destructive/10"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </Button>
+                      <p className="text-[11px] text-muted-foreground truncate">{p.url}</p>
+                      {p.handleOrNote && (
+                        <p className="text-[10px] text-muted-foreground/80">{p.handleOrNote}</p>
+                      )}
                     </div>
                   </div>
 
-                  {/* Inline Editing Fields (when expanded) */}
-                  {editingId === p.id && (
-                    <div className="grid gap-2 sm:grid-cols-3 pt-2 border-t border-border/60 mt-1">
-                      <div>
-                        <Label className="text-[10px] text-muted-foreground">Display Name</Label>
-                        <Input
-                          value={p.name}
-                          onChange={(e) => handleUpdatePlatformField(p.id, "name", e.target.value)}
-                          className="h-7 text-xs"
-                        />
-                      </div>
-                      <div>
-                        <Label className="text-[10px] text-muted-foreground">Target Profile / Channel URL</Label>
-                        <Input
-                          value={p.url}
-                          onChange={(e) => handleUpdatePlatformField(p.id, "url", e.target.value)}
-                          className="h-7 text-xs"
-                        />
-                      </div>
-                      <div>
-                        <Label className="text-[10px] text-muted-foreground">Handle or Note (Optional)</Label>
-                        <Input
-                          value={p.handleOrNote || ""}
-                          onChange={(e) => handleUpdatePlatformField(p.id, "handleOrNote", e.target.value)}
-                          placeholder="@username or note"
-                          className="h-7 text-xs"
-                        />
-                      </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setEditingId(editingId === p.id ? null : p.id)}
+                      className="h-7 text-[11px]"
+                    >
+                      {editingId === p.id ? "Done Editing" : "Edit URL & Details"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={p.isActive ? "outline" : "secondary"}
+                      size="sm"
+                      onClick={() => handleToggleActive(p.id)}
+                      className={`h-7 text-[11px] font-medium ${p.isActive ? "text-emerald-600 border-emerald-500/30" : "text-muted-foreground"}`}
+                    >
+                      {p.isActive ? "Enabled" : "Disabled"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleDeletePlatform(p.id)}
+                      className="h-7 text-destructive hover:bg-destructive/10"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Inline Editing Fields (when expanded) */}
+                {editingId === p.id && (
+                  <div className="grid gap-2 sm:grid-cols-3 pt-2 border-t border-border/60 mt-1">
+                    <div>
+                      <Label className="text-[10px] text-muted-foreground">Display Name</Label>
+                      <Input
+                        value={p.name}
+                        onChange={(e) => handleUpdatePlatformField(p.id, "name", e.target.value)}
+                        className="h-7 text-xs"
+                      />
                     </div>
-                  )}
+                    <div>
+                      <Label className="text-[10px] text-muted-foreground">Target Profile / Channel URL</Label>
+                      <Input
+                        value={p.url}
+                        onChange={(e) => handleUpdatePlatformField(p.id, "url", e.target.value)}
+                        className="h-7 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-[10px] text-muted-foreground">Handle or Note (Optional)</Label>
+                      <Input
+                        value={p.handleOrNote || ""}
+                        onChange={(e) => handleUpdatePlatformField(p.id, "handleOrNote", e.target.value)}
+                        placeholder="@username or note"
+                        className="h-7 text-xs"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Add New Channel Card */}
+        <div className="rounded-xl border border-dashed border-border p-4 space-y-3 bg-secondary/10">
+          <h4 className="text-xs font-bold text-foreground">Add New Social Platform Channel</h4>
+          <div className="grid gap-3 sm:grid-cols-4">
+            <div>
+              <Label className="text-[11px] font-semibold">Platform Name</Label>
+              <Input
+                value={newPlatformName}
+                onChange={(e) => setNewPlatformName(e.target.value)}
+                placeholder="e.g. Telegram"
+                className="text-xs h-8"
+              />
+            </div>
+            <div>
+              <Label className="text-[11px] font-semibold">Platform Icon</Label>
+              <select
+                value={newPlatformIcon}
+                onChange={(e) => setNewPlatformIcon(e.target.value)}
+                className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-xs h-8"
+              >
+                <option value="instagram">Instagram</option>
+                <option value="youtube">YouTube</option>
+                <option value="whatsapp">WhatsApp</option>
+                <option value="facebook">Facebook</option>
+                <option value="x">X (Twitter)</option>
+                <option value="linkedin">LinkedIn</option>
+                <option value="telegram">Telegram</option>
+                <option value="pinterest">Pinterest</option>
+                <option value="snapchat">Snapchat</option>
+                <option value="threads">Threads</option>
+                <option value="custom">Custom / Other</option>
+              </select>
+            </div>
+            <div>
+              <Label className="text-[11px] font-semibold">Target URL</Label>
+              <Input
+                value={newPlatformUrl}
+                onChange={(e) => setNewPlatformUrl(e.target.value)}
+                placeholder="https://t.me/nroptical"
+                className="text-xs h-8"
+              />
+            </div>
+            <div>
+              <Label className="text-[11px] font-semibold">Handle or Display Text</Label>
+              <Input
+                value={newPlatformHandle}
+                onChange={(e) => setNewPlatformHandle(e.target.value)}
+                placeholder="@nroptical (optional)"
+                className="text-xs h-8"
+              />
+            </div>
+          </div>
+          <Button type="button" size="sm" onClick={handleAddPlatform} className="text-xs h-8">
+            <Plus className="size-3.5 mr-1" /> Add Channel to List
+          </Button>
+        </div>
+
+        {/* Live Preview Preview */}
+        <div className="rounded-xl border border-border p-4 space-y-3 bg-secondary/15">
+          <h4 className="text-xs font-bold text-foreground">Live Public Appearance Preview</h4>
+          <div className="rounded-2xl border border-brand-rule bg-card p-4">
+            <div className="text-center max-w-sm mx-auto space-y-1 mb-4">
+              <h5 className="font-bold text-foreground text-sm">{heading}</h5>
+              {greeting && <p className="text-xs text-brand-blue">{greeting}</p>}
+            </div>
+            <div className={`grid grid-cols-${Math.min(columns, 4)} gap-2`}>
+              {platforms.filter((p) => p.isActive).map((p) => (
+                <div key={p.id} className="rounded-xl border border-border p-2.5 text-center bg-background text-[11px]">
+                  <p className="font-bold text-foreground truncate">{p.name}</p>
+                  {p.handleOrNote && <p className="text-[10px] text-muted-foreground truncate">{p.handleOrNote}</p>}
                 </div>
               ))}
             </div>
           </div>
-
-          {/* Add New Channel Card */}
-          <div className="rounded-xl border border-dashed border-border p-4 space-y-3 bg-secondary/10">
-            <h4 className="text-xs font-bold text-foreground">Add New Social Platform Channel</h4>
-            <div className="grid gap-3 sm:grid-cols-4">
-              <div>
-                <Label className="text-[11px] font-semibold">Platform Name</Label>
-                <Input
-                  value={newPlatformName}
-                  onChange={(e) => setNewPlatformName(e.target.value)}
-                  placeholder="e.g. Telegram"
-                  className="text-xs h-8"
-                />
-              </div>
-              <div>
-                <Label className="text-[11px] font-semibold">Platform Icon</Label>
-                <select
-                  value={newPlatformIcon}
-                  onChange={(e) => setNewPlatformIcon(e.target.value)}
-                  className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-xs h-8"
-                >
-                  <option value="instagram">Instagram</option>
-                  <option value="youtube">YouTube</option>
-                  <option value="whatsapp">WhatsApp</option>
-                  <option value="facebook">Facebook</option>
-                  <option value="x">X (Twitter)</option>
-                  <option value="linkedin">LinkedIn</option>
-                  <option value="telegram">Telegram</option>
-                  <option value="pinterest">Pinterest</option>
-                  <option value="snapchat">Snapchat</option>
-                  <option value="threads">Threads</option>
-                  <option value="custom">Custom / Other</option>
-                </select>
-              </div>
-              <div>
-                <Label className="text-[11px] font-semibold">Target URL</Label>
-                <Input
-                  value={newPlatformUrl}
-                  onChange={(e) => setNewPlatformUrl(e.target.value)}
-                  placeholder="https://t.me/nroptical"
-                  className="text-xs h-8"
-                />
-              </div>
-              <div>
-                <Label className="text-[11px] font-semibold">Handle or Display Text</Label>
-                <Input
-                  value={newPlatformHandle}
-                  onChange={(e) => setNewPlatformHandle(e.target.value)}
-                  placeholder="@nroptical (optional)"
-                  className="text-xs h-8"
-                />
-              </div>
-            </div>
-            <Button type="button" size="sm" onClick={handleAddPlatform} className="text-xs h-8">
-              <Plus className="size-3.5 mr-1" /> Add Channel to List
-            </Button>
-          </div>
-
-          {/* Live Preview Preview */}
-          <div className="rounded-xl border border-border p-4 space-y-3 bg-secondary/15">
-            <h4 className="text-xs font-bold text-foreground">Live Public Appearance Preview</h4>
-            <div className="rounded-2xl border border-brand-rule bg-card p-4">
-              <div className="text-center max-w-sm mx-auto space-y-1 mb-4">
-                <h5 className="font-bold text-foreground text-sm">{heading}</h5>
-                {greeting && <p className="text-xs text-brand-blue">{greeting}</p>}
-              </div>
-              <div className={`grid grid-cols-${Math.min(columns, 4)} gap-2`}>
-                {platforms.filter((p) => p.isActive).map((p) => (
-                  <div key={p.id} className="rounded-xl border border-border p-2.5 text-center bg-background text-[11px]">
-                    <p className="font-bold text-foreground truncate">{p.name}</p>
-                    {p.handleOrNote && <p className="text-[10px] text-muted-foreground truncate">{p.handleOrNote}</p>}
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <Button type="button" onClick={() => handleSave()} disabled={saving} className="text-xs">
-            {saving ? <Loader2 className="size-3.5 mr-1.5 animate-spin" /> : <Save className="size-3.5 mr-1.5" />}
-            Save Social Media Changes
-          </Button>
         </div>
+
+        <Button type="button" onClick={() => handleSave()} disabled={saving} className="text-xs">
+          {saving ? <Loader2 className="size-3.5 mr-1.5 animate-spin" /> : <Save className="size-3.5 mr-1.5" />}
+          Save Social Media Changes
+        </Button>
       </div>
-    );
-  }
+    </div>
+  );
+}
 
 /**
  * OptiCare Dynamic QR Code Management System
@@ -2206,8 +2205,8 @@ function MasterDynamicQrManagement() {
                       toast.info(`Preset selected: ${p.label}`);
                     }}
                     className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors ${destinationInput === p.url
-                        ? "border-primary bg-primary/10 text-primary font-semibold"
-                        : "border-border bg-secondary/30 text-foreground hover:bg-secondary"
+                      ? "border-primary bg-primary/10 text-primary font-semibold"
+                      : "border-border bg-secondary/30 text-foreground hover:bg-secondary"
                       }`}
                   >
                     {p.label}
@@ -2568,11 +2567,10 @@ function MasterCancellationManagement() {
             <button
               key={st}
               onClick={() => setFilter(st)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all ${
-                filter === st
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all ${filter === st
                   ? "bg-primary text-primary-foreground shadow-xs"
                   : "bg-secondary/40 text-muted-foreground hover:text-foreground"
-              }`}
+                }`}
             >
               {st === "all" ? "All Subscriptions" : st.replace("_", " ")}
             </button>
@@ -3072,9 +3070,8 @@ function MasterPricingManagement() {
                       toast.info(`Plan ${p.name} is now ${!p.isActive ? "Active" : "Inactive"}`);
                     }
                   }}
-                  className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full cursor-pointer transition-colors ${
-                    p.isActive ? "bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20" : "bg-muted text-muted-foreground hover:bg-muted/80"
-                  }`}
+                  className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full cursor-pointer transition-colors ${p.isActive ? "bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20" : "bg-muted text-muted-foreground hover:bg-muted/80"
+                    }`}
                 >
                   {p.isActive ? "Active" : "Inactive"}
                 </button>

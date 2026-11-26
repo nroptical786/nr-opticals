@@ -269,7 +269,7 @@ function ContactPage() {
                   inputMode="tel"
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                  placeholder="e.g. 98765 43210"
+                  placeholder="e.g. 90000 00000"
                   aria-invalid={!!errors.phone}
                   className="rounded-xl h-11"
                 />

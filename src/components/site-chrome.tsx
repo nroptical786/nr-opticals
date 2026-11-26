@@ -239,58 +239,58 @@ export function SiteFooter() {
               Directions <ArrowUpRight aria-hidden="true" className="size-4" />
             </a>
 
-                    {/* Social Media Links: Dynamic Channels */ }
-                    {
-                      activeSocials.length > 0 && (
-                        <div className="mt-5 pt-3 border-t border-primary-foreground/15">
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-primary-foreground/55 mb-2.5">
-                            {settings.socialHeading || "Connect With Us"}
-                          </p>
-                          <div className="flex flex-wrap items-center gap-2.5">
-                            {activeSocials.map((p) => {
-                              const style = getPlatformBrandStyle(p.icon);
-                              return (
-                                <a
-                                  key={p.id}
-                                  href={p.url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  aria-label={`${settings.shopName || "NR Optical"} on ${p.name}`}
-                                  className={`flex size-9 items-center justify-center rounded-full bg-primary-foreground/10 text-primary-foreground transition-all duration-200 hover:scale-105 active:scale-95 ${style.hoverBg}`}
-                                >
-                                  {getSocialIcon(p.icon, "size-4")}
-                                </a>
-                              );
-                          })}
-                          </div>
-                        </div>
-                    )}
-            </div>
+            {/* Social Media Links: Dynamic Channels */}
+            {
+              activeSocials.length > 0 && (
+                <div className="mt-5 pt-3 border-t border-primary-foreground/15">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-primary-foreground/55 mb-2.5">
+                    {settings.socialHeading || "Connect With Us"}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {activeSocials.map((p) => {
+                      const style = getPlatformBrandStyle(p.icon);
+                      return (
+                        <a
+                          key={p.id}
+                          href={p.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={`${settings.shopName || "NR Optical"} on ${p.name}`}
+                          className={`flex size-9 items-center justify-center rounded-full bg-primary-foreground/10 text-primary-foreground transition-all duration-200 hover:scale-105 active:scale-95 ${style.hoverBg}`}
+                        >
+                          {getSocialIcon(p.icon, "size-4")}
+                        </a>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
           </div>
         </div>
-        <div className="border-t border-primary-foreground/15">
-          <div className="site-shell flex min-h-14 flex-wrap items-center justify-between gap-2 py-3 text-[11px] text-primary-foreground/55">
-            <span>© {new Date().getFullYear()} {settings.shopName || "NR Optical"}. All rights reserved.</span>
-            {settings.buildByShow !== false && settings.buildByBrand && (
-              <span>
-                {settings.buildByText || "Build by"}{" "}
-                {settings.buildByUrl ? (
-                  <a
-                    href={settings.buildByUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline hover:text-primary-foreground transition-colors"
-                  >
-                    {settings.buildByBrand}
-                  </a>
-                ) : (
-                  settings.buildByBrand
-                )}
-              </span>
-            )}
-            <span>Hyderabad, Telangana, India</span>
-          </div>
+      </div>
+      <div className="border-t border-primary-foreground/15">
+        <div className="site-shell flex min-h-14 flex-wrap items-center justify-between gap-2 py-3 text-[11px] text-primary-foreground/55">
+          <span>© {new Date().getFullYear()} {settings.shopName || "NR Optical"}. All rights reserved.</span>
+          {settings.buildByShow !== false && settings.buildByBrand && (
+            <span>
+              {settings.buildByText || "Build by"}{" "}
+              {settings.buildByUrl ? (
+                <a
+                  href={settings.buildByUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline hover:text-primary-foreground transition-colors"
+                >
+                  {settings.buildByBrand}
+                </a>
+              ) : (
+                settings.buildByBrand
+              )}
+            </span>
+          )}
+          <span>Hyderabad, Telangana, India</span>
         </div>
+      </div>
     </footer>
   );
 }

@@ -92,8 +92,11 @@ function RegisterNoticePage() {
         </div>
 
         <p className="text-[11px] text-muted-foreground">
-          Need help? Call our optical counter at{" "}
-          <span className="font-semibold text-foreground">+91 9505349618</span>
+          Need help? Visit our optical counter or check the{" "}
+          <Link to="/contact" className="font-semibold text-primary hover:underline">
+            Contact page
+          </Link>{" "}
+          for store support.
         </p>
       </div>
     </section>

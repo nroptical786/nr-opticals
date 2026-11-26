@@ -118,8 +118,11 @@ function CancellationPage() {
             <HelpCircle className="size-4 text-primary" /> Questions & In-Store Support
           </h2>
           <p className="text-muted-foreground">
-            Need help with your subscription or payment history? Visit us at the shop counter or
-            contact our team directly at +91 98765 43210.
+            Need help with your subscription or payment history? Visit us at the shop counter or{" "}
+            <Link to="/contact" className="font-semibold text-primary hover:underline">
+              contact our store support team
+            </Link>
+            .
           </p>
         </section>
       </div>

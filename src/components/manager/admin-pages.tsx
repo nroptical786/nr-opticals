@@ -1113,8 +1113,8 @@ export function AdminSubscriptions() {
             type="button"
             onClick={() => setFilter(item.val)}
             className={`rounded-xl border p-2.5 text-left transition-all ${filter === item.val
-                ? "border-primary bg-primary/10 shadow-xs ring-1 ring-primary/20"
-                : "border-border bg-card hover:bg-secondary/40"
+              ? "border-primary bg-primary/10 shadow-xs ring-1 ring-primary/20"
+              : "border-border bg-card hover:bg-secondary/40"
               }`}
           >
             <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground truncate">
@@ -1173,41 +1173,41 @@ export function AdminSubscriptions() {
                     <StatusBadge status={v.status} />
                   </div>
 
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div>
-                        <span className="text-muted-foreground">Plan:</span>
-                        <p className="font-semibold text-foreground">Care Plus ({formatINR(v.price)}/mo)</p>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground">Payment Status:</span>
-                        <p className="font-semibold text-foreground capitalize">{latestPay?.status || "Verified"}</p>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground">Activated On:</span>
-                        <p className="font-medium text-foreground">{formatDate(v.startedAt)}</p>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground">Next Renewal:</span>
-                        <p className="font-medium text-foreground">{v.nextBillingAt ? formatDate(v.nextBillingAt) : "—"}</p>
-                      </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div>
+                      <span className="text-muted-foreground">Plan:</span>
+                      <p className="font-semibold text-foreground">Care Plus ({formatINR(v.price)}/mo)</p>
                     </div>
+                    <div>
+                      <span className="text-muted-foreground">Payment Status:</span>
+                      <p className="font-semibold text-foreground capitalize">{latestPay?.status || "Verified"}</p>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Activated On:</span>
+                      <p className="font-medium text-foreground">{formatDate(v.startedAt)}</p>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Next Renewal:</span>
+                      <p className="font-medium text-foreground">{v.nextBillingAt ? formatDate(v.nextBillingAt) : "—"}</p>
+                    </div>
+                  </div>
 
-                    <div className="border-t border-border/60 pt-2.5">
-                      <p className="text-[11px] font-semibold text-muted-foreground mb-1">
-                        Update Status:
-                      </p>
-                      <Picker
-                        label={`Status for ${customer?.name ?? acc?.name}`}
-                        value={v.status}
-                        onChange={(newStatus) =>
-                          setPending({
-                            customerId: v.customerId,
-                            status: newStatus as SubscriptionStatus,
-                          })
-                        }
-                        options={statusOptions.filter((opt) => opt.value !== "all")}
-                      />
-                    </div>
+                  <div className="border-t border-border/60 pt-2.5">
+                    <p className="text-[11px] font-semibold text-muted-foreground mb-1">
+                      Update Status:
+                    </p>
+                    <Picker
+                      label={`Status for ${customer?.name ?? acc?.name}`}
+                      value={v.status}
+                      onChange={(newStatus) =>
+                        setPending({
+                          customerId: v.customerId,
+                          status: newStatus as SubscriptionStatus,
+                        })
+                      }
+                      options={statusOptions.filter((opt) => opt.value !== "all")}
+                    />
+                  </div>
                 </article>
               );
             })}
@@ -1216,78 +1216,78 @@ export function AdminSubscriptions() {
           {/* Desktop Table */}
           <div className="hidden md:block">
             <TableFrame>
-                <table className="workspace-table min-w-[850px]">
-                  <thead>
-                    <tr>
-                      <th>Customer</th>
-                      <th>Mobile</th>
-                      <th>Plan & Fee</th>
-                      <th>Payment Status</th>
-                      <th>Membership Status</th>
-                      <th>Activated On</th>
-                      <th>Next Renewal</th>
-                      <th>Reference</th>
-                      <th>Update Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((v) => {
-                      const customer = s.customers.find((c) => c.id === v.customerId);
-                      const acc = s.accounts.find((a) => a.id === v.customerId || a.customerId === v.customerId);
-                      const latestPay = s.payments.find((p) => p.customerId === v.customerId);
-                      return (
-                        <tr key={v.id}>
-                          <td>
-                            <Link
-                              to="/admin/customers/$customerId"
-                              params={{ customerId: v.customerId }}
-                              className="font-semibold text-foreground hover:text-primary"
-                            >
-                              {customer?.name ?? acc?.name ?? "Unknown Customer"}
-                            </Link>
-                            <p className="text-[11px] text-muted-foreground font-mono">{v.customerId.slice(0, 8)}…</p>
-                          </td>
-                          <td className="font-mono text-xs">{customer?.phone ?? acc?.mobile ?? "—"}</td>
-                          <td>
-                            <p className="font-semibold text-foreground text-xs">Care Plus</p>
-                            <p className="font-mono text-xs text-muted-foreground tabular-nums">{formatINR(v.price)}/mo</p>
-                          </td>
-                          <td>
-                            <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${latestPay?.status === "paid"
-                                ? "bg-emerald-500/10 text-emerald-600"
-                                : "bg-secondary text-muted-foreground"
-                              }`}>
-                              {latestPay?.status || "Paid"}
-                            </span>
-                          </td>
-                          <td>
-                            <StatusBadge status={v.status} />
-                          </td>
-                          <td className="text-xs text-muted-foreground">{formatDate(v.startedAt)}</td>
-                          <td className="text-xs font-medium text-foreground">
-                            {v.nextBillingAt ? formatDate(v.nextBillingAt) : "—"}
-                          </td>
-                          <td className="font-mono text-[11px] text-muted-foreground">
-                            {v.providerSubscriptionId || latestPay?.reference || "—"}
-                          </td>
-                          <td>
-                            <Picker
-                              label={`Status for ${customer?.name ?? acc?.name}`}
-                              value={v.status}
-                              onChange={(newStatus) =>
-                                setPending({
-                                  customerId: v.customerId,
-                                  status: newStatus as SubscriptionStatus,
-                                })
-                              }
-                              options={statusOptions.filter((opt) => opt.value !== "all")}
-                            />
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+              <table className="workspace-table min-w-[850px]">
+                <thead>
+                  <tr>
+                    <th>Customer</th>
+                    <th>Mobile</th>
+                    <th>Plan & Fee</th>
+                    <th>Payment Status</th>
+                    <th>Membership Status</th>
+                    <th>Activated On</th>
+                    <th>Next Renewal</th>
+                    <th>Reference</th>
+                    <th>Update Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((v) => {
+                    const customer = s.customers.find((c) => c.id === v.customerId);
+                    const acc = s.accounts.find((a) => a.id === v.customerId || a.customerId === v.customerId);
+                    const latestPay = s.payments.find((p) => p.customerId === v.customerId);
+                    return (
+                      <tr key={v.id}>
+                        <td>
+                          <Link
+                            to="/admin/customers/$customerId"
+                            params={{ customerId: v.customerId }}
+                            className="font-semibold text-foreground hover:text-primary"
+                          >
+                            {customer?.name ?? acc?.name ?? "Unknown Customer"}
+                          </Link>
+                          <p className="text-[11px] text-muted-foreground font-mono">{v.customerId.slice(0, 8)}…</p>
+                        </td>
+                        <td className="font-mono text-xs">{customer?.phone ?? acc?.mobile ?? "—"}</td>
+                        <td>
+                          <p className="font-semibold text-foreground text-xs">Care Plus</p>
+                          <p className="font-mono text-xs text-muted-foreground tabular-nums">{formatINR(v.price)}/mo</p>
+                        </td>
+                        <td>
+                          <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${latestPay?.status === "paid"
+                            ? "bg-emerald-500/10 text-emerald-600"
+                            : "bg-secondary text-muted-foreground"
+                            }`}>
+                            {latestPay?.status || "Paid"}
+                          </span>
+                        </td>
+                        <td>
+                          <StatusBadge status={v.status} />
+                        </td>
+                        <td className="text-xs text-muted-foreground">{formatDate(v.startedAt)}</td>
+                        <td className="text-xs font-medium text-foreground">
+                          {v.nextBillingAt ? formatDate(v.nextBillingAt) : "—"}
+                        </td>
+                        <td className="font-mono text-[11px] text-muted-foreground">
+                          {v.providerSubscriptionId || latestPay?.reference || "—"}
+                        </td>
+                        <td>
+                          <Picker
+                            label={`Status for ${customer?.name ?? acc?.name}`}
+                            value={v.status}
+                            onChange={(newStatus) =>
+                              setPending({
+                                customerId: v.customerId,
+                                status: newStatus as SubscriptionStatus,
+                              })
+                            }
+                            options={statusOptions.filter((opt) => opt.value !== "all")}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </TableFrame>
           </div>
         </>

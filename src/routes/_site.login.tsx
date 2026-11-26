@@ -50,22 +50,12 @@ export const Route = createFileRoute("/_site/login")({
 });
 
 function ForgotPinDialog() {
-  const { accounts } = useStore();
   const [ident, setIdent] = useState("");
   const [submitted, setSubmitted] = useState(false);
-  const [matchedAccount, setMatchedAccount] = useState<string | null>(null);
 
   const handleLookup = (e: React.FormEvent) => {
     e.preventDefault();
-    const clean = ident.trim().toLowerCase();
-    const cleanNum = ident.replace(/\D/g, "");
-    const found = accounts.find(
-      (a) =>
-        a.id.toLowerCase() === clean ||
-        (cleanNum.length >= 10 && a.mobile.endsWith(cleanNum.slice(-10))),
-    );
-
-    setMatchedAccount(found ? `${found.name} (${found.role})` : null);
+    if (!ident.trim()) return;
     setSubmitted(true);
   };
 
@@ -86,7 +76,7 @@ function ForgotPinDialog() {
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
             Six-digit PIN credentials are secure and hashed. Enter your registered ID or mobile
-            number to check recovery options.
+            number to view recovery instructions.
           </DialogDescription>
         </DialogHeader>
 
@@ -99,7 +89,7 @@ function ForgotPinDialog() {
               <Input
                 id="recov-id"
                 type="text"
-                placeholder="e.g. 9505349618 or 7093772238"
+                placeholder="e.g. +91 90000 00000"
                 value={ident}
                 onChange={(e) => setIdent(e.target.value)}
                 required
@@ -109,33 +99,18 @@ function ForgotPinDialog() {
               type="submit"
               className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
             >
-              Lookup Account Options
+              Continue Recovery
             </Button>
           </form>
         ) : (
           <div className="space-y-3.5 pt-2 text-xs text-muted-foreground">
-            {matchedAccount ? (
-              <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 text-foreground space-y-1.5">
-                <div className="flex items-center gap-2 font-semibold text-primary">
-                  <CheckCircle2 className="size-4" /> Account Identified
-                </div>
-                <p className="text-xs">
-                  Account matched: <strong>{matchedAccount}</strong>.
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  To prevent unauthorized PIN takeover, SMS OTP provider integration or Store Admin
-                  authorization is required to establish a new PIN.
-                </p>
-              </div>
-            ) : (
-              <div className="rounded-xl border border-warning/20 bg-warning/5 p-3.5 text-foreground space-y-1">
-                <p className="font-semibold text-warning">Account verification</p>
-                <p className="text-[11px] text-muted-foreground">
-                  If this account exists, recovery can be initiated by contacting your Shop
-                  Administrator or visiting NR OPTICALS in person.
-                </p>
-              </div>
-            )}
+            <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 text-foreground space-y-1">
+              <p className="font-semibold text-primary">Account Verification & Reset</p>
+              <p className="text-[11px] text-muted-foreground">
+                If an account matching your details exists, recovery can be initiated by contacting
+                your Shop Administrator or visiting NR OPTICALS in person.
+              </p>
+            </div>
 
             <div className="rounded-xl border border-border bg-secondary/50 p-3 space-y-1 text-[11px]">
               <p className="font-bold text-foreground">In-Store Reset Support:</p>
@@ -330,7 +305,7 @@ function LoginPage() {
                   inputMode="text"
                   autoComplete="username"
                   autoCapitalize="none"
-                  placeholder="e.g. 9505349618 or 7093772238"
+                  placeholder="e.g. +91 90000 00000"
                   value={identifier}
                   onChange={(e) => {
                     setIdentifier(e.target.value);
@@ -399,13 +374,12 @@ function LoginPage() {
                     return (
                       <div
                         key={idx}
-                        className={`flex h-12 sm:h-13 items-center justify-center rounded-xl border text-lg font-bold transition-all duration-150 select-none ${
-                          isCurrent
+                        className={`flex h-12 sm:h-13 items-center justify-center rounded-xl border text-lg font-bold transition-all duration-150 select-none ${isCurrent
                             ? "border-primary ring-2 ring-primary/20 bg-background"
                             : isFilled
                               ? "border-primary/40 bg-primary/5 text-foreground"
                               : "border-border bg-background/50 text-muted-foreground"
-                        }`}
+                          }`}
                       >
                         {isFilled ? (showPin ? digit : "•") : ""}
                       </div>
