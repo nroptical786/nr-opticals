@@ -101,10 +101,13 @@ function CancellationPage() {
         <section className="space-y-3">
           <h2 className="text-lg font-semibold text-foreground">4. Refund Policy</h2>
           <p className="text-muted-foreground">
-            <strong>Membership Fees:</strong> The ₹20 monthly fee covers recurring maintenance of
-            your portal records and eligibility for discounts. Due to the minimal fee, monthly
-            subscription charges are non-refundable once billed, except in cases of accidental
-            duplicate processing.
+            <strong>Care Plus Membership Fees:</strong> The ₹20 monthly subscription fee pays for continuous
+            digital portal access, prescription records preservation, and member-exclusive discounts
+            during the active paid billing month. Unused membership benefits (such as complimentary
+            vision screenings or frame discounts) do not convert into cash or pro-rata refunds.
+            Cancellation takes effect at the end of the current paid billing cycle, terminating future
+            automatic debits while retaining full membership access through the end of the paid month.
+            Statutory remedies and refunds for verified accidental duplicate payments are fully preserved.
           </p>
           <p className="text-muted-foreground">
             <strong>Eyewear & Products:</strong> Customized prescription lenses cannot be refunded

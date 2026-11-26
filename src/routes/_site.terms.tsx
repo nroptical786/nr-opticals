@@ -88,8 +88,25 @@ function TermsPage() {
           </p>
         </section>
 
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold text-foreground">
+            4. Care Plus Membership & Refund Policy
+          </h2>
+          <p className="text-muted-foreground">
+            Care Plus membership is billed at ₹20 per month (inclusive of applicable taxes) on a
+            recurring basis via authorized UPI AutoPay or counter billing. Membership entitles the
+            account holder to exclusive in-store discounts, semi-annual complimentary vision
+            screenings, and permanent cloud prescription storage. Membership fees pay for access
+            during the paid billing period and are non-refundable once billed; unused benefits do
+            not convert to cash or pro-rata refunds. Members may cancel at any time through the
+            customer portal to stop future renewals while retaining full benefits through the end
+            of the current prepaid monthly billing cycle. Statutory remedies and protections against
+            duplicate charges remain fully honored.
+          </p>
+        </section>
+
         <section className="space-y-3 border-t border-border pt-6">
-          <h2 className="text-lg font-semibold text-foreground">4. Governing Law</h2>
+          <h2 className="text-lg font-semibold text-foreground">5. Governing Law</h2>
           <p className="text-muted-foreground">
             These terms are governed by and construed in accordance with the laws of India. Any
             disputes relating to shop purchases or services shall be subject to the exclusive

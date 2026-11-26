@@ -1,6 +1,7 @@
 import { apiFetch } from "@/lib/api-fetch";
 import { useState, useMemo, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
+import { BrandedLoadingScreen } from "@/components/branded-loader";
 import {
   ShieldAlert,
   ShieldCheck,
@@ -88,12 +89,7 @@ export function MasterAdminControlCenter() {
 
   // Smooth session restoration check
   if (s.isAuthLoading) {
-    return (
-      <div className="container-page flex min-h-[400px] flex-col items-center justify-center gap-4 text-center p-6 animate-pulse">
-        <FullBrandLogo size={64} className="mb-2" />
-        <p className="text-sm font-medium text-muted-foreground">Verifying Master Admin authorization…</p>
-      </div>
-    );
+    return <BrandedLoadingScreen status="Verifying Master Admin authorization…" />;
   }
 
   // Safeguard: Only master_admin can view this screen
@@ -2568,8 +2564,8 @@ function MasterCancellationManagement() {
               key={st}
               onClick={() => setFilter(st)}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all ${filter === st
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "bg-secondary/40 text-muted-foreground hover:text-foreground"
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "bg-secondary/40 text-muted-foreground hover:text-foreground"
                 }`}
             >
               {st === "all" ? "All Subscriptions" : st.replace("_", " ")}

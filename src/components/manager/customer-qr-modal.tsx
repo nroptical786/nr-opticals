@@ -46,6 +46,9 @@ function getClientCanonicalUrl(): string {
   return PUBLISHED_APP_URL;
 }
 
+// Client-side in-memory cache for generated QR codes & canonical activation URLs
+const qrCache = new Map<string, { qrUrl: string; activationUrl: string }>();
+
 export function CustomerQrModal({ customer, open, onOpenChange }: CustomerQrModalProps) {
   const s = useStore();
   const [qrUrl, setQrUrl] = useState<string>("");
@@ -58,6 +61,16 @@ export function CustomerQrModal({ customer, open, onOpenChange }: CustomerQrModa
 
     const targetCustomer = customer;
     let isMounted = true;
+
+    // Fast-path: Check memory cache first to render immediately
+    if (qrCache.has(targetCustomer.id)) {
+      const cached = qrCache.get(targetCustomer.id)!;
+      setQrUrl(cached.qrUrl);
+      setActivationUrl(cached.activationUrl);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
 
     async function loadQr() {
@@ -84,6 +97,10 @@ export function CustomerQrModal({ customer, open, onOpenChange }: CustomerQrModa
         if (res.ok) {
           const data = await res.json();
           if (isMounted && data.success && data.qrDataUrl) {
+            qrCache.set(targetCustomer.id, {
+              qrUrl: data.qrDataUrl,
+              activationUrl: data.activationUrl,
+            });
             setQrUrl(data.qrDataUrl);
             setActivationUrl(data.activationUrl);
             setLoading(false);
@@ -104,6 +121,10 @@ export function CustomerQrModal({ customer, open, onOpenChange }: CustomerQrModa
           color: { dark: "#0f172a", light: "#ffffff" },
         });
         if (isMounted) {
+          qrCache.set(targetCustomer.id, {
+            qrUrl: localQr,
+            activationUrl: fallbackUrl,
+          });
           setQrUrl(localQr);
           setActivationUrl(fallbackUrl);
         }

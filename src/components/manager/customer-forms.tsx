@@ -25,11 +25,13 @@ export function ProfileForm({
     notes: customer?.notes ?? "",
   });
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   return (
     <form
       className="space-y-4"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (submitting) return;
         if (f.name.trim().length < 2 || !/^[+\d][\d\s-]{8,}$/.test(f.phone.trim())) {
           setError("Enter a full name and a valid phone number.");
           return;
@@ -47,32 +49,38 @@ export function ProfileForm({
           city: f.address.trim().split(",").pop()?.trim() || "Hyderabad",
           notes: f.notes.trim() || undefined,
         };
-        if (customer) {
-          const res = await s.updateCustomer({ ...customer, ...payload });
-          if (!res.success) {
-            toast.error(res.error || "Failed to update customer profile");
-            return;
-          }
-          toast.success("Customer profile updated");
-          close();
-        } else {
-          const res = await s.addCustomer(payload);
-          if (!res.success) {
-            toast.error(res.error || "Failed to register customer");
-            return;
-          }
-          const newCust: Customer = {
-            ...payload,
-            id: res.id,
-            joinedAt: new Date().toISOString().slice(0, 10),
-          };
-          toast.success("Customer profile registered successfully");
-          close();
-          if (onCreated) {
-            onCreated(newCust);
+            setSubmitting(true);
+            try {
+              if (customer) {
+                const res = await s.updateCustomer({ ...customer, ...payload });
+                if (!res.success) {
+                  toast.error(res.error || "Failed to update customer profile");
+                  return;
+                }
+                toast.success("Customer profile updated");
+                close();
+              } else {
+                const res = await s.addCustomer(payload);
+                if (!res.success) {
+                  toast.error(res.error || "Failed to register customer");
+                  return;
+                }
+                const newCust: Customer = {
+                  ...payload,
+                  id: res.id,
+                  joinedAt: new Date().toISOString().slice(0, 10),
+                };
+                toast.success("Customer profile registered successfully");
+                close();
+                if (onCreated) {
+                  onCreated(newCust);
+                }
+              }
+          } finally {
+            setSubmitting(false);
           }
         }
-      }}
+      }
     >
       <Field
         label="Full name"
@@ -121,7 +129,9 @@ export function ProfileForm({
           {error}
         </p>
       )}
-      <SaveButton />
+      <SaveButton disabled={submitting}>
+        {submitting ? "Saving changes…" : "Save changes"}
+      </SaveButton>
     </form>
   );
 }

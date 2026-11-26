@@ -217,6 +217,10 @@ function MembershipPage() {
               <p className="font-bold text-foreground">Can I cancel anytime?</p>
               <p>Yes. You can cancel with one click in your customer portal anytime without penalty.</p>
             </div>
+            <div>
+              <p className="font-bold text-foreground">What is the membership refund policy?</p>
+              <p>The ₹20/month subscription fee pays for access and benefits during the active paid month. Unused benefits do not convert to cash refunds. When you cancel, future renewals stop immediately while you retain access through the end of your prepaid monthly billing period. Duplicate charge remedies are fully protected.</p>
+            </div>
           </div>
         </div>
       </section>

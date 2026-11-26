@@ -115,10 +115,16 @@ export function Editor({
 export function TableFrame({ children }: { children: ReactNode }) {
   return <div className="overflow-x-auto rounded-lg border bg-card">{children}</div>;
 }
-export function SaveButton({ children = "Save changes" }: { children?: ReactNode }) {
-  return (
-    <Button type="submit" className="mt-2">
-      {children}
-    </Button>
-  );
+  export function SaveButton({
+    children = "Save changes",
+    disabled,
+  }: {
+    children?: ReactNode;
+    disabled?: boolean;
+  }) {
+    return (
+        <Button type="submit" className="mt-2" disabled={disabled}>
+          {children}
+        </Button>
+        );
 }

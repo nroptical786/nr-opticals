@@ -1,4 +1,5 @@
 import { FullBrandLogo } from "@/components/shared";
+import { BrandedLoadingScreen } from "@/components/branded-loader";
 import { useState, useRef, useEffect } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
@@ -149,6 +150,10 @@ function LoginPage() {
       navigate({ to: destination, replace: true });
     }
   }, [role, isAuthLoading, navigate]);
+
+  if (isAuthLoading || (role && role !== "guest")) {
+    return <BrandedLoadingScreen status="Verifying secure session…" />;
+  }
 
   const [identifier, setIdentifier] = useState("");
   const [pin, setPin] = useState("");

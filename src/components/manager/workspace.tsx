@@ -20,6 +20,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { FullBrandLogo, Logo, OfflineNotice } from "@/components/shared";
+import { BrandedLoadingScreen } from "@/components/branded-loader";
 import { BRAND_NAME, LOGO_MARK_URL } from "@/lib/brand";
 import { MobileFloatingNav } from "@/components/mobile-floating-nav";
 import { useStore } from "@/lib/store";
@@ -52,12 +53,7 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
 
   // Smooth loading state while session is being verified/restored
   if (s.isAuthLoading) {
-    return (
-      <div className="container-page flex min-h-screen flex-col items-center justify-center gap-4 text-center p-6 animate-pulse">
-        <FullBrandLogo size={80} className="mb-2" />
-        <p className="text-sm font-medium text-muted-foreground">Restoring your secure session…</p>
-      </div>
-    );
+    return <BrandedLoadingScreen status="Restoring your secure session…" />;
   }
 
   // Authorization check: master_admin has administrative privileges
@@ -141,8 +137,8 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
         <Logo size="md" />
         <span
           className={`mt-2.5 inline-block rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${s.role === "master_admin"
-              ? "bg-indigo-600 text-white"
-              : "bg-secondary text-muted-foreground"
+            ? "bg-indigo-600 text-white"
+            : "bg-secondary text-muted-foreground"
             }`}
         >
           {s.role === "master_admin"
@@ -194,90 +190,90 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
   );
 
   return (
-        <div className="min-h-screen bg-background lg:h-screen lg:overflow-hidden lg:grid lg:grid-cols-[260px_minmax(0,1fr)] pb-32 lg:pb-0">
-          {/* Desktop Fixed Left Sidebar with Independent Internal Scroll */}
-          <aside className="hidden lg:flex h-screen flex-col border-r border-border bg-card p-6 overflow-y-auto shrink-0 select-none">
-            {navLinks}
-          </aside>
+    <div className="min-h-screen bg-background lg:h-screen lg:overflow-hidden lg:grid lg:grid-cols-[260px_minmax(0,1fr)] pb-32 lg:pb-0">
+      {/* Desktop Fixed Left Sidebar with Independent Internal Scroll */}
+      <aside className="hidden lg:flex h-screen flex-col border-r border-border bg-card p-6 overflow-y-auto shrink-0 select-none">
+        {navLinks}
+      </aside>
 
-            {/* Right-Side Content Area with Independent Scroll */}
-            <div className="min-w-0 flex flex-1 flex-col lg:h-screen lg:overflow-y-auto">
-              <OfflineNotice />
-              <header
-                className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-border bg-background/95 px-5 lg:px-8 backdrop-blur-md shrink-0"
-                style={{ paddingTop: "max(0.25rem, env(safe-area-inset-top, 0px))" }}
-              >
-                <div className="flex items-center gap-3">
-                  <Sheet open={open} onOpenChange={setOpen}>
-                    <SheetTrigger asChild>
-                      <Button variant="ghost" size="icon" aria-label="Open menu" className="lg:hidden">
-                        <Menu className="size-5" />
-                      </Button>
-                    </SheetTrigger>
-                    <SheetContent side="left" className="flex w-72 flex-col p-6">
-                      <SheetTitle className="sr-only">Account Navigation</SheetTitle>
-                      {navLinks}
-                    </SheetContent>
-                  </Sheet>
-                  <div className="flex items-center gap-2.5">
-                    <img
-                      src={LOGO_MARK_URL}
-                      alt={BRAND_NAME}
-                      className="h-7 w-auto object-contain"
-                      width={63}
-                      height={28}
-                    />
-                    <span className="text-xs sm:text-sm font-bold text-foreground">
-                      {s.settings.shopName}
-                      <span className="hidden font-normal text-muted-foreground sm:inline">
-                        {" "}
-                        /{" "}
-                        {s.role === "master_admin"
-                          ? "Master Control"
-                          : kind === "admin"
-                            ? "Shop Administration"
-                            : "Customer Portal"}
-                      </span>
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2.5">
-                  {s.role === "master_admin" ? (
-                    <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-2xs">
-                      Master Admin
-                    </span>
-                  ) : kind === "admin" ? (
-                    <span className="rounded-full bg-primary/10 border border-primary/20 px-2.5 py-0.5 text-[10px] font-bold text-primary">
-                      Store Admin
-                    </span>
-                  ) : (
-                    <span className="rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
-                      Care Member
-                    </span>
-                  )}
-                  <span className="hidden text-xs font-semibold text-foreground sm:block">{name}</span>
-                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary text-xs font-bold text-foreground border border-border">
-                    {(name || "User")
-                      .split(" ")
-                      .filter(Boolean)
-                      .map((v) => v[0])
-                      .slice(0, 2)
-                      .join("")
-                      .toUpperCase()}
-                  </span>
-                </div>
-              </header>
-
-              <main className="mx-auto max-w-7xl w-full flex-1 space-y-6 p-5 pb-36 md:p-6 md:pb-8 lg:p-8">
-                <Outlet />
-              </main>
+      {/* Right-Side Content Area with Independent Scroll */}
+      <div className="min-w-0 flex flex-1 flex-col lg:h-screen lg:overflow-y-auto">
+        <OfflineNotice />
+        <header
+          className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-border bg-background/95 px-5 lg:px-8 backdrop-blur-md shrink-0"
+          style={{ paddingTop: "max(0.25rem, env(safe-area-inset-top, 0px))" }}
+        >
+          <div className="flex items-center gap-3">
+            <Sheet open={open} onOpenChange={setOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label="Open menu" className="lg:hidden">
+                  <Menu className="size-5" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="flex w-72 flex-col p-6">
+                <SheetTitle className="sr-only">Account Navigation</SheetTitle>
+                {navLinks}
+              </SheetContent>
+            </Sheet>
+            <div className="flex items-center gap-2.5">
+              <img
+                src={LOGO_MARK_URL}
+                alt={BRAND_NAME}
+                className="h-7 w-auto object-contain"
+                width={63}
+                height={28}
+              />
+              <span className="text-xs sm:text-sm font-bold text-foreground">
+                {s.settings.shopName}
+                <span className="hidden font-normal text-muted-foreground sm:inline">
+                  {" "}
+                  /{" "}
+                  {s.role === "master_admin"
+                    ? "Master Control"
+                    : kind === "admin"
+                      ? "Shop Administration"
+                      : "Customer Portal"}
+                </span>
+              </span>
             </div>
-
-            {/* Floating Glass Bottom Navigation for Mobile App Workspaces */}
-            <MobileFloatingNav
-              kind={kind === "admin" && s.role === "master_admin" ? "master_admin" : kind}
-            />
           </div>
-          );
+
+          <div className="flex items-center gap-2.5">
+            {s.role === "master_admin" ? (
+              <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-2xs">
+                Master Admin
+              </span>
+            ) : kind === "admin" ? (
+              <span className="rounded-full bg-primary/10 border border-primary/20 px-2.5 py-0.5 text-[10px] font-bold text-primary">
+                Store Admin
+              </span>
+            ) : (
+              <span className="rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                Care Member
+              </span>
+            )}
+            <span className="hidden text-xs font-semibold text-foreground sm:block">{name}</span>
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary text-xs font-bold text-foreground border border-border">
+              {(name || "User")
+                .split(" ")
+                .filter(Boolean)
+                .map((v) => v[0])
+                .slice(0, 2)
+                .join("")
+                .toUpperCase()}
+            </span>
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-7xl w-full flex-1 space-y-6 p-5 pb-36 md:p-6 md:pb-8 lg:p-8">
+          <Outlet />
+        </main>
+      </div>
+
+      {/* Floating Glass Bottom Navigation for Mobile App Workspaces */}
+      <MobileFloatingNav
+        kind={kind === "admin" && s.role === "master_admin" ? "master_admin" : kind}
+      />
+    </div>
+  );
 }

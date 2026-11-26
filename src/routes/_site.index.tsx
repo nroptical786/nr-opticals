@@ -25,6 +25,7 @@ import { VideoEmbed } from "@/components/public-sections";
 import { MobileHomeScreen } from "@/components/mobile-home-screen";
 import { business, formatRupees, membershipBenefits, opticalServices } from "@/lib/nr-optical";
 import { useStore } from "@/lib/store";
+import { BrandedLoadingScreen } from "@/components/branded-loader";
 
 export const Route = createFileRoute("/_site/")({
   head: () => ({
@@ -64,6 +65,20 @@ function HomePage() {
       window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     }
   }, []);
+
+  // Synchronous client check: if session exists in storage, stay on loading screen while validating
+  const hasCachedSession =
+    typeof window !== "undefined" &&
+    Boolean(
+      localStorage.getItem("nr_optical_persistent_session") ||
+      sessionStorage.getItem("nr_optical_auth_session") ||
+      sessionStorage.getItem("opticare_auth_session")
+    );
+
+  // CRITICAL REQUIREMENT: Authenticated users and pending auth sessions MUST NEVER see public homepage
+  if (isAuthLoading || (role && role !== "guest") || hasCachedSession) {
+    return <BrandedLoadingScreen status="Preparing your experience…" />;
+  }
 
   const currentPhone = settings.phone || business.phone;
 

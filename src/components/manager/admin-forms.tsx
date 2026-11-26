@@ -20,7 +20,7 @@ export function PaymentForm({
   const s = useStore();
   const [f, setF] = useState({
     customerId: customerId ?? s.customers[0]?.id ?? "",
-    amount: "10",
+    amount: String(s.settings.membershipPrice || 20),
     date: today(),
     status: "paid" as PaymentStatus,
     purpose: "Membership",
