@@ -380,10 +380,10 @@ function LoginPage() {
                       <div
                         key={idx}
                         className={`flex h-12 sm:h-13 items-center justify-center rounded-xl border text-lg font-bold transition-all duration-150 select-none ${isCurrent
-                            ? "border-primary ring-2 ring-primary/20 bg-background"
-                            : isFilled
-                              ? "border-primary/40 bg-primary/5 text-foreground"
-                              : "border-border bg-background/50 text-muted-foreground"
+                          ? "border-primary ring-2 ring-primary/20 bg-background"
+                          : isFilled
+                            ? "border-primary/40 bg-primary/5 text-foreground"
+                            : "border-border bg-background/50 text-muted-foreground"
                           }`}
                       >
                         {isFilled ? (showPin ? digit : "•") : ""}

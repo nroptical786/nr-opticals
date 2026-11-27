@@ -7,12 +7,64 @@ const inMemoryAuditLogs: any[] = [];
 const inMemoryPayments: any[] = [];
 
 const mockClient = {
+  rpc: vi.fn().mockImplementation(async (fnName: string, args: any) => {
+    if (fnName === "create_customer_atomic") {
+      const normMobile = String(args.p_phone || "").replace(/\D/g, "").slice(-10);
+      const normName = String(args.p_name || "").trim().toLowerCase();
+      const exists = inMemoryAccounts.some((a) => {
+        const aMob = String(a.mobile || "").replace(/\D/g, "").slice(-10);
+        const aName = String(a.name || "").trim().toLowerCase();
+        return aMob === normMobile && aName === normName;
+      });
+      if (exists) {
+        return {
+          data: null,
+          error: {
+            code: "23505",
+            message: "DUPLICATE_CUSTOMER: A customer with this name and mobile number already exists",
+          },
+        };
+      }
+      inMemoryAccounts.push({
+        id: args.p_id,
+        customer_id: args.p_id,
+        mobile: normMobile,
+        name: args.p_name,
+        role: "customer",
+        status: "active",
+      });
+      inMemoryProfiles.push({
+        id: args.p_id,
+        name: args.p_name,
+        phone: normMobile,
+        age: args.p_age,
+        address: args.p_address,
+        city: args.p_city,
+      });
+      inMemorySubscriptions.push({
+        id: args.p_sub_id,
+        customer_id: args.p_id,
+        status: "pending_auth",
+        price_inr: args.p_sub_price,
+      });
+      return {
+        data: { success: true, id: args.p_id },
+        error: null,
+      };
+    }
+    return { data: null, error: null };
+  }),
   from: (table: string) => {
     let ilikeFilter: { col: string; val: string } | null = null;
     let eqFilter: { col: string; val: string } | null = null;
+    let inFilter: { col: string; arr: any[] } | null = null;
 
     const builder: any = {
       select: vi.fn().mockImplementation(() => builder),
+      in: vi.fn().mockImplementation((col: string, arr: any[]) => {
+        inFilter = { col, arr };
+        return builder;
+      }),
       ilike: vi.fn().mockImplementation((col: string, val: string) => {
         ilikeFilter = { col, val };
         return builder;
@@ -55,6 +107,9 @@ const mockClient = {
         if (table === "payments") rows = inMemoryPayments;
 
         let filtered = [...rows];
+        if (inFilter) {
+          filtered = filtered.filter((r) => inFilter!.arr.includes(String(r[inFilter!.col] || "")));
+        }
         if (ilikeFilter) {
           const cleanVal = ilikeFilter.val.replace(/%/g, "").toLowerCase();
           filtered = filtered.filter((r) =>
