@@ -71,6 +71,7 @@ import {
 import { useStore } from "@/lib/store";
 import { formatDate, formatINR } from "@/lib/format";
 import { FullBrandLogo, StatusBadge } from "@/components/shared";
+import { LOGO_FULL_URL } from "@/lib/brand";
 import { ReceiptDialog } from "./customer-pages";
 import { MembershipCardPhotoSection } from "./membership-card-photo";
 import type { AccountStatus, Role, UserAccount, SubscriptionStatus } from "@/lib/types";
@@ -2674,8 +2675,7 @@ function MasterDynamicQrManagement() {
                     <body>
                       <div class="stand">
                         <p style="text-transform: uppercase; font-size: 11px; font-weight: bold; color: #1D4ED8;">Official Eyecare Destination</p>
-                        <h2>NR OPTICALS</h2>
-                        <p style="font-style: italic;">See Better. Live Better.</p>
+                        <img src="${LOGO_FULL_URL}" alt="NR Optical" width="120" height="120" style="width:120px;height:120px;object-fit:contain;" />
                         <img src="${qrDataUrl}" />
                         <p style="font-weight: bold; color: #0F2027;">Scan to View Offers & Eyecare Services</p>
                         <p style="font-family: monospace; font-size: 11px;">${permanentUrl}</p>

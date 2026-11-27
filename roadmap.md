@@ -19,3 +19,9 @@
 - [ ] Sign-in stays after refresh / reopen; correct dashboard restored
 - [ ] iPhone/Android: no input zoom, no sideways scrolling, safe areas
 - [ ] Tests for payment activation, discount, membership status; browser checks on phone sizes
+
+## Current branding-only replacement
+- [ ] Audit and replace active logo references using the latest supplied artwork
+- [ ] Update favicon, installation icons and branding cache version
+- [ ] Verify public screens at six widths, tests and assets; report session-gated checks accurately
+- [ ] Commit only branding changes on the existing main branch; publishing not requested

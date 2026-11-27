@@ -45,6 +45,7 @@ export function Logo({
       className={cn("block w-auto max-w-full object-contain shrink-0", className)}
       style={{ height: `${pixelHeight}px`, maxHeight: `${pixelHeight}px` }}
       height={pixelHeight}
+      width={pixelHeight}
     />
   );
 
@@ -69,7 +70,7 @@ export function FullBrandLogo({ className, size = 112 }: { className?: string | 
     <img
       src={LOGO_FULL_URL}
       alt={BRAND_NAME}
-      className={cn("block max-w-full object-contain aspect-square", className)}
+      className={cn("block max-w-full object-contain aspect-square bg-brand-artwork", className)}
       style={{ width: size, height: size }}
       width={size}
       height={size}

@@ -59,6 +59,7 @@
   --color-brand-sky: var(--brand-sky);
   --color-brand-rule: var(--brand-rule);
   --color-brand-tint: var(--brand-tint);
+  --color-brand-artwork: var(--brand-artwork);
 }
 
 :root {
@@ -115,6 +116,7 @@
   --brand-sky: oklch(0.8 0.085 220);
   --brand-rule: oklch(0.885 0.012 250);
   --brand-tint: oklch(0.962 0.014 235);
+  --brand-artwork: oklch(1 0 0);
   --shadow-soft: 0 18px 40px -24px oklch(0.21 0.032 258 / 45%);
   --shadow-menu: 0 20px 46px -22px oklch(0.21 0.032 258 / 38%);
 }

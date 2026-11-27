@@ -6,6 +6,10 @@ export const Route = createFileRoute("/_site/cancellation")({
   head: () => ({
     meta: [
       { title: "Membership Billing, Cancellation & Refund Policy — NR OPTICALS" },
+      { property: "og:title", content: "Billing, Cancellation & Refunds — NR Optical" },
+      { property: "og:description", content: "NR Optical membership billing, cancellation and refund policy." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       {
         name: "description",
         content:

@@ -6,6 +6,10 @@ export const Route = createFileRoute("/_site/privacy")({
   head: () => ({
     meta: [
       { title: "Privacy Policy & Health Data Protection — NR OPTICALS" },
+      { property: "og:title", content: "Privacy & Health Data Protection — NR Optical" },
+      { property: "og:description", content: "How NR Optical protects your contact details, optical records and payment information." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       {
         name: "description",
         content:

@@ -232,7 +232,7 @@ export function Workspace({ kind }: { kind: "admin" | "customer" }) {
                 src={LOGO_MARK_URL}
                 alt={BRAND_NAME}
                 className="h-7 w-auto object-contain"
-                width={63}
+                width={28}
                 height={28}
               />
               <span className="text-xs sm:text-sm font-bold text-foreground">

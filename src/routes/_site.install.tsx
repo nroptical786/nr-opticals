@@ -17,6 +17,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { usePwaInstall } from "@/lib/use-pwa-install";
 import { useStore } from "@/lib/store";
+import { BRAND_ASSET_VERSION } from "@/lib/brand";
 
 export const Route = createFileRoute("/_site/install")({
   head: () => ({
@@ -75,7 +76,7 @@ function InstallLandingPage() {
         {/* iOS App Icon & Hero Header */}
         <div className="flex flex-col items-center text-center">
           <div className="relative mb-5 flex size-28 items-center justify-center rounded-[28px] bg-card p-3 shadow-xl ring-1 ring-border">
-            <img src="/icon-512.png" alt="NR Optical app icon" className="size-full rounded-[20px] object-contain" />
+            <img src={`/icon-512.png?v=${BRAND_ASSET_VERSION}`} alt="NR Optical app icon" width={512} height={512} className="size-full object-contain" />
             <div className="absolute -bottom-1 -right-1 rounded-full bg-emerald-500 p-1 text-white shadow-xs">
               <Sparkles className="size-3.5" />
             </div>

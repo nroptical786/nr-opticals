@@ -6,6 +6,10 @@ export const Route = createFileRoute("/_site/terms")({
   head: () => ({
     meta: [
       { title: "Terms of Service & Optical Care Disclaimer — NR OPTICALS" },
+      { property: "og:title", content: "Terms of Service — NR Optical" },
+      { property: "og:description", content: "Terms governing NR Optical services and optical recordkeeping." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       {
         name: "description",
         content:
