@@ -5,7 +5,7 @@
 - [x] Customer, visit, prescription, appointment, settings and price saves: no fake success
 
 ## NR Optical master brief + Perfect Replica public website
-- [ ] Official NR Optical logo everywhere (header, footer, portal, admin, login, PWA icons, favicon)
+- [x] Official NR Optical artwork wired through all existing shared logo surfaces and installation assets (signed-in visual checks remain blocked below)
 - [ ] Public website matches the Perfect Replica design and real business details
 - [ ] Payments: fix missing billing_period column; verified payment always activates membership (verify + webhook, idempotent, recovery)
 - [ ] "No membership" bug: pick the right membership row per customer everywhere
@@ -21,7 +21,9 @@
 - [ ] Tests for payment activation, discount, membership status; browser checks on phone sizes
 
 ## Current branding-only replacement
-- [ ] Audit and replace active logo references using the latest supplied artwork
-- [ ] Update favicon, installation icons and branding cache version
-- [ ] Verify public screens at six widths, tests and assets; report session-gated checks accurately
-- [ ] Commit only branding changes on the existing main branch; publishing not requested
+- [x] Audit and replace active logo references using the latest supplied complete artwork; no symbol crop
+- [x] Update favicon, installation icons and branding cache version
+- [x] Verify 24 public screen/width combinations and all eight icon/manifest URLs; 119 tests pass; existing sign-in error documented
+- [ ] Signed-in customer/admin/master-admin and printable interaction checks: blocked by existing sign-in hook error and unavailable user-managed-backend session minting
+- [x] Prepare branding-only changes for commit on existing main; publishing not requested
+- [ ] Remote main verification: blocked because GitHub fetch/push and remote inspection are not available to the agent
