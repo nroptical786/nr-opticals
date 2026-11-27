@@ -3711,13 +3711,18 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         const normName = normalizeCustomerName(name);
 
         if (supabase) {
-          // Combination duplicate prevention: Normalized Mobile + Normalized Name
-          // Same Mobile + Same Name -> Prevent duplicate (409)
-          // Same Mobile + Different Name -> Allow separate account (e.g. family members)
-          // Different Mobile + Same Name -> Allow separate account
+          // High-Performance Indexed Lookup for Duplicate Prevention:
+          // Targeted query matching candidate mobile number instead of full-table scans.
+          // Combination rule: Same Mobile (last 10 digits) + Same Name (case/space-normalized) -> 409 Block.
           const [accountsRes, profilesRes] = await Promise.all([
-            supabase.from("accounts").select("id, customer_id, name, mobile"),
-            supabase.from("profiles").select("id, name, phone"),
+            supabase
+              .from("accounts")
+              .select("id, customer_id, name, mobile")
+              .ilike("mobile", `%${normPhone}`),
+            supabase
+              .from("profiles")
+              .select("id, name, phone")
+              .ilike("phone", `%${normPhone}`),
           ]);
 
           const allAccounts = accountsRes.data || [];
@@ -3823,6 +3828,19 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
           });
           if (accErr) {
             await supabase.from("profiles").delete().eq("id", customerId);
+            if (
+              accErr.code === "23505" ||
+              accErr.message?.includes("duplicate") ||
+              accErr.message?.includes("idx_accounts_norm_mobile_norm_name")
+            ) {
+              return json(
+                {
+                  success: false,
+                  error: "A customer with this name and mobile number already exists.",
+                },
+                409,
+              );
+            }
             return json({ success: false, error: accErr.message }, 400);
           }
 

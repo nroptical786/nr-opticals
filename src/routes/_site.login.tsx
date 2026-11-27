@@ -144,17 +144,6 @@ function LoginPage() {
   const { role, isAuthLoading, signInWithPin, updatePin } = useStore();
   const navigate = useNavigate();
 
-  useEffect(() => {
-    if (!isAuthLoading && role && role !== "guest") {
-      const destination = role === "master_admin" ? "/admin/master" : role === "admin" ? "/admin" : "/portal";
-      navigate({ to: destination, replace: true });
-    }
-  }, [role, isAuthLoading, navigate]);
-
-  if (isAuthLoading || (role && role !== "guest")) {
-    return <BrandedLoadingScreen status="Verifying secure session…" />;
-  }
-
   const [identifier, setIdentifier] = useState("");
   const [pin, setPin] = useState("");
   const [showPin, setShowPin] = useState(false);
@@ -174,6 +163,17 @@ function LoginPage() {
   const [changePinLoading, setChangePinLoading] = useState(false);
 
   const pinInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isAuthLoading && role && role !== "guest") {
+      const destination = role === "master_admin" ? "/admin/master" : role === "admin" ? "/admin" : "/portal";
+      navigate({ to: destination, replace: true });
+    }
+  }, [role, isAuthLoading, navigate]);
+
+  if (isAuthLoading || (role && role !== "guest")) {
+    return <BrandedLoadingScreen status="Verifying secure session…" />;
+  }
 
   const handlePinChange = (val: string) => {
     // Only accept numeric digits up to 6 characters
