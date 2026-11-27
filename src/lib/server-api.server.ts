@@ -194,6 +194,19 @@ export function getClientIp(req: Request): string {
   );
 }
 
+// Customer phone & name normalization for consistent deduplication
+export function normalizeIndianMobile(raw: string): string {
+  const digits = String(raw || "").replace(/\D/g, "");
+  return digits.length >= 10 ? digits.slice(-10) : digits;
+}
+
+export function normalizeCustomerName(name: string): string {
+  return String(name || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
 // Partnership Calculation Utility
 // Gross ₹20 -> Deduct Gateway/Taxes -> Remaining Distributable -> Fixed Developer (₹2) -> Fixed Doctor (₹2) -> Optical Owner (Remaining)
 export function calculatePartnerShare(grossAmount: number, gatewayFee = 0.47, taxDeductions = 0.0) {
@@ -3694,20 +3707,57 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
         }
 
         const supabase = createServerSupabaseClient();
-        const { data: mobileClash, error: clashErr } = await supabase
-          .from("accounts")
-          .select("id")
-          .eq("mobile", phone)
-          .limit(1);
-        if (clashErr) return json({ success: false, error: clashErr.message }, 500);
-        if (mobileClash && mobileClash.length > 0) {
-          return json(
-            {
-              success: false,
-              error: `Mobile number ${phone} is already registered. Search for the existing customer instead.`,
-            },
-            409,
-          );
+        const normPhone = normalizeIndianMobile(phone);
+        const normName = normalizeCustomerName(name);
+
+        if (supabase) {
+          // Combination duplicate prevention: Normalized Mobile + Normalized Name
+          // Same Mobile + Same Name -> Prevent duplicate (409)
+          // Same Mobile + Different Name -> Allow separate account (e.g. family members)
+          // Different Mobile + Same Name -> Allow separate account
+          const [accountsRes, profilesRes] = await Promise.all([
+            supabase.from("accounts").select("id, customer_id, name, mobile"),
+            supabase.from("profiles").select("id, name, phone"),
+          ]);
+
+          const allAccounts = accountsRes.data || [];
+          const allProfiles = profilesRes.data || [];
+
+          let matchedCustomerId: string | null = null;
+          for (const acc of allAccounts) {
+            if (acc.mobile && acc.name) {
+              const accPhone = normalizeIndianMobile(acc.mobile);
+              const accName = normalizeCustomerName(acc.name);
+              if (accPhone === normPhone && accName === normName) {
+                matchedCustomerId = acc.customer_id || acc.id;
+                break;
+              }
+            }
+          }
+
+          if (!matchedCustomerId) {
+            for (const prof of allProfiles) {
+              if (prof.phone && prof.name) {
+                const profPhone = normalizeIndianMobile(prof.phone);
+                const profName = normalizeCustomerName(prof.name);
+                if (profPhone === normPhone && profName === normName) {
+                  matchedCustomerId = prof.id;
+                  break;
+                }
+              }
+            }
+          }
+
+          if (matchedCustomerId) {
+            return json(
+              {
+                success: false,
+                error: "A customer with this name and mobile number already exists.",
+                existingCustomerId: matchedCustomerId,
+              },
+              409,
+            );
+          }
         }
         const customerId =
           typeof body.id === "string" && /^[0-9a-f-]{36}$/i.test(body.id)
@@ -3933,16 +3983,17 @@ async function internalHandleApiRequest(request: Request, _env: unknown): Promis
                   403,
                 );
               }
+              const checkName = normalizeCustomerName(body.name !== undefined ? String(body.name) : (current as any)?.name || "");
               const { data: clash } = await supabase
                 .from("accounts")
-                .select("id")
+                .select("id, name")
                 .eq("mobile", digits)
                 .neq("id", targetCustomerId)
-                .neq("customer_id", targetCustomerId)
-                .limit(1);
-              if (clash && clash.length > 0) {
+                .neq("customer_id", targetCustomerId);
+              const exactDup = clash?.find((a: any) => normalizeCustomerName(a.name) === checkName);
+              if (exactDup) {
                 return json(
-                  { success: false, error: `Mobile ${digits} is already registered to another account.` },
+                  { success: false, error: "A customer with this name and mobile number already exists." },
                   409,
                 );
               }

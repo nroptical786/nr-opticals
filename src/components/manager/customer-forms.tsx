@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { CalendarPlus, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ export function ProfileForm({
   onCreated?: (customer: Customer) => void;
 }) {
   const s = useStore();
+  const navigate = useNavigate();
   const [f, setF] = useState({
     name: customer?.name ?? "",
     phone: customer?.phone ?? "",
@@ -25,6 +27,7 @@ export function ProfileForm({
     notes: customer?.notes ?? "",
   });
   const [error, setError] = useState("");
+  const [existingId, setExistingId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   return (
     <form
@@ -32,6 +35,8 @@ export function ProfileForm({
       onSubmit={async (e) => {
         e.preventDefault();
         if (submitting) return;
+        setError("");
+        setExistingId(null);
         if (f.name.trim().length < 2 || !/^[+\d][\d\s-]{8,}$/.test(f.phone.trim())) {
           setError("Enter a full name and a valid phone number.");
           return;
@@ -49,38 +54,53 @@ export function ProfileForm({
           city: f.address.trim().split(",").pop()?.trim() || "Hyderabad",
           notes: f.notes.trim() || undefined,
         };
-            setSubmitting(true);
-            try {
-              if (customer) {
-                const res = await s.updateCustomer({ ...customer, ...payload });
-                if (!res.success) {
-                  toast.error(res.error || "Failed to update customer profile");
-                  return;
-                }
-                toast.success("Customer profile updated");
-                close();
+        setSubmitting(true);
+        try {
+          if (customer) {
+            const res = await s.updateCustomer({ ...customer, ...payload });
+            if (!res.success) {
+              if (res.error?.includes("already exists")) {
+                setError("A customer with this name and mobile number already exists.");
               } else {
-                const res = await s.addCustomer(payload);
-                if (!res.success) {
-                  toast.error(res.error || "Failed to register customer");
-                  return;
-                }
-                const newCust: Customer = {
-                  ...payload,
-                  id: res.id,
-                  joinedAt: new Date().toISOString().slice(0, 10),
-                };
-                toast.success("Customer profile registered successfully");
-                close();
-                if (onCreated) {
-                  onCreated(newCust);
-                }
+                toast.error(res.error || "Failed to update customer profile");
               }
-          } finally {
-            setSubmitting(false);
+              return;
+            }
+            toast.success("Customer profile updated");
+            close();
+          } else {
+            const res = (await s.addCustomer(payload)) as {
+              success: boolean;
+              id?: string;
+              error?: string;
+              existingCustomerId?: string;
+            };
+            if (!res.success) {
+              if (res.error?.includes("already exists")) {
+                setError("A customer with this name and mobile number already exists.");
+                if (res.existingCustomerId) {
+                  setExistingId(res.existingCustomerId);
+                }
+              } else {
+                toast.error(res.error || "Failed to register customer");
+              }
+              return;
+            }
+            const newCust: Customer = {
+              ...payload,
+              id: res.id || "",
+              joinedAt: new Date().toISOString().slice(0, 10),
+            };
+            toast.success("Customer profile registered successfully");
+            close();
+            if (onCreated) {
+              onCreated(newCust);
+            }
           }
+        } finally {
+          setSubmitting(false);
         }
-      }
+      }}
     >
       <Field
         label="Full name"
@@ -125,9 +145,25 @@ export function ProfileForm({
         </div>
       )}
       {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
+        <div className="rounded-xl border border-destructive/25 bg-destructive/5 p-3.5 space-y-2">
+          <p role="alert" className="text-xs font-semibold text-destructive leading-relaxed">
+            {error}
+          </p>
+          {existingId && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full h-8 text-xs font-semibold text-primary border-primary/30 hover:bg-primary/10 shadow-2xs"
+              onClick={() => {
+                close();
+                navigate({ to: "/admin/customers/$customerId", params: { customerId: existingId } });
+              }}
+            >
+              Open Existing Customer Record
+            </Button>
+          )}
+        </div>
       )}
       <SaveButton disabled={submitting}>
         {submitting ? "Saving changes…" : "Save changes"}

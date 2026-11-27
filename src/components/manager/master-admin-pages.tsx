@@ -49,6 +49,11 @@ import {
   Radio,
   Globe,
   AlertCircle,
+  ChevronRight,
+  ChevronLeft,
+  LayoutGrid,
+  Sparkles,
+  Ban,
 } from "lucide-react";
 import QRCode from "qrcode";
 import { toast } from "sonner";
@@ -85,6 +90,7 @@ export function MasterAdminControlCenter() {
     | "security"
     | "settings"
     | "audit"
+    | "more"
   >("dashboard");
 
   // Smooth session restoration check
@@ -115,6 +121,15 @@ export function MasterAdminControlCenter() {
     );
   }
 
+  const isMoreSubTab =
+    tab === "accounts" ||
+    tab === "hero" ||
+    tab === "social" ||
+    tab === "compliance" ||
+    tab === "security" ||
+    tab === "settings" ||
+    tab === "audit";
+
   return (
     <div className="space-y-6">
       {/* Top Banner / Breadcrumb */}
@@ -144,8 +159,37 @@ export function MasterAdminControlCenter() {
         </div>
       </div>
 
-      {/* Tabs Switcher */}
-      <div className="flex overflow-x-auto no-scrollbar gap-1.5 rounded-2xl border border-border bg-card p-1.5 shadow-2xs">
+      {/* Mobile-First Primary Navigation Bar (< md) */}
+      <div className="md:hidden flex overflow-x-auto no-scrollbar gap-1 rounded-2xl border border-border bg-card p-1 shadow-2xs">
+        {[
+          { id: "dashboard", label: "Overview", icon: TrendingUp },
+          { id: "pricing", label: "Subscriptions", icon: IndianRupee },
+          { id: "cancellations", label: "AutoPay", icon: AlertTriangle },
+          { id: "partners", label: "Revenue", icon: Handshake },
+          { id: "dynamic-qr", label: "Dynamic QR", icon: QrCode },
+          { id: "more", label: "More", icon: LayoutGrid },
+        ].map((t) => {
+          const Icon = t.icon;
+          const active = t.id === "more" ? isMoreSubTab || tab === "more" : tab === t.id;
+          return (
+            <button
+              key={t.id}
+              onClick={() => setTab(t.id as any)}
+              className={`flex-1 min-w-[70px] flex flex-col items-center justify-center gap-1 rounded-xl py-2 px-1 text-[11px] font-semibold transition-all ${
+                active
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+              }`}
+            >
+              <Icon className="size-4" />
+              <span>{t.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Desktop Responsive Tabs (>= md) */}
+      <div className="hidden md:flex overflow-x-auto no-scrollbar gap-1.5 rounded-2xl border border-border bg-card p-1.5 shadow-2xs">
         {(
           [
             { id: "dashboard", label: "Overview", icon: TrendingUp },
@@ -168,10 +212,11 @@ export function MasterAdminControlCenter() {
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${active
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                }`}
+              className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
+                active
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+              }`}
             >
               <Icon className="size-3.5" />
               <span>{t.label}</span>
@@ -180,8 +225,25 @@ export function MasterAdminControlCenter() {
         })}
       </div>
 
+      {/* Sub-tab back breadcrumb on mobile when drilled into a "More" secondary view */}
+      {isMoreSubTab && (
+        <div className="md:hidden flex items-center justify-between bg-card rounded-xl border border-border p-2.5 shadow-2xs">
+          <button
+            type="button"
+            onClick={() => setTab("more")}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline"
+          >
+            <ChevronLeft className="size-4" /> Back to Management Hub
+          </button>
+          <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+            {tab.replace("-", " ")}
+          </span>
+        </div>
+      )}
+
       {/* Tab Panels */}
-      {tab === "dashboard" && <MasterDashboardOverview />}
+      {tab === "dashboard" && <MasterDashboardOverview onNavigate={(t) => setTab(t)} />}
+      {tab === "more" && <MasterManagementHub onSelect={(t) => setTab(t)} />}
       {tab === "accounts" && <MasterAccountsManagement />}
       {tab === "hero" && <MasterHeroImageManagement />}
       {tab === "social" && <MasterSocialMediaManagement />}
@@ -197,28 +259,254 @@ export function MasterAdminControlCenter() {
   );
 }
 
-function MasterDashboardOverview() {
-  const { accounts, customers, subscriptions, payments, appointments, visits, isSupabaseLive } =
+function MasterManagementHub({ onSelect }: { onSelect: (tab: any) => void }) {
+  const [query, setQuery] = useState("");
+
+  const sections = [
+    {
+      category: "Account Governance",
+      items: [
+        {
+          id: "accounts",
+          title: "User & Role Directory",
+          desc: "Manage customer, store admin, and master admin accounts",
+          icon: Users,
+          color: "bg-indigo-500/10 text-indigo-600",
+        },
+        {
+          id: "security",
+          title: "My Credentials & PIN",
+          desc: "Master Admin authentication, session keys, and PIN rotation",
+          icon: KeyRound,
+          color: "bg-emerald-500/10 text-emerald-600",
+        },
+      ],
+    },
+    {
+      category: "Content & Branding",
+      items: [
+        {
+          id: "hero",
+          title: "Hero Management",
+          desc: "Promotional hero banners, seasonal discounts, and announcements",
+          icon: ImageIcon,
+          color: "bg-primary/10 text-primary",
+        },
+        {
+          id: "social",
+          title: "Social Media CMS",
+          desc: "YouTube showcase reels, Instagram, and social handles",
+          icon: Share2,
+          color: "bg-sky-500/10 text-sky-600",
+        },
+      ],
+    },
+    {
+      category: "Legal & System Configuration",
+      items: [
+        {
+          id: "compliance",
+          title: "Legal & DPDP Compliance",
+          desc: "Statutory policies, digital consent ledger, and erasure requests",
+          icon: Scale,
+          color: "bg-amber-500/10 text-amber-600",
+        },
+        {
+          id: "settings",
+          title: "Application Settings",
+          desc: "Store profile, contact information, and business hours",
+          icon: Settings,
+          color: "bg-muted text-foreground",
+        },
+        {
+          id: "audit",
+          title: "Security Audit Logs",
+          desc: "Cryptographic activity trail, role changes, and auth alerts",
+          icon: FileText,
+          color: "bg-purple-500/10 text-purple-600",
+        },
+      ],
+    },
+  ];
+
+  const filteredSections = sections
+    .map((sec) => ({
+      ...sec,
+      items: sec.items.filter(
+        (it) =>
+          !query ||
+          it.title.toLowerCase().includes(query.toLowerCase()) ||
+          it.desc.toLowerCase().includes(query.toLowerCase()) ||
+          sec.category.toLowerCase().includes(query.toLowerCase()),
+      ),
+    }))
+    .filter((sec) => sec.items.length > 0);
+
+  return (
+    <div className="space-y-5 animate-in fade-in duration-200">
+      <div className="relative">
+        <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search management tools and system settings…"
+          className="w-full h-11 rounded-2xl border border-border bg-card pl-10 pr-4 text-xs font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary shadow-2xs"
+        />
+      </div>
+
+      <div className="space-y-4">
+        {filteredSections.map((sec) => (
+          <div key={sec.category} className="space-y-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground px-1">
+              {sec.category}
+            </h3>
+            <div className="rounded-2xl border border-border bg-card divide-y divide-border/60 overflow-hidden shadow-2xs">
+              {sec.items.map((it) => {
+                const Icon = it.icon;
+                return (
+                  <button
+                    key={it.id}
+                    type="button"
+                    onClick={() => onSelect(it.id)}
+                    className="w-full flex items-center justify-between p-3.5 sm:p-4 text-left transition-colors hover:bg-secondary/40 active:bg-secondary/60 group"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className={`flex size-10 items-center justify-center rounded-xl ${it.color} shrink-0`}>
+                        <Icon className="size-5" />
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
+                          {it.title}
+                        </h4>
+                        <p className="text-xs text-muted-foreground line-clamp-1">{it.desc}</p>
+                      </div>
+                    </div>
+                    <ChevronRight className="size-4 text-muted-foreground shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function MasterDashboardOverview({ onNavigate }: { onNavigate?: (tab: any) => void }) {
+  const { accounts, customers, subscriptions, payments, appointments, visits, isSupabaseLive, settings } =
     useStore();
 
   const totalRevenue = payments
     .filter((p) => p.status === "paid")
     .reduce((sum, p) => sum + p.amount, 0);
   const activeSubs = subscriptions.filter((s) => s.status === "active").length;
-  const mrr = activeSubs * 10;
+  const currentPrice = settings.membershipPrice || 20;
+  const mrr = activeSubs * currentPrice;
   const activeAccounts = accounts.filter((a) => a.status === "active").length;
   const lockedOrDisabled = accounts.filter((a) => a.status !== "active").length;
   const masterAdmins = accounts.filter((a) => a.role === "master_admin").length;
   const storeAdmins = accounts.filter((a) => a.role === "admin").length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-in fade-in duration-200">
+      {/* Mobile-First Quick Actions Toolbar */}
+      <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="flex size-7 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <Sparkles className="size-4" />
+            </span>
+            <div>
+              <h2 className="text-sm font-bold text-foreground">Quick Actions</h2>
+              <p className="text-[11px] text-muted-foreground">Instant management shortcuts</p>
+            </div>
+          </div>
+          <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">iOS Control</span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 pt-1">
+          <button
+            type="button"
+            onClick={() => onNavigate?.("dynamic-qr")}
+            className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-background/80 hover:bg-secondary p-3 text-center transition-all hover:scale-[1.02] shadow-2xs group"
+          >
+            <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+              <QrCode className="size-4" />
+            </div>
+            <span className="text-xs font-semibold text-foreground">Create QR</span>
+            <span className="text-[10px] text-muted-foreground">Dynamic Standee</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate?.("partners")}
+            className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-background/80 hover:bg-secondary p-3 text-center transition-all hover:scale-[1.02] shadow-2xs group"
+          >
+            <div className="flex size-9 items-center justify-center rounded-xl bg-destructive/10 text-destructive group-hover:bg-destructive group-hover:text-destructive-foreground transition-colors">
+              <AlertTriangle className="size-4" />
+            </div>
+            <span className="text-xs font-semibold text-foreground">Failed Payments</span>
+            <span className="text-[10px] text-muted-foreground">Failure audit</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate?.("pricing")}
+            className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-background/80 hover:bg-secondary p-3 text-center transition-all hover:scale-[1.02] shadow-2xs group"
+          >
+            <div className="flex size-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+              <ShieldCheck className="size-4" />
+            </div>
+            <span className="text-xs font-semibold text-foreground">Subscriptions</span>
+            <span className="text-[10px] text-muted-foreground">Care Plus plans</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate?.("cancellations")}
+            className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-background/80 hover:bg-secondary p-3 text-center transition-all hover:scale-[1.02] shadow-2xs group"
+          >
+            <div className="flex size-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 group-hover:bg-amber-600 group-hover:text-white transition-colors">
+              <Ban className="size-4" />
+            </div>
+            <span className="text-xs font-semibold text-foreground">Cancel AutoPay</span>
+            <span className="text-[10px] text-muted-foreground">Mandate control</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate?.("partners")}
+            className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-background/80 hover:bg-secondary p-3 text-center transition-all hover:scale-[1.02] shadow-2xs group"
+          >
+            <div className="flex size-9 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 group-hover:bg-sky-600 group-hover:text-white transition-colors">
+              <IndianRupee className="size-4" />
+            </div>
+            <span className="text-xs font-semibold text-foreground">View Revenue</span>
+            <span className="text-[10px] text-muted-foreground">Collections & MRR</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate?.("partners")}
+            className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-background/80 hover:bg-secondary p-3 text-center transition-all hover:scale-[1.02] shadow-2xs group"
+          >
+            <div className="flex size-9 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+              <Handshake className="size-4" />
+            </div>
+            <span className="text-xs font-semibold text-foreground">Partnerships</span>
+            <span className="text-[10px] text-muted-foreground">Revenue shares</span>
+          </button>
+        </div>
+      </div>
+
       {/* Metric Cards Grid */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs space-y-1">
           <p className="text-xs text-muted-foreground">Total Customer Profiles</p>
           <p className="text-2xl font-bold tracking-tight text-foreground">{customers.length}</p>
-          <p className="text-[11px] text-muted-foreground">{activeSubs} with active ₹10 pass</p>
+          <p className="text-[11px] text-muted-foreground">{activeSubs} with active Care Plus (₹{currentPrice}/mo)</p>
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs space-y-1">
@@ -2493,13 +2781,47 @@ function MasterCancellationManagement() {
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   const cancellationList = useMemo(() => {
-    return subscriptions
+    // Group subscriptions by customerId to determine their single authoritative current subscription.
+    // Active / verified subscriptions strictly override stale historical cancellations.
+    const statusPriority: Record<string, number> = {
+      active: 10,
+      past_due: 8,
+      cancellation_pending: 6,
+      pending_auth: 4,
+      created: 2,
+      cancelled: 1,
+      mandate_cancelled: 1,
+    };
+
+    const subsByCustomer = new Map<string, (typeof subscriptions)[0]>();
+    for (const sub of subscriptions) {
+      const existing = subsByCustomer.get(sub.customerId);
+      if (!existing) {
+        subsByCustomer.set(sub.customerId, sub);
+      } else {
+        const prioExisting = statusPriority[existing.status] || 0;
+        const prioNew = statusPriority[sub.status] || 0;
+        if (prioNew > prioExisting) {
+          subsByCustomer.set(sub.customerId, sub);
+        } else if (prioNew === prioExisting) {
+          const timeExisting = new Date(existing.startedAt || 0).getTime();
+          const timeNew = new Date(sub.startedAt || 0).getTime();
+          if (timeNew > timeExisting) {
+            subsByCustomer.set(sub.customerId, sub);
+          }
+        }
+      }
+    }
+
+    const authoritativeSubs = Array.from(subsByCustomer.values());
+
+    return authoritativeSubs
       .filter((s) => {
         if (filter === "pending") return s.status === "cancellation_pending";
         if (filter === "cancelled") return s.status === "cancelled";
         if (filter === "mandate_cancelled") return s.status === "mandate_cancelled";
         if (filter === "active") return s.status === "active";
-        return true;
+        return s.status === "cancellation_pending" || s.status === "cancelled" || s.status === "mandate_cancelled";
       })
       .filter((s) => {
         if (!search) return true;

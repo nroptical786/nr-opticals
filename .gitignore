@@ -39,3 +39,6 @@ dist-ssr
 # Agent files
 .agents/
 skills-lock.json
+
+# Local Database Backups
+backups/

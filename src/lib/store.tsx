@@ -1807,7 +1807,7 @@ function useAppState() {
 
     addCustomer: async (
       c: Omit<Customer, "id" | "joinedAt">,
-    ): Promise<{ success: boolean; id: string; error?: string }> => {
+    ): Promise<{ success: boolean; id: string; error?: string; existingCustomerId?: string }> => {
       const id =
         typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
           ? crypto.randomUUID()
@@ -1861,7 +1861,12 @@ function useAppState() {
               customers: d.customers.filter((x) => x.id !== id),
               subscriptions: d.subscriptions.filter((x) => x.customerId !== id),
             }));
-            return { success: false, id, error: json.error };
+            return {
+              success: false,
+              id,
+              error: json.error,
+              existingCustomerId: json.existingCustomerId,
+            };
           }
           return { success: true, id };
         } catch {
