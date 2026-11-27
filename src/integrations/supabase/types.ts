@@ -463,6 +463,51 @@ export type Database = {
           },
         ]
       }
+      dynamic_qr_codes: {
+        Row: {
+          created_at: string | null
+          description: string | null
+          destination_url: string
+          id: string
+          is_enabled: boolean | null
+          last_scanned_at: string | null
+          permanent_url: string
+          scan_count: number | null
+          slug: string
+          title: string | null
+          updated_at: string | null
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          description?: string | null
+          destination_url: string
+          id: string
+          is_enabled?: boolean | null
+          last_scanned_at?: string | null
+          permanent_url: string
+          scan_count?: number | null
+          slug: string
+          title?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          description?: string | null
+          destination_url?: string
+          id?: string
+          is_enabled?: boolean | null
+          last_scanned_at?: string | null
+          permanent_url?: string
+          scan_count?: number | null
+          slug?: string
+          title?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       legal_documents: {
         Row: {
           content: string
@@ -508,6 +553,39 @@ export type Database = {
           title?: string
           updated_at?: string
           version?: string
+        }
+        Relationships: []
+      }
+      membership_card_photos: {
+        Row: {
+          created_at: string | null
+          customer_id: string
+          file_size: number | null
+          id: string
+          mime_type: string | null
+          photo_url: string
+          storage_path: string
+          uploaded_by: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          customer_id: string
+          file_size?: number | null
+          id?: string
+          mime_type?: string | null
+          photo_url: string
+          storage_path: string
+          uploaded_by?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          customer_id?: string
+          file_size?: number | null
+          id?: string
+          mime_type?: string | null
+          photo_url?: string
+          storage_path?: string
+          uploaded_by?: string | null
         }
         Relationships: []
       }
@@ -1906,8 +1984,9 @@ export type Database = {
           auth_user_id: string | null
           city: string | null
           created_at: string
-          email: string
+          email: string | null
           id: string
+          membership_card_url: string | null
           name: string
           notes: string | null
           phone: string
@@ -1920,8 +1999,9 @@ export type Database = {
           auth_user_id?: string | null
           city?: string | null
           created_at?: string
-          email?: string
+          email?: string | null
           id?: string
+          membership_card_url?: string | null
           name: string
           notes?: string | null
           phone: string
@@ -1934,8 +2014,9 @@ export type Database = {
           auth_user_id?: string | null
           city?: string | null
           created_at?: string
-          email?: string
+          email?: string | null
           id?: string
+          membership_card_url?: string | null
           name?: string
           notes?: string | null
           phone?: string
@@ -2041,7 +2122,12 @@ export type Database = {
       shop_settings: {
         Row: {
           address: string | null
+          build_by_brand: string | null
+          build_by_show: boolean | null
+          build_by_text: string | null
+          build_by_url: string | null
           closing_time: string | null
+          desktop_hero_image: string | null
           email: string | null
           hours: string | null
           id: string
@@ -2050,10 +2136,16 @@ export type Database = {
           map_query: string | null
           membership_price: number
           membership_terms: string | null
+          mobile_hero_image: string | null
           opening_time: string | null
           phone: string | null
           razorpay_key_id: string | null
           shop_name: string
+          social_columns: number | null
+          social_greeting: string | null
+          social_heading: string | null
+          social_platforms: Json | null
+          social_subtitle: string | null
           tagline: string | null
           updated_at: string
           weekly_holiday: string | null
@@ -2061,7 +2153,12 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          build_by_brand?: string | null
+          build_by_show?: boolean | null
+          build_by_text?: string | null
+          build_by_url?: string | null
           closing_time?: string | null
+          desktop_hero_image?: string | null
           email?: string | null
           hours?: string | null
           id?: string
@@ -2070,10 +2167,16 @@ export type Database = {
           map_query?: string | null
           membership_price?: number
           membership_terms?: string | null
+          mobile_hero_image?: string | null
           opening_time?: string | null
           phone?: string | null
           razorpay_key_id?: string | null
           shop_name?: string
+          social_columns?: number | null
+          social_greeting?: string | null
+          social_heading?: string | null
+          social_platforms?: Json | null
+          social_subtitle?: string | null
           tagline?: string | null
           updated_at?: string
           weekly_holiday?: string | null
@@ -2081,7 +2184,12 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          build_by_brand?: string | null
+          build_by_show?: boolean | null
+          build_by_text?: string | null
+          build_by_url?: string | null
           closing_time?: string | null
+          desktop_hero_image?: string | null
           email?: string | null
           hours?: string | null
           id?: string
@@ -2090,10 +2198,16 @@ export type Database = {
           map_query?: string | null
           membership_price?: number
           membership_terms?: string | null
+          mobile_hero_image?: string | null
           opening_time?: string | null
           phone?: string | null
           razorpay_key_id?: string | null
           shop_name?: string
+          social_columns?: number | null
+          social_greeting?: string | null
+          social_heading?: string | null
+          social_platforms?: Json | null
+          social_subtitle?: string | null
           tagline?: string | null
           updated_at?: string
           weekly_holiday?: string | null
@@ -2155,15 +2269,89 @@ export type Database = {
           },
         ]
       }
-      subscriptions: {
+      subscription_cancellation_requests: {
         Row: {
-          activated_at: string | null
-          cancellation_reason: string | null
-          cancelled_at: string | null
           created_at: string
           customer_id: string
           id: string
+          notes: string | null
+          provider_subscription_id: string | null
+          reason: string | null
+          requested_at: string
+          status: string
+          subscription_id: string | null
+          updated_at: string
+          upi_app: string | null
+          verification_logs: Json | null
+          verified_at: string | null
+          verified_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          customer_id: string
+          id?: string
+          notes?: string | null
+          provider_subscription_id?: string | null
+          reason?: string | null
+          requested_at?: string
+          status?: string
+          subscription_id?: string | null
+          updated_at?: string
+          upi_app?: string | null
+          verification_logs?: Json | null
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          customer_id?: string
+          id?: string
+          notes?: string | null
+          provider_subscription_id?: string | null
+          reason?: string | null
+          requested_at?: string
+          status?: string
+          subscription_id?: string | null
+          updated_at?: string
+          upi_app?: string | null
+          verification_logs?: Json | null
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_cancellation_requests_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subscription_cancellation_requests_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subscriptions: {
+        Row: {
+          activated_at: string | null
+          cancellation_confirmed_at: string | null
+          cancellation_reason: string | null
+          cancellation_requested_at: string | null
+          cancellation_source: string | null
+          cancelled_at: string | null
+          card_photo_url: string | null
+          created_at: string
+          customer_id: string
+          id: string
+          last_verification_at: string | null
+          mandate_reference: string | null
+          mandate_status: string | null
           next_billing_at: string | null
+          payment_method: string | null
           plan_id: string | null
           plan_name: string | null
           price_inr: number
@@ -2171,15 +2359,26 @@ export type Database = {
           started_at: string
           status: Database["public"]["Enums"]["subscription_status"]
           updated_at: string
+          upi_app: string | null
+          verification_notes: string | null
+          verification_status: string | null
         }
         Insert: {
           activated_at?: string | null
+          cancellation_confirmed_at?: string | null
           cancellation_reason?: string | null
+          cancellation_requested_at?: string | null
+          cancellation_source?: string | null
           cancelled_at?: string | null
+          card_photo_url?: string | null
           created_at?: string
           customer_id: string
           id?: string
+          last_verification_at?: string | null
+          mandate_reference?: string | null
+          mandate_status?: string | null
           next_billing_at?: string | null
+          payment_method?: string | null
           plan_id?: string | null
           plan_name?: string | null
           price_inr?: number
@@ -2187,15 +2386,26 @@ export type Database = {
           started_at?: string
           status?: Database["public"]["Enums"]["subscription_status"]
           updated_at?: string
+          upi_app?: string | null
+          verification_notes?: string | null
+          verification_status?: string | null
         }
         Update: {
           activated_at?: string | null
+          cancellation_confirmed_at?: string | null
           cancellation_reason?: string | null
+          cancellation_requested_at?: string | null
+          cancellation_source?: string | null
           cancelled_at?: string | null
+          card_photo_url?: string | null
           created_at?: string
           customer_id?: string
           id?: string
+          last_verification_at?: string | null
+          mandate_reference?: string | null
+          mandate_status?: string | null
           next_billing_at?: string | null
+          payment_method?: string | null
           plan_id?: string | null
           plan_name?: string | null
           price_inr?: number
@@ -2203,6 +2413,9 @@ export type Database = {
           started_at?: string
           status?: Database["public"]["Enums"]["subscription_status"]
           updated_at?: string
+          upi_app?: string | null
+          verification_notes?: string | null
+          verification_status?: string | null
         }
         Relationships: [
           {
@@ -2363,21 +2576,48 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_customer_atomic: {
+        Args: {
+          p_actor_id?: string
+          p_actor_role?: string
+          p_address?: string
+          p_age?: number
+          p_city?: string
+          p_id: string
+          p_name: string
+          p_notes?: string
+          p_phone: string
+          p_sub_id?: string
+          p_sub_price?: number
+        }
+        Returns: Json
+      }
       get_public_shop_settings: {
         Args: never
         Returns: {
           address: string
+          build_by_brand: string
+          build_by_show: boolean
+          build_by_text: string
+          build_by_url: string
           closing_time: string
+          desktop_hero_image: string
           email: string
           hours: string
           id: string
           map_query: string
           membership_price: number
           membership_terms: string
+          mobile_hero_image: string
           opening_time: string
           phone: string
           razorpay_key_id: string
           shop_name: string
+          social_columns: number
+          social_greeting: string
+          social_heading: string
+          social_platforms: Json
+          social_subtitle: string
           tagline: string
           updated_at: string
           weekly_holiday: string
@@ -2411,6 +2651,11 @@ export type Database = {
         | "cancelled"
         | "expired"
         | "failed"
+        | "cancellation_pending"
+        | "mandate_cancelled"
+        | "paused"
+        | "payment_failed"
+        | "halted"
       user_role:
         | "guest"
         | "customer"
@@ -2556,6 +2801,11 @@ export const Constants = {
         "cancelled",
         "expired",
         "failed",
+        "cancellation_pending",
+        "mandate_cancelled",
+        "paused",
+        "payment_failed",
+        "halted",
       ],
       user_role: [
         "guest",
