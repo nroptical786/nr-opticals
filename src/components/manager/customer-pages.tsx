@@ -28,6 +28,13 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
+  SkeletonDashboard,
+  SkeletonTable,
+  SkeletonPage,
+  SkeletonCard,
+  SkeletonList,
+} from "@/components/ui/skeleton";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -158,6 +165,19 @@ export function PaymentTable({
 }) {
   const s = useStore();
   const rows = s.payments.filter((p) => !customerId || p.customerId === customerId);
+
+  if (s.isDataLoading && !rows.length) {
+    return (
+      <SkeletonTable
+        rows={5}
+        headers={
+          showCustomer
+            ? ["Date", "Customer", "Purpose", "Amount", "Status", "Receipt"]
+            : ["Date", "Purpose", "Amount", "Status", "Receipt"]
+        }
+      />
+    );
+  }
 
   if (!rows.length) return <EmptyState icon={CreditCard} title="No payments on record yet" />;
 
@@ -496,6 +516,11 @@ export function MembershipSummary({ customerId }: { customerId: string }) {
 export function CustomerOverview() {
   const s = useStore();
   const r = useCustomerRecords(s.customerId);
+
+  if (s.isDataLoading && !r.customer) {
+    return <SkeletonDashboard cards={3} showChart={false} tableRows={4} />;
+  }
+
   const upcoming = r.appointments.filter((a) => a.status === "scheduled");
   const latestRx = [...r.prescriptions].sort((a, b) => b.date.localeCompare(a.date))[0];
   const totalSpent = r.payments
@@ -808,6 +833,15 @@ export function CustomerMembership() {
   const s = useStore();
   const r = useCustomerRecords(s.customerId);
 
+  if (s.isDataLoading && !r.customer) {
+    return (
+      <SkeletonPage title="My Membership">
+        <SkeletonCard />
+        <SkeletonTable rows={3} headers={["Event", "Date"]} />
+      </SkeletonPage>
+    );
+  }
+
   return (
     <>
       <PageHeader
@@ -847,7 +881,19 @@ export function CustomerPayments() {
 }
 
 export function CustomerRecords() {
-  const r = useCustomerRecords(useStore().customerId);
+  const s = useStore();
+  const r = useCustomerRecords(s.customerId);
+
+  if (s.isDataLoading && r.prescriptions.length === 0) {
+    return (
+      <SkeletonPage title="My Eye Records">
+        <div className="grid gap-4 md:grid-cols-2">
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      </SkeletonPage>
+    );
+  }
 
   return (
     <>
@@ -913,6 +959,14 @@ export function CustomerRecords() {
 export function CustomerAppointments() {
   const s = useStore();
   const r = useCustomerRecords(s.customerId);
+
+  if (s.isDataLoading && r.appointments.length === 0) {
+    return (
+      <SkeletonPage title="Appointments">
+        <SkeletonList items={3} />
+      </SkeletonPage>
+    );
+  }
 
   return (
     <>

@@ -58,6 +58,15 @@ import {
 import QRCode from "qrcode";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  Skeleton,
+  SkeletonDashboard,
+  SkeletonTable,
+  SkeletonPage,
+  SkeletonMetricCard,
+  SkeletonCard,
+  SkeletonList,
+} from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -395,8 +404,12 @@ function MasterManagementHub({ onSelect }: { onSelect: (tab: any) => void }) {
 }
 
 function MasterDashboardOverview({ onNavigate }: { onNavigate?: (tab: any) => void }) {
-  const { accounts, customers, subscriptions, payments, appointments, visits, isSupabaseLive, settings } =
+  const { accounts, customers, subscriptions, payments, appointments, visits, isSupabaseLive, settings, isDataLoading } =
     useStore();
+
+  if (isDataLoading && accounts.length === 0) {
+    return <SkeletonDashboard cards={4} showChart={true} tableRows={6} />;
+  }
 
   const totalRevenue = payments
     .filter((p) => p.status === "paid")
@@ -3689,6 +3702,31 @@ export function MasterPartnershipRevenueView() {
     { id: "prev_month", label: "Previous Month" },
     { id: "custom", label: "Custom Range" },
   ];
+
+  if (loading && distributions.length === 0) {
+    return (
+      <SkeletonPage title="Partnership & Revenue Management">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+          <SkeletonMetricCard />
+          <SkeletonMetricCard />
+          <SkeletonMetricCard />
+        </div>
+        <SkeletonTable
+          rows={6}
+          headers={[
+            "Transaction",
+            "Gross",
+            "Gateway Fee",
+            "Net",
+            "Dev (₹2)",
+            "Doc (₹2)",
+            "Optical Owner",
+            "Status",
+          ]}
+        />
+      </SkeletonPage>
+    );
+  }
 
   return (
     <div className="space-y-6">

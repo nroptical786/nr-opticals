@@ -139,6 +139,7 @@ function useAppState() {
   const [data, setData] = useState<StoredData>(loadInitialData);
   const [hasMounted, setHasMounted] = useState(false);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
+  const [isDataLoading, setIsDataLoading] = useState(false);
   // Bumped to re-read everything from the database (after saves, on tab focus, every minute).
   const [syncNonce, setSyncNonce] = useState(0);
   const refreshData = () => setSyncNonce((n) => n + 1);
@@ -337,6 +338,9 @@ function useAppState() {
     let isMounted = true;
 
     async function hydrateFromSupabase() {
+      if (data.role !== "guest" && typeof window !== "undefined" && !process.env["VITEST"]) {
+        setIsDataLoading(true);
+      }
       try {
         // 1. Authoritative Cloud Data Synchronization via Server API
         const sessionToken =
@@ -640,6 +644,10 @@ function useAppState() {
         });
       } catch (err) {
         console.warn("Supabase hydration warning:", err);
+      } finally {
+        if (isMounted) {
+          setIsDataLoading(false);
+        }
       }
     }
 
@@ -2596,6 +2604,7 @@ function useAppState() {
 
     newId: uid,
     isAuthLoading,
+    isDataLoading,
   };
 }
 

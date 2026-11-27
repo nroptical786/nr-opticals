@@ -34,6 +34,16 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  Skeleton,
+  SkeletonDashboard,
+  SkeletonTable,
+  SkeletonPage,
+  SkeletonProfile,
+  SkeletonMetricCard,
+  SkeletonCard,
+  SkeletonList,
+} from "@/components/ui/skeleton";
+import {
   ConfirmAction,
   EmptyState,
   PageHeader,
@@ -118,6 +128,18 @@ export function AdminOverview() {
   const upcomingAppointments = s.appointments
     .filter((a) => a.status === "scheduled")
     .sort((a, b) => a.date.localeCompare(b.date));
+
+  if (s.isDataLoading && s.customers.length === 0) {
+    return (
+      <div className="space-y-6 animate-in fade-in duration-200">
+        <PageHeader
+          title="Store Overview"
+          description="Synchronizing live shop metrics and customer transactions…"
+        />
+        <SkeletonDashboard cards={4} showChart={true} tableRows={5} />
+      </div>
+    );
+  }
 
   return (
     <>
@@ -603,7 +625,12 @@ export function AdminCustomers() {
         />
       </div>
 
-      {customers.length ? (
+      {s.isDataLoading && s.customers.length === 0 ? (
+        <SkeletonTable
+          rows={6}
+          headers={["Customer", "Mobile", "City", "Membership", "Actions"]}
+        />
+      ) : customers.length ? (
         <>
           {/* Mobile iOS Inset Grouped Customer Cards */}
           <div className="space-y-3 md:hidden">
@@ -753,24 +780,18 @@ export function AdminCustomers() {
 
 export function CustomerProfileSkeleton() {
   return (
-    <div className="space-y-6 animate-pulse">
-      <div className="flex items-center justify-between">
-        <div className="space-y-2">
-          <div className="h-8 w-48 rounded-lg bg-muted" />
-          <div className="h-4 w-32 rounded-md bg-muted/60" />
+    <SkeletonPage title="Customer Vision Profile">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 space-y-6">
+          <SkeletonProfile />
+          <SkeletonTable rows={4} headers={["Date", "Prescription / Event", "Doctor / Staff", "Status"]} />
         </div>
-        <div className="flex gap-2">
-          <div className="h-9 w-24 rounded-lg bg-muted" />
-          <div className="h-9 w-24 rounded-lg bg-muted" />
+        <div className="space-y-6">
+          <SkeletonMetricCard />
+          <SkeletonCard />
         </div>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="h-28 rounded-2xl border border-border/60 bg-muted/30" />
-        <div className="h-28 rounded-2xl border border-border/60 bg-muted/30" />
-        <div className="h-28 rounded-2xl border border-border/60 bg-muted/30" />
-      </div>
-      <div className="h-64 rounded-2xl border border-border/60 bg-muted/20" />
-    </div>
+    </SkeletonPage>
   );
 }
 
@@ -784,7 +805,7 @@ export function AdminCustomerDetail({ customerId }: { customerId: string }) {
   >("timeline");
 
   if (!r.customer) {
-    if (s.isAuthLoading) {
+    if (s.isAuthLoading || s.isDataLoading) {
       return <CustomerProfileSkeleton />;
     }
     return (
@@ -1173,7 +1194,12 @@ export function AdminSubscriptions() {
         />
       </div>
 
-      {rows.length ? (
+      {s.isDataLoading && s.subscriptions.length === 0 ? (
+        <SkeletonTable
+          rows={6}
+          headers={["Customer", "Mobile", "Plan & Fee", "Status", "Payment", "Next Renewal", "Update Status"]}
+        />
+      ) : rows.length ? (
         <>
           {/* Mobile iOS Inset Grouped Subscription Cards */}
           <div className="space-y-3 md:hidden">

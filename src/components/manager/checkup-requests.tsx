@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Phone } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { SkeletonList } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/format";
 
@@ -46,7 +47,7 @@ export function CheckupRequests() {
         <span className="text-xs font-semibold text-muted-foreground">{open.length} waiting</span>
       </div>
       {query.isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading requests…</p>
+        <SkeletonList items={3} />
       ) : query.isError ? (
         <div className="flex items-center justify-between gap-2 text-sm text-destructive">
           <span>Could not load requests.</span>
