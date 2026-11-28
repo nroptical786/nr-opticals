@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
   DialogContent,
@@ -318,11 +319,14 @@ export function CustomerQrModal({ customer, open, onOpenChange }: CustomerQrModa
           </div>
 
           {/* QR Code Container */}
-          <div className="relative flex size-64 items-center justify-center rounded-2xl border-2 border-primary/20 bg-white p-3 shadow-sm">
+          <div className="relative flex size-64 items-center justify-center rounded-2xl border-2 border-primary/20 bg-white p-3 shadow-sm overflow-hidden">
             {loading ? (
-              <div className="flex flex-col items-center gap-2 text-xs text-muted-foreground">
-                <Loader2 className="size-8 animate-spin text-primary" />
-                <span>Generating secure QR...</span>
+              <div className="relative flex size-full flex-col items-center justify-center">
+                <Skeleton className="size-full rounded-xl bg-muted/40" />
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
+                  <Loader2 className="size-7 animate-spin text-primary" />
+                  <span className="font-semibold text-foreground">Generating secure QR…</span>
+                </div>
               </div>
             ) : qrUrl ? (
               <img

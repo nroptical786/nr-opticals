@@ -1,13 +1,11 @@
-const CACHE_NAME = "nr-optical-brand-20261127";
+const CACHE_NAME = "opticare-v4";
 const STATIC_ASSETS = [
   "/",
-  "/manifest.json?v=nr-complete-20261127",
-  "/icon-192.png?v=nr-complete-20261127",
-  "/icon-512.png?v=nr-complete-20261127",
-  "/icon-maskable-192.png?v=nr-complete-20261127",
-  "/icon-maskable-512.png?v=nr-complete-20261127",
-  "/apple-touch-icon.png?v=nr-complete-20261127",
-  "/favicon.png?v=nr-complete-20261127",
+  "/manifest.json",
+  "/favicon.ico",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/favicon.png",
 ];
 
 // Install: Cache core static assets resiliently

@@ -144,17 +144,6 @@ function LoginPage() {
   const { role, isAuthLoading, signInWithPin, updatePin } = useStore();
   const navigate = useNavigate();
 
-  useEffect(() => {
-    if (!isAuthLoading && role && role !== "guest") {
-      const destination = role === "master_admin" ? "/admin/master" : role === "admin" ? "/admin" : "/portal";
-      navigate({ to: destination, replace: true });
-    }
-  }, [role, isAuthLoading, navigate]);
-
-  if (isAuthLoading || (role && role !== "guest")) {
-    return <BrandedLoadingScreen status="Verifying secure session…" />;
-  }
-
   const [identifier, setIdentifier] = useState("");
   const [pin, setPin] = useState("");
   const [showPin, setShowPin] = useState(false);
@@ -174,6 +163,17 @@ function LoginPage() {
   const [changePinLoading, setChangePinLoading] = useState(false);
 
   const pinInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isAuthLoading && role && role !== "guest") {
+      const destination = role === "master_admin" ? "/admin/master" : role === "admin" ? "/admin" : "/portal";
+      navigate({ to: destination, replace: true });
+    }
+  }, [role, isAuthLoading, navigate]);
+
+  if (isAuthLoading || (role && role !== "guest")) {
+    return <BrandedLoadingScreen status="Verifying secure session…" />;
+  }
 
   const handlePinChange = (val: string) => {
     // Only accept numeric digits up to 6 characters
@@ -380,10 +380,10 @@ function LoginPage() {
                       <div
                         key={idx}
                         className={`flex h-12 sm:h-13 items-center justify-center rounded-xl border text-lg font-bold transition-all duration-150 select-none ${isCurrent
-                            ? "border-primary ring-2 ring-primary/20 bg-background"
-                            : isFilled
-                              ? "border-primary/40 bg-primary/5 text-foreground"
-                              : "border-border bg-background/50 text-muted-foreground"
+                          ? "border-primary ring-2 ring-primary/20 bg-background"
+                          : isFilled
+                            ? "border-primary/40 bg-primary/5 text-foreground"
+                            : "border-border bg-background/50 text-muted-foreground"
                           }`}
                       >
                         {isFilled ? (showPin ? digit : "•") : ""}

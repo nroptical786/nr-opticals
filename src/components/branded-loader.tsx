@@ -20,14 +20,28 @@ export function BrandedLoadingScreen({
       } flex flex-col items-center justify-center bg-brand-background text-foreground select-none px-6 transition-opacity duration-300 ${className}`}
     >
       <div className="relative flex flex-col items-center">
-        <div className="relative z-10 flex items-center justify-center">
+        {/* Optical Ambient Halo / Glow */}
+        <div
+          className="absolute -inset-8 rounded-full bg-gradient-to-tr from-brand-blue/20 via-sky-400/15 to-transparent blur-2xl pointer-events-none animate-pulse motion-reduce:animate-none"
+          aria-hidden="true"
+        />
+
+        {/* Center Official Brand Logo with Smooth Scale-In & Optical Sweep */}
+        <div className="relative z-10 flex items-center justify-center p-4 rounded-3xl bg-card/85 backdrop-blur-sm border border-border/70 shadow-lg shadow-brand-blue/5 animate-[logo-scale-in_0.5s_cubic-bezier(0.16,1,0.3,1)_forwards] motion-reduce:animate-none">
           <img
             src={LOGO_FULL_URL}
             alt={BRAND_NAME}
             className="h-20 w-auto max-w-[200px] object-contain sm:h-24"
-            width={96}
+            width={180}
             height={96}
           />
+          {/* Subtle Optical Light Sweep */}
+          <div
+            className="absolute inset-0 rounded-3xl overflow-hidden pointer-events-none"
+            aria-hidden="true"
+          >
+            <div className="h-full w-1/2 bg-gradient-to-r from-transparent via-white/35 to-transparent skew-x-12 animate-[optical-sweep_2.5s_infinite_ease-in-out] motion-reduce:hidden" />
+          </div>
         </div>
 
         {/* Progress Feedback */}

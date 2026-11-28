@@ -47,10 +47,6 @@ export const Route = createFileRoute("/_site/activate")({
   head: () => ({
     meta: [
       { title: "Account Activation & Onboarding — NR OPTICALS" },
-      { property: "og:title", content: "Account Activation — NR Optical" },
-      { property: "og:description", content: "Activate your NR Optical account, review consents and set your PIN." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
       {
         name: "description",
         content:

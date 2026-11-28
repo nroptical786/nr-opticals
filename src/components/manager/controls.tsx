@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -115,16 +116,25 @@ export function Editor({
 export function TableFrame({ children }: { children: ReactNode }) {
   return <div className="overflow-x-auto rounded-lg border bg-card">{children}</div>;
 }
-  export function SaveButton({
-    children = "Save changes",
-    disabled,
-  }: {
-    children?: ReactNode;
-    disabled?: boolean;
-  }) {
-    return (
-        <Button type="submit" className="mt-2" disabled={disabled}>
-          {children}
-        </Button>
-        );
+export function SaveButton({
+  children = "Save changes",
+  disabled,
+  loading = false,
+}: {
+  children?: ReactNode;
+  disabled?: boolean;
+  loading?: boolean;
+}) {
+  return (
+    <Button type="submit" className="mt-2" disabled={disabled || loading}>
+      {loading ? (
+        <>
+          <Loader2 className="mr-2 size-4 animate-spin" />
+          Saving…
+        </>
+      ) : (
+        children
+      )}
+    </Button>
+  );
 }

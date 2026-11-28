@@ -71,10 +71,6 @@ export const eyeCareNotes = [
   },
 ] as const;
 
-export function formatRupees(amount: number): string {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
+import { formatINR } from "./format";
+
+export { formatINR as formatRupees };

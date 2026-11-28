@@ -15,6 +15,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { StoreProvider } from "@/lib/store";
 import { Toaster } from "@/components/ui/sonner";
+import { SkeletonPage } from "@/components/ui/skeleton";
 
 function NotFoundComponent() {
   return (
@@ -131,9 +132,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.png?v=nr-complete-20261127", type: "image/png", sizes: "64x64" },
-      { rel: "manifest", href: "/manifest.json?v=nr-complete-20261127" },
-      { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=nr-complete-20261127", sizes: "180x180" },
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "icon", href: "/favicon.png", type: "image/png" },
+      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: "/icon-192.png", type: "image/png", sizes: "192x192" },
+      { rel: "manifest", href: "/manifest.json" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
@@ -146,6 +150,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
   errorComponent: ErrorComponent,
+  pendingComponent: () => (
+    <div className="site-shell min-h-[60vh] py-12 flex flex-col justify-center">
+      <SkeletonPage title="Loading NR Optical" />
+    </div>
+  ),
 });
 
 function RootShell({ children }: { children: ReactNode }) {

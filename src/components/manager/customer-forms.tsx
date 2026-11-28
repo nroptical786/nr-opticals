@@ -165,8 +165,8 @@ export function ProfileForm({
           )}
         </div>
       )}
-      <SaveButton disabled={submitting}>
-        {submitting ? "Saving changes…" : "Save changes"}
+      <SaveButton disabled={submitting} loading={submitting}>
+        Save changes
       </SaveButton>
     </form>
   );

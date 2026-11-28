@@ -58,6 +58,15 @@ import {
 import QRCode from "qrcode";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  Skeleton,
+  SkeletonDashboard,
+  SkeletonTable,
+  SkeletonPage,
+  SkeletonMetricCard,
+  SkeletonCard,
+  SkeletonList,
+} from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -71,7 +80,6 @@ import {
 import { useStore } from "@/lib/store";
 import { formatDate, formatINR } from "@/lib/format";
 import { FullBrandLogo, StatusBadge } from "@/components/shared";
-import { LOGO_FULL_URL } from "@/lib/brand";
 import { ReceiptDialog } from "./customer-pages";
 import { MembershipCardPhotoSection } from "./membership-card-photo";
 import type { AccountStatus, Role, UserAccount, SubscriptionStatus } from "@/lib/types";
@@ -396,8 +404,12 @@ function MasterManagementHub({ onSelect }: { onSelect: (tab: any) => void }) {
 }
 
 function MasterDashboardOverview({ onNavigate }: { onNavigate?: (tab: any) => void }) {
-  const { accounts, customers, subscriptions, payments, appointments, visits, isSupabaseLive, settings } =
+  const { accounts, customers, subscriptions, payments, appointments, visits, isSupabaseLive, settings, isDataLoading } =
     useStore();
+
+  if (isDataLoading && accounts.length === 0) {
+    return <SkeletonDashboard cards={4} showChart={true} tableRows={6} />;
+  }
 
   const totalRevenue = payments
     .filter((p) => p.status === "paid")
@@ -2675,7 +2687,8 @@ function MasterDynamicQrManagement() {
                     <body>
                       <div class="stand">
                         <p style="text-transform: uppercase; font-size: 11px; font-weight: bold; color: #1D4ED8;">Official Eyecare Destination</p>
-                        <img src="${LOGO_FULL_URL}" alt="NR Optical" width="120" height="120" style="width:120px;height:120px;object-fit:contain;" />
+                        <h2>NR OPTICALS</h2>
+                        <p style="font-style: italic;">See Better. Live Better.</p>
                         <img src="${qrDataUrl}" />
                         <p style="font-weight: bold; color: #0F2027;">Scan to View Offers & Eyecare Services</p>
                         <p style="font-family: monospace; font-size: 11px;">${permanentUrl}</p>
@@ -3689,6 +3702,31 @@ export function MasterPartnershipRevenueView() {
     { id: "prev_month", label: "Previous Month" },
     { id: "custom", label: "Custom Range" },
   ];
+
+  if (loading && distributions.length === 0) {
+    return (
+      <SkeletonPage title="Partnership & Revenue Management">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+          <SkeletonMetricCard />
+          <SkeletonMetricCard />
+          <SkeletonMetricCard />
+        </div>
+        <SkeletonTable
+          rows={6}
+          headers={[
+            "Transaction",
+            "Gross",
+            "Gateway Fee",
+            "Net",
+            "Dev (₹2)",
+            "Doc (₹2)",
+            "Optical Owner",
+            "Status",
+          ]}
+        />
+      </SkeletonPage>
+    );
+  }
 
   return (
     <div className="space-y-6">

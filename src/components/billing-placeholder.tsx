@@ -21,7 +21,6 @@ import { Button } from "@/components/ui/button";
 import { formatINR } from "@/lib/format";
 import { loadRazorpayScript } from "@/lib/razorpay";
 import { useStore } from "@/lib/store";
-import { BRAND_ASSET_VERSION } from "@/lib/brand";
 
 export function AutoPayDialog({
   trigger,
@@ -98,7 +97,7 @@ export function AutoPayDialog({
           subscription_id: subData.subscriptionId,
           name: "NR OPTICALS",
           description: `Care Plus Membership (${formatINR(effectivePrice)}/month recurring)`,
-          image: `${window.location.origin}/icon-512.png?v=${BRAND_ASSET_VERSION}`,
+          image: `${window.location.origin}/icon-512.png`,
           prefill: {
             name: currentCust?.name || "",
             email: currentCust?.email || "",
